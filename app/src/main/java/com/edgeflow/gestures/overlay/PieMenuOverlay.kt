@@ -38,7 +38,6 @@ class PieMenuOverlay(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
         PixelFormat.TRANSLUCENT
@@ -449,7 +448,7 @@ class PieMenuOverlay(
                     pillW / 2f + sidePad,
                     (width - pillW / 2f - sidePad).coerceAtLeast(pillW / 2f + sidePad)
                 )
-                val py = (pointerY - 56f * density).coerceAtLeast(pillH / 2f + 28f * density)
+                val py = (pointerY - 115f * density).coerceAtLeast(pillH / 2f + 32f * density)
                 pillRect.set(px - pillW / 2f, py - pillH / 2f, px + pillW / 2f, py + pillH / 2f)
                 canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBgPaint)
                 canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, borderPaint)
@@ -553,7 +552,16 @@ class PieMenuOverlay(
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                MotionEvent.ACTION_DOWN -> {
+                    val dist = hypot(event.x - centerX, event.y - centerY)
+                    if (dist < deadRadius || dist > outerRingRadius * 1.15f) {
+                        onSelect(null)
+                        return true
+                    }
+                    updatePointer(event.x, event.y)
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
                     updatePointer(event.x, event.y)
                     return true
                 }

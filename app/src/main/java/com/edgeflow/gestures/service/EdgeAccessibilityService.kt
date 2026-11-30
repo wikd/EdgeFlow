@@ -60,6 +60,7 @@ class EdgeAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val secondRecentsRunnable = Runnable { performGlobalAction(GLOBAL_ACTION_RECENTS) }
+    private val imeRecheckRunnable = Runnable { updateImeBounds() }
 
     private val configListener: (AppConfig) -> Unit = { cfg ->
         currentConfig = cfg
@@ -107,8 +108,13 @@ class EdgeAccessibilityService : AccessibilityService() {
                 lastForegroundPackage = pkg
             }
         }
-        if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+        if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            type == AccessibilityEvent.TYPE_VIEW_FOCUSED
+        ) {
             updateImeBounds()
+            handler.removeCallbacks(imeRecheckRunnable)
+            handler.postDelayed(imeRecheckRunnable, 140L)
         }
     }
 
@@ -161,8 +167,14 @@ class EdgeAccessibilityService : AccessibilityService() {
                 // - Hide Bottom trigger when keyboard is active
                 // - In landscape/sideways or when keyboard covers most of screen, hide side triggers
                 // - Otherwise clamp side triggers to stay strictly above imeTopPx
-                val hideForKeyboard = imeActive && (zone.side == EdgeSide.BOTTOM || imeTopPx < minRemainingHeight)
-                val effectiveScreenH = if (imeActive && imeTopPx > 0) imeTopPx else screenH
+                val isLandscape = screenW > screenH
+                val hideForKeyboard = imeActive && (
+                    zone.side == EdgeSide.BOTTOM ||
+                        isLandscape ||
+                        imeTopPx < (screenH * 0.55f).roundToInt() ||
+                        imeTopPx < minRemainingHeight
+                    )
+                val effectiveScreenH = if (imeActive && imeTopPx > 0) (imeTopPx - dpToPx(8).roundToInt()).coerceAtLeast(1) else screenH
                 val layoutParams = buildLayoutParams(zone, screenW, effectiveScreenH)
                 val existing = edgeViews[zone.side]
 
