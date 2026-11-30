@@ -560,7 +560,26 @@ class MainActivity : Activity() {
         body.addView(previewCard)
 
         val sizeCard = buildCard()
-        sizeCard.addView(sectionTitle("Pie Size & Labels"))
+        sizeCard.addView(sectionTitle("Pie Size, Count & Labels"))
+        addSeekRow(sizeCard, "Pie Slice Count", 1, 8, slices.size, " slices") { targetCount ->
+            repository.updateConfig { c ->
+                val z = c.zoneFor(selectedEdge)
+                val current = z.pieSlices
+                val updated = if (targetCount < current.size) {
+                    current.take(targetCount)
+                } else if (targetCount > current.size) {
+                    val defaults = EdgeZoneConfig.defaultPieSlices()
+                    val extra = (current.size until targetCount).map { idx ->
+                        defaults.getOrElse(idx) {
+                            PieSliceItem(UUID.randomUUID().toString(), GestureAction(ActionType.NONE))
+                        }.copy(id = UUID.randomUUID().toString())
+                    }
+                    current + extra
+                } else current
+                c.withZone(z.copy(pieSlices = updated))
+            }
+            renderTab()
+        }
         addSeekRow(sizeCard, "Pie Scale", 75, 135, (cfg.pieScale * 100).roundToInt(), "%") { pct ->
             val scale = pct / 100f
             piePreview.updateAppearance(scale, repository.getConfig().pieShowLabels)
