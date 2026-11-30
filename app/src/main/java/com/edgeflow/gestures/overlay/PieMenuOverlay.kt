@@ -120,11 +120,12 @@ class PieMenuOverlay(
 
         private val density = resources.displayMetrics.density
         private var deadRadius = 40f * density
-        private var innerRingRadius = 126f * density
-        private var outerRingRadius = 212f * density
-        private var haloRingRadius = 226f * density
+        private var innerRingRadius = 128f * density
+        private var outerRingRadius = 216f * density
+        private var haloRingRadius = 230f * density
         private var maxDetectRadius = outerRingRadius * 1.4f
 
+        private var activeSide = EdgeSide.RIGHT
         private var centerX = 0f
         private var centerY = 0f
         private var startAngle = 90f
@@ -138,11 +139,11 @@ class PieMenuOverlay(
         private var outerSweep = 0f
 
         private var labels: Array<String> = emptyArray()
+        private var fullLabels: Array<String> = emptyArray()
         private var itemX: FloatArray = FloatArray(0)
         private var itemY: FloatArray = FloatArray(0)
         private var actionTypes: Array<ActionType> = emptyArray()
 
-        // Offscreen bitmap cache for instant 1-blit background rendering
         private var cachedBitmap: Bitmap? = null
         private var cacheLeft = 0f
         private var cacheTop = 0f
@@ -184,25 +185,35 @@ class PieMenuOverlay(
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
-            textSize = 10.5f * resources.displayMetrics.scaledDensity
+            textSize = 9.5f * resources.displayMetrics.scaledDensity
         }
         private val selectedLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(12, 22, 36)
             textAlign = Paint.Align.CENTER
-            textSize = 10.5f * resources.displayMetrics.scaledDensity
+            textSize = 9.5f * resources.displayMetrics.scaledDensity
+            isFakeBoldText = true
+        }
+        private val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(126, 211, 255)
+            style = Paint.Style.FILL
+        }
+        private val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(10, 18, 30)
+            textAlign = Paint.Align.CENTER
+            textSize = 13f * resources.displayMetrics.scaledDensity
             isFakeBoldText = true
         }
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
-            strokeWidth = 2f * density
+            strokeWidth = 1.9f * density
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
         private val selectedIconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(12, 22, 36)
             style = Paint.Style.STROKE
-            strokeWidth = 2.2f * density
+            strokeWidth = 2.1f * density
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
@@ -210,6 +221,7 @@ class PieMenuOverlay(
         private val innerRect = RectF()
         private val outerRect = RectF()
         private val haloRect = RectF()
+        private val pillRect = RectF()
         private val iconPath = Path()
         private val iconRect = RectF()
 
@@ -223,15 +235,16 @@ class PieMenuOverlay(
             screenWidth: Int,
             screenHeight: Int
         ) {
+            activeSide = side
             slices = newSlices
             showLabels = newShowLabels
             selectedIndex = -1
 
             val scale = pieScale.coerceIn(0.75f, 1.35f)
             deadRadius = 40f * density * scale
-            innerRingRadius = 126f * density * scale
-            outerRingRadius = 212f * density * scale
-            haloRingRadius = 226f * density * scale
+            innerRingRadius = 128f * density * scale
+            outerRingRadius = 216f * density * scale
+            haloRingRadius = 230f * density * scale
             maxDetectRadius = outerRingRadius * 1.4f
 
             val margin = haloRingRadius + 10f * density
@@ -273,15 +286,16 @@ class PieMenuOverlay(
             )
 
             val total = newSlices.size
-            innerCount = if (total <= 3) total else 3
+            innerCount = if (total <= 4) total else (total * 0.42f).roundToInt().coerceIn(3, 7)
             outerCount = (total - innerCount).coerceAtLeast(0)
 
             innerSweep = if (innerCount > 0) 180f / innerCount else 0f
             outerSweep = if (outerCount > 0) 180f / outerCount else 0f
 
+            fullLabels = Array(total) { i -> newSlices[i].displayLabel() }
             labels = Array(total) { i ->
-                val raw = newSlices[i].displayLabel()
-                if (raw.length > 11) raw.take(10) + "…" else raw
+                val raw = fullLabels[i]
+                if (raw.length > 9) raw.take(8) + "…" else raw
             }
             actionTypes = Array(total) { i -> newSlices[i].action.type }
             itemX = FloatArray(total)
@@ -409,7 +423,6 @@ class PieMenuOverlay(
                     canvas.drawArc(outerRect, angle, outerSweep, true, selectedSlicePaint)
                     canvas.drawArc(outerRect, angle, outerSweep, true, borderPaint)
                     drawSliceContent(canvas, sel, true)
-                    // Redraw inner ring over outer ring's inner overlap
                     for (i in 0 until innerCount) {
                         val iAngle = startAngle + i * innerSweep
                         canvas.drawArc(innerRect, iAngle, innerSweep, true, innerSlicePaint)
@@ -419,6 +432,24 @@ class PieMenuOverlay(
                     canvas.drawCircle(centerX, centerY, deadRadius, hubPaint)
                     canvas.drawCircle(centerX, centerY, deadRadius, borderPaint)
                 }
+
+                // Floating active label pill near the edge hub (Design #2)
+                val activeText = fullLabels[sel]
+                val textW = pillTextPaint.measureText(activeText)
+                val pillW = textW + 28f * density
+                val pillH = 32f * density
+                val px = when (activeSide) {
+                    EdgeSide.RIGHT -> (centerX - pillW / 2f - 10f * density).coerceAtLeast(pillW / 2f)
+                    EdgeSide.LEFT -> (centerX + pillW / 2f + 10f * density)
+                    EdgeSide.BOTTOM -> centerX
+                }
+                val py = when (activeSide) {
+                    EdgeSide.BOTTOM -> centerY - deadRadius - pillH * 0.8f
+                    else -> centerY
+                }
+                pillRect.set(px - pillW / 2f, py - pillH / 2f, px + pillW / 2f, py + pillH / 2f)
+                canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBgPaint)
+                canvas.drawText(activeText, px, py + 4.5f * density, pillTextPaint)
             }
         }
 
@@ -427,10 +458,11 @@ class PieMenuOverlay(
             val cy = itemY[idx]
             val iPaint = if (isSelected) selectedIconPaint else iconPaint
             val tPaint = if (isSelected) selectedLabelPaint else labelPaint
+            val compactMode = slices.size > 10 || !showLabels
 
-            if (showLabels) {
-                drawActionIcon(canvas, actionTypes[idx], cx, cy - 8f * density, iPaint)
-                canvas.drawText(labels[idx], cx, cy + 13f * density, tPaint)
+            if (!compactMode) {
+                drawActionIcon(canvas, actionTypes[idx], cx, cy - 7f * density, iPaint)
+                canvas.drawText(labels[idx], cx, cy + 12f * density, tPaint)
             } else {
                 drawActionIcon(canvas, actionTypes[idx], cx, cy, iPaint)
             }
@@ -443,7 +475,7 @@ class PieMenuOverlay(
             cy: Float,
             paint: Paint
         ) {
-            val r = 8f * density
+            val r = 7.5f * density
             iconPath.reset()
             when (type) {
                 ActionType.BACK -> {

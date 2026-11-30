@@ -280,6 +280,7 @@ class MainActivity : Activity() {
         maxVal: Int,
         currentVal: Int,
         suffix: String,
+        onStop: (() -> Unit)? = null,
         onChange: (Int) -> Unit
     ) {
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -310,7 +311,7 @@ class MainActivity : Activity() {
                     if (fromUser) onChange(v)
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) = Unit
-                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar?) { onStop?.invoke() }
             })
         }
         parent.addView(seek)
@@ -561,7 +562,7 @@ class MainActivity : Activity() {
 
         val sizeCard = buildCard()
         sizeCard.addView(sectionTitle("Pie Size, Count & Labels"))
-        addSeekRow(sizeCard, "Pie Slice Count", 1, 8, slices.size, " slices") { targetCount ->
+        addSeekRow(sizeCard, "Pie Slice Count", 1, 17, slices.size, " slices", onStop = { renderTab() }) { targetCount ->
             repository.updateConfig { c ->
                 val z = c.zoneFor(selectedEdge)
                 val current = z.pieSlices
@@ -576,9 +577,9 @@ class MainActivity : Activity() {
                     }
                     current + extra
                 } else current
+                piePreview.updateSlices(updated)
                 c.withZone(z.copy(pieSlices = updated))
             }
-            renderTab()
         }
         addSeekRow(sizeCard, "Pie Scale", 75, 135, (cfg.pieScale * 100).roundToInt(), "%") { pct ->
             val scale = pct / 100f
@@ -591,23 +592,24 @@ class MainActivity : Activity() {
         }
         body.addView(sizeCard)
 
+        val innerCount = if (slices.size <= 4) slices.size else (slices.size * 0.42f).roundToInt().coerceIn(3, 7)
         val innerCard = buildCard()
-        val innerSlices = slices.take(3)
-        innerCard.addView(sectionTitle("Inner Ring (Core ${innerSlices.size}/3)"))
+        val innerSlices = slices.take(innerCount)
+        innerCard.addView(sectionTitle("Inner Ring (${innerSlices.size} items)"))
         innerSlices.forEachIndexed { idx, slice ->
             innerCard.addView(buildPiePillRow(slice, idx, slices.size))
         }
         body.addView(innerCard)
 
         val outerCard = buildCard()
-        val outerSlices = slices.drop(3)
+        val outerSlices = slices.drop(innerCount)
         val outerHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, dp(8))
         }
         outerHeader.addView(TextView(this).apply {
-            text = "Outer Ring (${outerSlices.size}/5 Shortcuts)"
+            text = "Outer Ring (${outerSlices.size} items)"
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -618,16 +620,16 @@ class MainActivity : Activity() {
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(colorBlack)
-            background = roundedBg(if (slices.size < 8) colorBlue else colorBorder, 50)
+            background = roundedBg(if (slices.size < 17) colorBlue else colorBorder, 50)
             setPadding(dp(14), dp(6), dp(14), dp(6))
-            isEnabled = slices.size < 8
+            isEnabled = slices.size < 17
             setOnClickListener {
                 showActionPickerDialog("${zone.side.displayName} • Add Pie Item") { action ->
                     if (action.type != ActionType.NONE) {
                         repository.updateConfig { c ->
                             val z = c.zoneFor(selectedEdge)
                             val next = PieSliceItem(UUID.randomUUID().toString(), action)
-                            c.withZone(z.copy(pieSlices = (z.pieSlices + next).take(8)))
+                            c.withZone(z.copy(pieSlices = (z.pieSlices + next).take(17)))
                         }
                         renderTab()
                     }
@@ -637,7 +639,7 @@ class MainActivity : Activity() {
         outerHeader.addView(addBtn)
         outerCard.addView(outerHeader)
         outerSlices.forEachIndexed { offsetIdx, slice ->
-            outerCard.addView(buildPiePillRow(slice, 3 + offsetIdx, slices.size))
+            outerCard.addView(buildPiePillRow(slice, innerCount + offsetIdx, slices.size))
         }
         body.addView(outerCard)
     }
@@ -1139,7 +1141,7 @@ class MainActivity : Activity() {
 
     private class InteractivePiePreviewView(
         context: Context,
-        private val slices: List<PieSliceItem>,
+        private var slices: List<PieSliceItem>,
         private var pieScale: Float,
         private var showLabels: Boolean,
         private val onSliceTap: (Int) -> Unit
@@ -1175,6 +1177,12 @@ class MainActivity : Activity() {
             invalidate()
         }
 
+        fun updateSlices(newSlices: List<PieSliceItem>) {
+            slices = newSlices
+            if (selectedIdx >= slices.size) selectedIdx = slices.lastIndex
+            invalidate()
+        }
+
         override fun onDraw(canvas: Canvas) {
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
             canvas.drawRoundRect(rect, 24f, 24f, bgPaint)
@@ -1187,7 +1195,7 @@ class MainActivity : Activity() {
             val innerR = outerR * 0.59f
             val deadR = outerR * 0.19f
 
-            val innerCount = if (slices.size <= 3) slices.size else 3
+            val innerCount = if (slices.size <= 4) slices.size else (slices.size * 0.42f).roundToInt().coerceIn(3, 7)
             val outerCount = (slices.size - innerCount).coerceAtLeast(0)
 
             if (outerCount > 0) {
@@ -1253,7 +1261,7 @@ class MainActivity : Activity() {
                     val rawDeg = atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI
                     val rel = ((rawDeg - 90.0) + 720.0) % 360.0
                     if (rel <= 180.0) {
-                        val innerCount = if (slices.size <= 3) slices.size else 3
+                        val innerCount = if (slices.size <= 4) slices.size else (slices.size * 0.42f).roundToInt().coerceIn(3, 7)
                         val outerCount = (slices.size - innerCount).coerceAtLeast(0)
                         val chosen = if (dist <= innerR || outerCount == 0) {
                             (rel / (180.0 / innerCount)).toInt().coerceIn(0, innerCount - 1)
