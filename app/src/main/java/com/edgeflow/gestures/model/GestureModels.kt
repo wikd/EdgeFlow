@@ -1,0 +1,138 @@
+package com.edgeflow.gestures.model
+
+enum class EdgeSide(val displayName: String) {
+    LEFT("Left Edge"),
+    RIGHT("Right Edge"),
+    BOTTOM("Bottom Edge")
+}
+
+enum class GestureType(val displayName: String, val description: String) {
+    TAP("Tap", "Single tap on the edge zone"),
+    DOUBLE_TAP("Double Tap", "Two quick taps on the edge zone"),
+    LONG_PRESS("Long Press", "Press and hold on the edge zone"),
+    SWIPE_IN("Swipe In", "Swipe inward from the edge toward screen center"),
+    SWIPE_UP("Swipe Up", "Swipe upward along or from the edge"),
+    SWIPE_DOWN("Swipe Down", "Swipe downward along or from the edge"),
+    SWIPE_HOLD("Swipe & Hold", "Swipe inward and hold briefly")
+}
+
+enum class ActionType(val displayName: String) {
+    NONE("None"),
+    BACK("Back"),
+    HOME("Home"),
+    RECENTS("Recent Apps"),
+    PREVIOUS_APP("Previous App"),
+    NOTIFICATIONS("Notifications"),
+    QUICK_SETTINGS("Quick Settings"),
+    LOCK_SCREEN("Lock Screen"),
+    POWER_DIALOG("Power Menu"),
+    SPLIT_SCREEN("Split Screen"),
+    TOGGLE_FLASHLIGHT("Toggle Flashlight"),
+    OPEN_PIE_MENU("Open Pie Menu"),
+    LAUNCH_APP("Launch App")
+}
+
+enum class SliderMode(val displayName: String) {
+    NONE("Disabled"),
+    MEDIA_VOLUME("Media Volume"),
+    BRIGHTNESS("Screen Brightness")
+}
+
+data class GestureAction(
+    val type: ActionType = ActionType.NONE,
+    val packageName: String? = null,
+    val appLabel: String? = null
+) {
+    fun summary(): String = when (type) {
+        ActionType.LAUNCH_APP -> appLabel?.let { "Open $it" } ?: "Launch App"
+        else -> type.displayName
+    }
+}
+
+data class EdgeZoneConfig(
+    val side: EdgeSide,
+    val enabled: Boolean = true,
+    val thicknessDp: Int = 22,
+    val lengthPercent: Int = 55,
+    val offsetPercent: Int = 50,
+    val indicatorOpacity: Float = 0.28f,
+    val hapticEnabled: Boolean = true,
+    val sliderMode: SliderMode = SliderMode.NONE,
+    val gestures: Map<GestureType, GestureAction> = defaultGesturesFor(side)
+) {
+    companion object {
+        fun defaultGesturesFor(side: EdgeSide): Map<GestureType, GestureAction> = when (side) {
+            EdgeSide.LEFT -> mapOf(
+                GestureType.TAP to GestureAction(ActionType.NONE),
+                GestureType.DOUBLE_TAP to GestureAction(ActionType.PREVIOUS_APP),
+                GestureType.LONG_PRESS to GestureAction(ActionType.OPEN_PIE_MENU),
+                GestureType.SWIPE_IN to GestureAction(ActionType.BACK),
+                GestureType.SWIPE_UP to GestureAction(ActionType.RECENTS),
+                GestureType.SWIPE_DOWN to GestureAction(ActionType.NOTIFICATIONS),
+                GestureType.SWIPE_HOLD to GestureAction(ActionType.HOME)
+            )
+            EdgeSide.RIGHT -> mapOf(
+                GestureType.TAP to GestureAction(ActionType.NONE),
+                GestureType.DOUBLE_TAP to GestureAction(ActionType.PREVIOUS_APP),
+                GestureType.LONG_PRESS to GestureAction(ActionType.OPEN_PIE_MENU),
+                GestureType.SWIPE_IN to GestureAction(ActionType.BACK),
+                GestureType.SWIPE_UP to GestureAction(ActionType.QUICK_SETTINGS),
+                GestureType.SWIPE_DOWN to GestureAction(ActionType.NOTIFICATIONS),
+                GestureType.SWIPE_HOLD to GestureAction(ActionType.LOCK_SCREEN)
+            )
+            EdgeSide.BOTTOM -> mapOf(
+                GestureType.TAP to GestureAction(ActionType.NONE),
+                GestureType.DOUBLE_TAP to GestureAction(ActionType.LOCK_SCREEN),
+                GestureType.LONG_PRESS to GestureAction(ActionType.OPEN_PIE_MENU),
+                GestureType.SWIPE_IN to GestureAction(ActionType.HOME),
+                GestureType.SWIPE_UP to GestureAction(ActionType.HOME),
+                GestureType.SWIPE_DOWN to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_HOLD to GestureAction(ActionType.RECENTS)
+            )
+        }
+    }
+}
+
+data class PieSliceItem(
+    val id: String,
+    val action: GestureAction
+)
+
+data class AppConfig(
+    val leftZone: EdgeZoneConfig = EdgeZoneConfig(EdgeSide.LEFT, sliderMode = SliderMode.BRIGHTNESS),
+    val rightZone: EdgeZoneConfig = EdgeZoneConfig(EdgeSide.RIGHT, sliderMode = SliderMode.MEDIA_VOLUME),
+    val bottomZone: EdgeZoneConfig = EdgeZoneConfig(
+        side = EdgeSide.BOTTOM,
+        enabled = false,
+        thicknessDp = 18,
+        lengthPercent = 50,
+        offsetPercent = 50
+    ),
+    val pieSlices: List<PieSliceItem> = defaultPieSlices(),
+    val swipeThresholdDp: Int = 36,
+    val longPressMs: Int = 420,
+    val sliderSensitivity: Float = 1.0f
+) {
+    fun zoneFor(side: EdgeSide): EdgeZoneConfig = when (side) {
+        EdgeSide.LEFT -> leftZone
+        EdgeSide.RIGHT -> rightZone
+        EdgeSide.BOTTOM -> bottomZone
+    }
+
+    fun withZone(zone: EdgeZoneConfig): AppConfig = when (zone.side) {
+        EdgeSide.LEFT -> copy(leftZone = zone)
+        EdgeSide.RIGHT -> copy(rightZone = zone)
+        EdgeSide.BOTTOM -> copy(bottomZone = zone)
+    }
+
+    companion object {
+        fun defaultPieSlices(): List<PieSliceItem> = listOf(
+            PieSliceItem("1", GestureAction(ActionType.BACK)),
+            PieSliceItem("2", GestureAction(ActionType.HOME)),
+            PieSliceItem("3", GestureAction(ActionType.RECENTS)),
+            PieSliceItem("4", GestureAction(ActionType.NOTIFICATIONS)),
+            PieSliceItem("5", GestureAction(ActionType.QUICK_SETTINGS)),
+            PieSliceItem("6", GestureAction(ActionType.TOGGLE_FLASHLIGHT))
+        )
+    }
+}

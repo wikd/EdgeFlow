@@ -1,0 +1,170 @@
+package com.edgeflow.gestures.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.edgeflow.gestures.model.ActionType
+import com.edgeflow.gestures.model.AppConfig
+import com.edgeflow.gestures.model.EdgeSide
+import com.edgeflow.gestures.model.EdgeZoneConfig
+import com.edgeflow.gestures.model.GestureAction
+import com.edgeflow.gestures.model.GestureType
+import com.edgeflow.gestures.model.PieSliceItem
+import com.edgeflow.gestures.model.SliderMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+class ConfigRepository private constructor(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _config = MutableStateFlow(loadConfig())
+    val config: StateFlow<AppConfig> = _config.asStateFlow()
+
+    fun updateConfig(transform: (AppConfig) -> AppConfig) {
+        val updated = transform(_config.value)
+        _config.value = updated
+        saveConfig(updated)
+    }
+
+    fun resetToDefaults() {
+        val defaults = AppConfig()
+        _config.value = defaults
+        saveConfig(defaults)
+    }
+
+    private fun saveConfig(cfg: AppConfig) {
+        val root = JSONObject().apply {
+            put("leftZone", zoneToJson(cfg.leftZone))
+            put("rightZone", zoneToJson(cfg.rightZone))
+            put("bottomZone", zoneToJson(cfg.bottomZone))
+            put("swipeThresholdDp", cfg.swipeThresholdDp)
+            put("longPressMs", cfg.longPressMs)
+            put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
+            val slicesArr = JSONArray()
+            cfg.pieSlices.forEach { slice ->
+                slicesArr.put(JSONObject().apply {
+                    put("id", slice.id)
+                    put("action", actionToJson(slice.action))
+                })
+            }
+            put("pieSlices", slicesArr)
+        }
+        prefs.edit().putString(KEY_CONFIG_JSON, root.toString()).apply()
+    }
+
+    private fun loadConfig(): AppConfig {
+        val raw = prefs.getString(KEY_CONFIG_JSON, null) ?: return AppConfig()
+        return try {
+            val root = JSONObject(raw)
+            val left = zoneFromJson(root.optJSONObject("leftZone"), EdgeSide.LEFT)
+            val right = zoneFromJson(root.optJSONObject("rightZone"), EdgeSide.RIGHT)
+            val bottom = zoneFromJson(root.optJSONObject("bottomZone"), EdgeSide.BOTTOM)
+            val swipeThresholdDp = root.optInt("swipeThresholdDp", 36)
+            val longPressMs = root.optInt("longPressMs", 420)
+            val sliderSensitivity = root.optDouble("sliderSensitivity", 1.0).toFloat()
+
+            val slices = mutableListOf<PieSliceItem>()
+            val slicesArr = root.optJSONArray("pieSlices")
+            if (slicesArr != null) {
+                for (i in 0 until slicesArr.length()) {
+                    val obj = slicesArr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id", (i + 1).toString())
+                    val action = actionFromJson(obj.optJSONObject("action"))
+                    slices.add(PieSliceItem(id = id, action = action))
+                }
+            }
+
+            AppConfig(
+                leftZone = left,
+                rightZone = right,
+                bottomZone = bottom,
+                pieSlices = if (slices.isNotEmpty()) slices else AppConfig.defaultPieSlices(),
+                swipeThresholdDp = swipeThresholdDp,
+                longPressMs = longPressMs,
+                sliderSensitivity = sliderSensitivity
+            )
+        } catch (_: Exception) {
+            AppConfig()
+        }
+    }
+
+    private fun zoneToJson(zone: EdgeZoneConfig): JSONObject {
+        val gesturesObj = JSONObject()
+        zone.gestures.forEach { (gesture, action) ->
+            gesturesObj.put(gesture.name, actionToJson(action))
+        }
+        return JSONObject().apply {
+            put("side", zone.side.name)
+            put("enabled", zone.enabled)
+            put("thicknessDp", zone.thicknessDp)
+            put("lengthPercent", zone.lengthPercent)
+            put("offsetPercent", zone.offsetPercent)
+            put("indicatorOpacity", zone.indicatorOpacity.toDouble())
+            put("hapticEnabled", zone.hapticEnabled)
+            put("sliderMode", zone.sliderMode.name)
+            put("gestures", gesturesObj)
+        }
+    }
+
+    private fun zoneFromJson(obj: JSONObject?, fallbackSide: EdgeSide): EdgeZoneConfig {
+        if (obj == null) return EdgeZoneConfig(fallbackSide)
+        val side = runCatching { EdgeSide.valueOf(obj.optString("side")) }.getOrDefault(fallbackSide)
+        val defaults = EdgeZoneConfig.defaultGesturesFor(side).toMutableMap()
+        val gesturesObj = obj.optJSONObject("gestures")
+        if (gesturesObj != null) {
+            GestureType.entries.forEach { type ->
+                gesturesObj.optJSONObject(type.name)?.let { actionObj ->
+                    defaults[type] = actionFromJson(actionObj)
+                }
+            }
+        }
+        val sliderMode = runCatching {
+            SliderMode.valueOf(obj.optString("sliderMode"))
+        }.getOrDefault(SliderMode.NONE)
+
+        return EdgeZoneConfig(
+            side = side,
+            enabled = obj.optBoolean("enabled", true),
+            thicknessDp = obj.optInt("thicknessDp", 22),
+            lengthPercent = obj.optInt("lengthPercent", 55),
+            offsetPercent = obj.optInt("offsetPercent", 50),
+            indicatorOpacity = obj.optDouble("indicatorOpacity", 0.28).toFloat(),
+            hapticEnabled = obj.optBoolean("hapticEnabled", true),
+            sliderMode = sliderMode,
+            gestures = defaults
+        )
+    }
+
+    private fun actionToJson(action: GestureAction): JSONObject = JSONObject().apply {
+        put("type", action.type.name)
+        if (action.packageName != null) put("packageName", action.packageName)
+        if (action.appLabel != null) put("appLabel", action.appLabel)
+    }
+
+    private fun actionFromJson(obj: JSONObject?): GestureAction {
+        if (obj == null) return GestureAction(ActionType.NONE)
+        val type = runCatching { ActionType.valueOf(obj.optString("type")) }
+            .getOrDefault(ActionType.NONE)
+        val pkg = obj.optString("packageName", "").ifBlank { null }
+        val label = obj.optString("appLabel", "").ifBlank { null }
+        return GestureAction(type = type, packageName = pkg, appLabel = label)
+    }
+
+    companion object {
+        private const val PREFS_NAME = "edgeflow_prefs"
+        private const val KEY_CONFIG_JSON = "config_json"
+
+        @Volatile
+        private var instance: ConfigRepository? = null
+
+        fun getInstance(context: Context): ConfigRepository {
+            return instance ?: synchronized(this) {
+                instance ?: ConfigRepository(context).also { instance = it }
+            }
+        }
+    }
+}
