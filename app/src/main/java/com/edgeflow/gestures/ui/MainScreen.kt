@@ -2,8 +2,13 @@ package com.edgeflow.gestures.ui
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,34 +16,46 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,9 +64,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.AppConfig
 import com.edgeflow.gestures.model.EdgeSide
@@ -58,12 +86,42 @@ import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.GestureType
 import com.edgeflow.gestures.model.PieSliceItem
 import com.edgeflow.gestures.model.SliderMode
+import com.edgeflow.gestures.ui.theme.ActiveGreen
+import com.edgeflow.gestures.ui.theme.AmoledBlack
+import com.edgeflow.gestures.ui.theme.BorderSlate
+import com.edgeflow.gestures.ui.theme.CardSlate
+import com.edgeflow.gestures.ui.theme.ElectricBlue
+import com.edgeflow.gestures.ui.theme.ElectricBlueContainer
+import com.edgeflow.gestures.ui.theme.MutedText
+import com.edgeflow.gestures.ui.theme.PillSlate
 import java.util.UUID
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private data class InstalledApp(val label: String, val packageName: String)
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val orderedGestures = listOf(
+    GestureType.SWIPE_IN,
+    GestureType.SWIPE_UP,
+    GestureType.SWIPE_DOWN,
+    GestureType.TAP,
+    GestureType.DOUBLE_TAP,
+    GestureType.LONG_PRESS,
+    GestureType.SWIPE_HOLD
+)
+
+private fun gestureLabelFor(side: EdgeSide, gesture: GestureType): String {
+    if (gesture == GestureType.SWIPE_IN) {
+        return when (side) {
+            EdgeSide.RIGHT -> "Swipe Left"
+            EdgeSide.LEFT -> "Swipe Right"
+            EdgeSide.BOTTOM -> "Swipe Up (Inward)"
+        }
+    }
+    return gesture.displayName
+}
+
 @Composable
 fun MainScreen(
     config: AppConfig,
@@ -74,61 +132,92 @@ fun MainScreen(
     onUpdateConfig: ((AppConfig) -> AppConfig) -> Unit,
     onResetDefaults: () -> Unit
 ) {
-    val tabs = listOf("Left Edge", "Right Edge", "Bottom Edge", "Pie Menu", "Global")
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var navTab by remember { mutableIntStateOf(0) }
+    var selectedEdge by remember { mutableStateOf(EdgeSide.RIGHT) }
 
     var editingGesture by remember { mutableStateOf<Pair<EdgeSide, GestureType>?>(null) }
     var editingPieSlice by remember { mutableStateOf<PieSliceItem?>(null) }
     var addingPieSlice by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("EdgeFlow Gestures") }
-            )
+        containerColor = AmoledBlack,
+        bottomBar = {
+            NavigationBar(
+                containerColor = Color(0xFF0A0D12),
+                tonalElevation = 0.dp
+            ) {
+                val navColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = ElectricBlue,
+                    selectedTextColor = ElectricBlue,
+                    indicatorColor = ElectricBlueContainer,
+                    unselectedIconColor = MutedText,
+                    unselectedTextColor = MutedText
+                )
+                NavigationBarItem(
+                    selected = navTab == 0,
+                    onClick = { navTab = 0 },
+                    icon = { Icon(Icons.Default.Menu, contentDescription = null) },
+                    label = { Text("Edges") },
+                    colors = navColors
+                )
+                NavigationBarItem(
+                    selected = navTab == 1,
+                    onClick = { navTab = 1 },
+                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+                    label = { Text("Pie") },
+                    colors = navColors
+                )
+                NavigationBarItem(
+                    selected = navTab == 2,
+                    onClick = { navTab = 2 },
+                    icon = { Icon(Icons.Default.List, contentDescription = null) },
+                    label = { Text("Sliders") },
+                    colors = navColors
+                )
+                NavigationBarItem(
+                    selected = navTab == 3,
+                    onClick = { navTab = 3 },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text("Global") },
+                    colors = navColors
+                )
+            }
         }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(AmoledBlack)
                 .padding(innerPadding)
         ) {
-            PermissionStatusCard(
+            HeaderBar(
+                navTab = navTab,
                 isServiceRunning = isServiceRunning,
-                canWriteSettings = canWriteSettings,
-                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
-                onOpenWriteSettings = onOpenWriteSettings
+                onOpenAccessibilitySettings = onOpenAccessibilitySettings
             )
 
-            PrimaryScrollableTabRow(selectedTabIndex = selectedTab) {
-                tabs.forEachIndexed { idx, title ->
-                    Tab(
-                        selected = selectedTab == idx,
-                        onClick = { selectedTab = idx },
-                        text = { Text(title) }
-                    )
-                }
-            }
-
-            when (selectedTab) {
-                0 -> EdgeZoneTab(
-                    zone = config.leftZone,
+            when (navTab) {
+                0 -> EdgesScreen(
+                    config = config,
+                    selectedEdge = selectedEdge,
+                    onSelectEdge = { selectedEdge = it },
                     onUpdateZone = { updated -> onUpdateConfig { it.withZone(updated) } },
-                    onPickAction = { gesture -> editingGesture = EdgeSide.LEFT to gesture }
+                    onPickAction = { gesture -> editingGesture = selectedEdge to gesture },
+                    onOpenPieDesigner = { navTab = 1 }
                 )
-                1 -> EdgeZoneTab(
-                    zone = config.rightZone,
-                    onUpdateZone = { updated -> onUpdateConfig { it.withZone(updated) } },
-                    onPickAction = { gesture -> editingGesture = EdgeSide.RIGHT to gesture }
-                )
-                2 -> EdgeZoneTab(
-                    zone = config.bottomZone,
-                    onUpdateZone = { updated -> onUpdateConfig { it.withZone(updated) } },
-                    onPickAction = { gesture -> editingGesture = EdgeSide.BOTTOM to gesture }
-                )
-                3 -> PieMenuTab(
+                1 -> PieDesignerScreen(
                     slices = config.pieSlices,
-                    onEditSlice = { slice -> editingPieSlice = slice },
+                    onEditSlice = { editingPieSlice = it },
+                    onMoveSlice = { fromIdx, toIdx ->
+                        onUpdateConfig { cfg ->
+                            val list = cfg.pieSlices.toMutableList()
+                            if (fromIdx in list.indices && toIdx in list.indices) {
+                                val item = list.removeAt(fromIdx)
+                                list.add(toIdx, item)
+                            }
+                            cfg.copy(pieSlices = list)
+                        }
+                    },
                     onDeleteSlice = { slice ->
                         onUpdateConfig { cfg ->
                             cfg.copy(pieSlices = cfg.pieSlices.filterNot { it.id == slice.id })
@@ -136,7 +225,13 @@ fun MainScreen(
                     },
                     onAddSlice = { addingPieSlice = true }
                 )
-                4 -> GlobalSettingsTab(
+                2 -> SlidersScreen(
+                    config = config,
+                    canWriteSettings = canWriteSettings,
+                    onOpenWriteSettings = onOpenWriteSettings,
+                    onUpdateConfig = onUpdateConfig
+                )
+                3 -> GlobalScreen(
                     config = config,
                     onUpdateConfig = onUpdateConfig,
                     onResetDefaults = onResetDefaults
@@ -147,7 +242,7 @@ fun MainScreen(
 
     editingGesture?.let { (side, gesture) ->
         ActionPickerDialog(
-            title = "${side.displayName} • ${gesture.displayName}",
+            title = "${side.displayName} • ${gestureLabelFor(side, gesture)}",
             onDismiss = { editingGesture = null },
             onSelect = { action ->
                 onUpdateConfig { cfg ->
@@ -164,7 +259,7 @@ fun MainScreen(
 
     editingPieSlice?.let { slice ->
         ActionPickerDialog(
-            title = "Edit Pie Slice",
+            title = "Edit Pie Item",
             onDismiss = { editingPieSlice = null },
             onSelect = { action ->
                 onUpdateConfig { cfg ->
@@ -181,7 +276,7 @@ fun MainScreen(
 
     if (addingPieSlice) {
         ActionPickerDialog(
-            title = "Add Pie Slice",
+            title = "Add Pie Item",
             onDismiss = { addingPieSlice = false },
             onSelect = { action ->
                 if (action.type != ActionType.NONE) {
@@ -200,56 +295,325 @@ fun MainScreen(
 }
 
 @Composable
-private fun PermissionStatusCard(
+private fun HeaderBar(
+    navTab: Int,
     isServiceRunning: Boolean,
-    canWriteSettings: Boolean,
-    onOpenAccessibilitySettings: () -> Unit,
-    onOpenWriteSettings: () -> Unit
+    onOpenAccessibilitySettings: () -> Unit
 ) {
-    Card(
+    val firstWord = when (navTab) {
+        1 -> "Pie Menu "
+        2 -> "Edge "
+        3 -> "Global "
+        else -> "EdgeFlow "
+    }
+    val secondWord = when (navTab) {
+        1 -> "Designer"
+        2 -> "Sliders"
+        3 -> "Settings"
+        else -> "Pro"
+    }
+
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isServiceRunning) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.errorContainer
-            }
-        )
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Text(
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(color = ElectricBlue, fontWeight = FontWeight.Bold)) {
+                    append(firstWord)
+                }
+                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                    append(secondWord)
+                }
+            },
+            fontSize = 23.sp,
+            modifier = Modifier.weight(1f)
+        )
+
+        Surface(
+            shape = CircleShape,
+            color = if (isServiceRunning) Color(0xFF0E291A) else Color(0xFF3B1518),
+            border = BorderStroke(
+                1.dp,
+                if (isServiceRunning) ActiveGreen.copy(alpha = 0.5f) else Color(0xFFEF4444).copy(alpha = 0.6f)
+            ),
+            modifier = Modifier.clickable { onOpenAccessibilitySettings() }
+        ) {
             Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
                     imageVector = if (isServiceRunning) Icons.Default.CheckCircle else Icons.Default.Warning,
-                    contentDescription = null
+                    contentDescription = null,
+                    tint = if (isServiceRunning) ActiveGreen else Color(0xFFFCA5A5),
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = if (isServiceRunning) "EdgeFlow Service Active" else "Accessibility Service Required",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
+                    text = if (isServiceRunning) "Active" else "Enable Service",
+                    color = if (isServiceRunning) ActiveGreen else Color(0xFFFCA5A5),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
-                Button(onClick = onOpenAccessibilitySettings) {
-                    Text(if (isServiceRunning) "Manage" else "Enable")
+            }
+        }
+    }
+}
+
+@Composable
+private fun EdgesScreen(
+    config: AppConfig,
+    selectedEdge: EdgeSide,
+    onSelectEdge: (EdgeSide) -> Unit,
+    onUpdateZone: (EdgeZoneConfig) -> Unit,
+    onPickAction: (GestureType) -> Unit,
+    onOpenPieDesigner: () -> Unit
+) {
+    val zone = config.zoneFor(selectedEdge)
+    val hasPieAction = zone.gestures.values.any { it.type == ActionType.OPEN_PIE_MENU }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = CardSlate,
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(modifier = Modifier.padding(4.dp)) {
+                    listOf(EdgeSide.RIGHT, EdgeSide.LEFT, EdgeSide.BOTTOM).forEach { side ->
+                        val active = side == selectedEdge
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (active) ElectricBlueContainer else Color.Transparent)
+                                .clickable { onSelectEdge(side) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = side.displayName.removeSuffix(" Edge"),
+                                color = if (active) ElectricBlue else MutedText,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
                 }
             }
-            if (!canWriteSettings) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CardSlate,
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${zone.side.displayName} Zone",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                text = if (zone.enabled) "${zone.thicknessDp}dp • ${zone.lengthPercent}% length" else "Disabled",
+                                color = MutedText,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Switch(
+                            checked = zone.enabled,
+                            onCheckedChange = { onUpdateZone(zone.copy(enabled = it)) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = AmoledBlack,
+                                checkedTrackColor = ElectricBlue
+                            )
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    EdgeZonePreview(zone = zone)
+                    Spacer(Modifier.height(12.dp))
+
+                    AmoledSlider(
+                        label = "Thickness",
+                        valueText = "${zone.thicknessDp} dp",
+                        value = zone.thicknessDp.toFloat(),
+                        range = 10f..48f,
+                        onValueChange = { onUpdateZone(zone.copy(thicknessDp = it.roundToInt())) }
+                    )
+                    AmoledSlider(
+                        label = "Length",
+                        valueText = "${zone.lengthPercent}%",
+                        value = zone.lengthPercent.toFloat(),
+                        range = 20f..100f,
+                        onValueChange = { onUpdateZone(zone.copy(lengthPercent = it.roundToInt())) }
+                    )
+                    AmoledSlider(
+                        label = "Position",
+                        valueText = "${zone.offsetPercent}%",
+                        value = zone.offsetPercent.toFloat(),
+                        range = 0f..100f,
+                        onValueChange = { onUpdateZone(zone.copy(offsetPercent = it.roundToInt())) }
+                    )
+                    AmoledSlider(
+                        label = "Handle Opacity",
+                        valueText = "${(zone.indicatorOpacity * 100).roundToInt()}%",
+                        value = zone.indicatorOpacity,
+                        range = 0f..0.75f,
+                        onValueChange = { onUpdateZone(zone.copy(indicatorOpacity = it)) }
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Haptic Feedback", color = Color.White, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = zone.hapticEnabled,
+                            onCheckedChange = { onUpdateZone(zone.copy(hapticEnabled = it)) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = AmoledBlack,
+                                checkedTrackColor = ElectricBlue
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        if (hasPieAction) {
+            item {
+                OutlinedButton(
+                    onClick = onOpenPieDesigner,
+                    border = BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Manage Pie Menu Items", color = ElectricBlue)
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CardSlate,
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Brightness slider needs Modify System Settings permission.",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f)
+                        text = "Swipe & Gesture Actions",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp
                     )
-                    OutlinedButton(onClick = onOpenWriteSettings) {
-                        Text("Grant")
+                    orderedGestures.forEach { gesture ->
+                        val action = zone.gestures[gesture] ?: GestureAction(ActionType.NONE)
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = PillSlate,
+                            border = BorderStroke(1.dp, BorderSlate),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPickAction(gesture) }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = gestureLabelFor(zone.side, gesture),
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = action.summary(),
+                                    color = if (action.type == ActionType.NONE) MutedText else ElectricBlue,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun EdgeZonePreview(zone: EdgeZoneConfig) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF090C11))
+            .border(1.dp, BorderSlate, RoundedCornerShape(14.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(width = 76.dp, height = 100.dp)) {
+            drawRoundRect(
+                color = Color(0xFF1E2634),
+                cornerRadius = CornerRadius(12f, 12f),
+                style = Stroke(width = 3f)
+            )
+            if (zone.enabled) {
+                val color = ElectricBlue.copy(alpha = (zone.indicatorOpacity + 0.35f).coerceIn(0.35f, 1f))
+                val thick = (zone.thicknessDp / 48f) * 14f + 4f
+                when (zone.side) {
+                    EdgeSide.RIGHT -> {
+                        val h = size.height * (zone.lengthPercent / 100f)
+                        val y = (size.height - h) * (zone.offsetPercent / 100f)
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(size.width - thick, y),
+                            size = Size(thick, h),
+                            cornerRadius = CornerRadius(6f, 6f)
+                        )
+                    }
+                    EdgeSide.LEFT -> {
+                        val h = size.height * (zone.lengthPercent / 100f)
+                        val y = (size.height - h) * (zone.offsetPercent / 100f)
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(0f, y),
+                            size = Size(thick, h),
+                            cornerRadius = CornerRadius(6f, 6f)
+                        )
+                    }
+                    EdgeSide.BOTTOM -> {
+                        val w = size.width * (zone.lengthPercent / 100f)
+                        val x = (size.width - w) * (zone.offsetPercent / 100f)
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(x, size.height - thick),
+                            size = Size(w, thick),
+                            cornerRadius = CornerRadius(6f, 6f)
+                        )
                     }
                 }
             }
@@ -258,191 +622,397 @@ private fun PermissionStatusCard(
 }
 
 @Composable
-private fun EdgeZoneTab(
-    zone: EdgeZoneConfig,
-    onUpdateZone: (EdgeZoneConfig) -> Unit,
-    onPickAction: (GestureType) -> Unit
+private fun PieDesignerScreen(
+    slices: List<PieSliceItem>,
+    onEditSlice: (PieSliceItem) -> Unit,
+    onMoveSlice: (Int, Int) -> Unit,
+    onDeleteSlice: (PieSliceItem) -> Unit,
+    onAddSlice: () -> Unit
+) {
+    val innerSlices = slices.take(3)
+    val outerSlices = slices.drop(3)
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CardSlate,
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Live Preview Area",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    LivePiePreview(slices = slices)
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CardSlate,
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Inner Ring (Core ${innerSlices.size}/3)",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
+                    innerSlices.forEachIndexed { idx, slice ->
+                        PieSlicePillRow(
+                            slice = slice,
+                            canMoveUp = idx > 0,
+                            canMoveDown = idx < slices.lastIndex,
+                            onEdit = { onEditSlice(slice) },
+                            onMoveUp = { onMoveSlice(idx, idx - 1) },
+                            onMoveDown = { onMoveSlice(idx, idx + 1) },
+                            onDelete = { onDeleteSlice(slice) }
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CardSlate,
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Outer Ring (${outerSlices.size}/5 Shortcuts)",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = onAddSlice,
+                            enabled = slices.size < 8,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ElectricBlue,
+                                contentColor = AmoledBlack
+                            ),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Add", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    if (outerSlices.isEmpty()) {
+                        Text(
+                            text = "Tap Add to place shortcuts on the outer ring.",
+                            color = MutedText,
+                            fontSize = 13.sp
+                        )
+                    } else {
+                        outerSlices.forEachIndexed { offsetIdx, slice ->
+                            val realIdx = 3 + offsetIdx
+                            PieSlicePillRow(
+                                slice = slice,
+                                canMoveUp = realIdx > 0,
+                                canMoveDown = realIdx < slices.lastIndex,
+                                onEdit = { onEditSlice(slice) },
+                                onMoveUp = { onMoveSlice(realIdx, realIdx - 1) },
+                                onMoveDown = { onMoveSlice(realIdx, realIdx + 1) },
+                                onDelete = { onDeleteSlice(slice) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun LivePiePreview(slices: List<PieSliceItem>) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF090C11))
+    ) {
+        val cx = size.width - 12f
+        val cy = size.height / 2f
+        val outerR = size.height * 0.45f
+        val innerR = size.height * 0.27f
+        val deadR = size.height * 0.09f
+
+        val total = slices.size
+        val innerCount = if (total <= 3) total else 3
+        val outerCount = (total - innerCount).coerceAtLeast(0)
+
+        if (outerCount > 0) {
+            val sweep = 180f / outerCount
+            for (j in 0 until outerCount) {
+                val start = 90f + j * sweep
+                drawArc(
+                    color = if (j == 1) ElectricBlue.copy(alpha = 0.85f) else Color(0xFF1A2230),
+                    startAngle = start,
+                    sweepAngle = sweep,
+                    useCenter = true,
+                    topLeft = Offset(cx - outerR, cy - outerR),
+                    size = Size(outerR * 2, outerR * 2)
+                )
+                drawArc(
+                    color = Color(0xFF475569),
+                    startAngle = start,
+                    sweepAngle = sweep,
+                    useCenter = true,
+                    topLeft = Offset(cx - outerR, cy - outerR),
+                    size = Size(outerR * 2, outerR * 2),
+                    style = Stroke(width = 2f)
+                )
+                val midRad = Math.toRadians((start + sweep / 2f).toDouble())
+                val dist = (innerR + outerR) * 0.52f
+                val tx = cx + (cos(midRad) * dist).toFloat()
+                val ty = cy + (sin(midRad) * dist).toFloat() + 6f
+                val label = slices[innerCount + j].action.summary().take(8)
+                drawContext.canvas.nativeCanvas.drawText(
+                    label,
+                    tx,
+                    ty,
+                    android.graphics.Paint().apply {
+                        color = if (j == 1) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        textSize = 22f
+                        isAntiAlias = true
+                    }
+                )
+            }
+        }
+
+        if (innerCount > 0) {
+            val sweep = 180f / innerCount
+            for (i in 0 until innerCount) {
+                val start = 90f + i * sweep
+                drawArc(
+                    color = Color(0xFF232C3D),
+                    startAngle = start,
+                    sweepAngle = sweep,
+                    useCenter = true,
+                    topLeft = Offset(cx - innerR, cy - innerR),
+                    size = Size(innerR * 2, innerR * 2)
+                )
+                drawArc(
+                    color = Color(0xFF475569),
+                    startAngle = start,
+                    sweepAngle = sweep,
+                    useCenter = true,
+                    topLeft = Offset(cx - innerR, cy - innerR),
+                    size = Size(innerR * 2, innerR * 2),
+                    style = Stroke(width = 2f)
+                )
+                val midRad = Math.toRadians((start + sweep / 2f).toDouble())
+                val dist = (deadR + innerR) * 0.55f
+                val tx = cx + (cos(midRad) * dist).toFloat()
+                val ty = cy + (sin(midRad) * dist).toFloat() + 6f
+                val label = slices[i].action.summary().take(7)
+                drawContext.canvas.nativeCanvas.drawText(
+                    label,
+                    tx,
+                    ty,
+                    android.graphics.Paint().apply {
+                        color = android.graphics.Color.WHITE
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        textSize = 22f
+                        isAntiAlias = true
+                    }
+                )
+            }
+        }
+
+        drawCircle(color = AmoledBlack, radius = deadR, center = Offset(cx, cy))
+        drawCircle(color = Color(0xFF475569), radius = deadR, center = Offset(cx, cy), style = Stroke(width = 2f))
+    }
+}
+
+@Composable
+private fun PieSlicePillRow(
+    slice: PieSliceItem,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onEdit: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = PillSlate,
+        border = BorderStroke(1.dp, BorderSlate),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onEdit() }
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = slice.action.summary(),
+                color = ElectricBlue,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onMoveUp, enabled = canMoveUp) {
+                Icon(
+                    Icons.Default.KeyboardArrowUp,
+                    contentDescription = "Move up",
+                    tint = if (canMoveUp) Color.White else BorderSlate
+                )
+            }
+            IconButton(onClick = onMoveDown, enabled = canMoveDown) {
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Move down",
+                    tint = if (canMoveDown) Color.White else BorderSlate
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MutedText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlidersScreen(
+    config: AppConfig,
+    canWriteSettings: Boolean,
+    onOpenWriteSettings: () -> Unit,
+    onUpdateConfig: ((AppConfig) -> AppConfig) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Enable ${zone.side.displayName}",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = zone.enabled,
-                    onCheckedChange = { onUpdateZone(zone.copy(enabled = it)) }
-                )
-            }
-        }
-
-        item {
-            SliderControlRow(
-                label = "Zone Thickness",
-                valueText = "${zone.thicknessDp} dp",
-                value = zone.thicknessDp.toFloat(),
-                range = 10f..48f,
-                onValueChange = { onUpdateZone(zone.copy(thicknessDp = it.roundToInt())) }
-            )
-            SliderControlRow(
-                label = "Zone Length",
-                valueText = "${zone.lengthPercent}%",
-                value = zone.lengthPercent.toFloat(),
-                range = 20f..100f,
-                onValueChange = { onUpdateZone(zone.copy(lengthPercent = it.roundToInt())) }
-            )
-            SliderControlRow(
-                label = "Position Offset",
-                valueText = "${zone.offsetPercent}%",
-                value = zone.offsetPercent.toFloat(),
-                range = 0f..100f,
-                onValueChange = { onUpdateZone(zone.copy(offsetPercent = it.roundToInt())) }
-            )
-            SliderControlRow(
-                label = "Visual Indicator Opacity",
-                valueText = "${(zone.indicatorOpacity * 100).roundToInt()}%",
-                value = zone.indicatorOpacity,
-                range = 0f..0.75f,
-                onValueChange = { onUpdateZone(zone.copy(indicatorOpacity = it)) }
-            )
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Haptic Feedback", modifier = Modifier.weight(1f))
-                Switch(
-                    checked = zone.hapticEnabled,
-                    onCheckedChange = { onUpdateZone(zone.copy(hapticEnabled = it)) }
-                )
-            }
-        }
-
-        item {
-            Text(
-                text = "Edge Slide Control",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SliderMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = zone.sliderMode == mode,
-                        onClick = { onUpdateZone(zone.copy(sliderMode = mode)) },
-                        label = { Text(mode.displayName) }
-                    )
-                }
-            }
-            HorizontalDivider(Modifier.padding(top = 12.dp))
-        }
-
-        item {
-            Text(
-                text = "Gesture Actions",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        items(GestureType.entries) { gesture ->
-            val currentAction = zone.gestures[gesture] ?: GestureAction(ActionType.NONE)
-            ListItem(
-                headlineContent = { Text(gesture.displayName) },
-                supportingContent = { Text(gesture.description) },
-                trailingContent = {
-                    Text(
-                        text = currentAction.summary(),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium
-                    )
-                },
-                modifier = Modifier.clickable { onPickAction(gesture) }
-            )
-            HorizontalDivider()
-        }
-
-        item { Spacer(Modifier.height(24.dp)) }
-    }
-}
-
-@Composable
-private fun PieMenuTab(
-    slices: List<PieSliceItem>,
-    onEditSlice: (PieSliceItem) -> Unit,
-    onDeleteSlice: (PieSliceItem) -> Unit,
-    onAddSlice: () -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Radial Pie Menu", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Assign up to 8 quick actions or apps (${slices.size}/8).",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Button(
-                    onClick = onAddSlice,
-                    enabled = slices.size < 8
+        if (!canWriteSettings) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardSlate,
+                    border = BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Text("Add")
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        items(slices, key = { it.id }) { slice ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onEditSlice(slice) }
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = slice.action.summary(),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = { onDeleteSlice(slice) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Remove slice")
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Grant Modify System Settings for Brightness slider",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = onOpenWriteSettings,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ElectricBlue,
+                                contentColor = AmoledBlack
+                            ),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text("Grant")
+                        }
                     }
                 }
             }
         }
+
+        items(listOf(EdgeSide.RIGHT, EdgeSide.LEFT, EdgeSide.BOTTOM)) { side ->
+            val zone = config.zoneFor(side)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CardSlate,
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "${side.displayName} Slide Control",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SliderMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = zone.sliderMode == mode,
+                                onClick = {
+                                    onUpdateConfig { it.withZone(zone.copy(sliderMode = mode)) }
+                                },
+                                label = { Text(mode.displayName, fontSize = 12.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ElectricBlueContainer,
+                                    selectedLabelColor = ElectricBlue
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CardSlate,
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    AmoledSlider(
+                        label = "Edge Slider Sensitivity",
+                        valueText = "${(config.sliderSensitivity * 100).roundToInt()}%",
+                        value = config.sliderSensitivity,
+                        range = 0.5f..2.0f,
+                        onValueChange = { v -> onUpdateConfig { it.copy(sliderSensitivity = v) } }
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun GlobalSettingsTab(
+private fun GlobalScreen(
     config: AppConfig,
     onUpdateConfig: ((AppConfig) -> AppConfig) -> Unit,
     onResetDefaults: () -> Unit
@@ -450,45 +1020,46 @@ private fun GlobalSettingsTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SliderControlRow(
-            label = "Swipe Distance Threshold",
-            valueText = "${config.swipeThresholdDp} dp",
-            value = config.swipeThresholdDp.toFloat(),
-            range = 20f..72f,
-            onValueChange = { v -> onUpdateConfig { it.copy(swipeThresholdDp = v.roundToInt()) } }
-        )
-
-        SliderControlRow(
-            label = "Long Press Delay",
-            valueText = "${config.longPressMs} ms",
-            value = config.longPressMs.toFloat(),
-            range = 250f..750f,
-            onValueChange = { v -> onUpdateConfig { it.copy(longPressMs = v.roundToInt()) } }
-        )
-
-        SliderControlRow(
-            label = "Edge Slider Sensitivity",
-            valueText = "${(config.sliderSensitivity * 100).roundToInt()}%",
-            value = config.sliderSensitivity,
-            range = 0.5f..2.0f,
-            onValueChange = { v -> onUpdateConfig { it.copy(sliderSensitivity = v) } }
-        )
-
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onResetDefaults,
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = CardSlate,
+            border = BorderStroke(1.dp, BorderSlate),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Reset All Settings to Defaults")
+            Column(modifier = Modifier.padding(16.dp)) {
+                AmoledSlider(
+                    label = "Swipe Distance Threshold",
+                    valueText = "${config.swipeThresholdDp} dp",
+                    value = config.swipeThresholdDp.toFloat(),
+                    range = 16f..64f,
+                    onValueChange = { v -> onUpdateConfig { it.copy(swipeThresholdDp = v.roundToInt()) } }
+                )
+                AmoledSlider(
+                    label = "Long Press Delay",
+                    valueText = "${config.longPressMs} ms",
+                    value = config.longPressMs.toFloat(),
+                    range = 200f..700f,
+                    onValueChange = { v -> onUpdateConfig { it.copy(longPressMs = v.roundToInt()) } }
+                )
+            }
+        }
+
+        OutlinedButton(
+            onClick = onResetDefaults,
+            border = BorderStroke(1.dp, BorderSlate),
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Reset All Settings to Defaults", color = Color(0xFFFCA5A5))
         }
     }
 }
 
 @Composable
-private fun SliderControlRow(
+private fun AmoledSlider(
     label: String,
     valueText: String,
     value: Float,
@@ -497,13 +1068,18 @@ private fun SliderControlRow(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text(valueText, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+            Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(valueText, color = ElectricBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
         Slider(
             value = value,
             onValueChange = onValueChange,
-            valueRange = range
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = ElectricBlue,
+                activeTrackColor = ElectricBlue,
+                inactiveTrackColor = PillSlate
+            )
         )
     }
 }
@@ -538,14 +1114,15 @@ private fun ActionPickerDialog(
     }
 
     AlertDialog(
+        containerColor = CardSlate,
         onDismissRequest = onDismiss,
-        title = { Text(if (showAppList) "Select App to Launch" else title) },
+        title = { Text(if (showAppList) "Select App to Launch" else title, color = Color.White) },
         text = {
             if (!showAppList) {
                 LazyColumn(modifier = Modifier.height(360.dp)) {
                     items(ActionType.entries) { actionType ->
                         ListItem(
-                            headlineContent = { Text(actionType.displayName) },
+                            headlineContent = { Text(actionType.displayName, color = Color.White) },
                             modifier = Modifier.clickable {
                                 if (actionType == ActionType.LAUNCH_APP) {
                                     showAppList = true
@@ -572,8 +1149,8 @@ private fun ActionPickerDialog(
                     LazyColumn {
                         items(filtered, key = { it.packageName }) { app ->
                             ListItem(
-                                headlineContent = { Text(app.label) },
-                                supportingContent = { Text(app.packageName) },
+                                headlineContent = { Text(app.label, color = Color.White) },
+                                supportingContent = { Text(app.packageName, color = MutedText) },
                                 modifier = Modifier.clickable {
                                     onSelect(
                                         GestureAction(
@@ -592,13 +1169,13 @@ private fun ActionPickerDialog(
         confirmButton = {
             if (showAppList) {
                 TextButton(onClick = { showAppList = false }) {
-                    Text("Back")
+                    Text("Back", color = ElectricBlue)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Cancel", color = MutedText)
             }
         }
     )

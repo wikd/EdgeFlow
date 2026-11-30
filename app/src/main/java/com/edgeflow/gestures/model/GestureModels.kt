@@ -10,7 +10,7 @@ enum class GestureType(val displayName: String, val description: String) {
     TAP("Tap", "Single tap on the edge zone"),
     DOUBLE_TAP("Double Tap", "Two quick taps (adds tap delay when enabled)"),
     LONG_PRESS("Long Press", "Press and hold on the edge zone"),
-    SWIPE_IN("Swipe In", "Swipe inward from the edge toward screen center"),
+    SWIPE_IN("Swipe In", "Swipe inward from the edge (supports slide-to-pie)"),
     SWIPE_UP("Swipe Up", "Swipe upward along or from the edge"),
     SWIPE_DOWN("Swipe Down", "Swipe downward along or from the edge"),
     SWIPE_HOLD("Swipe & Hold", "Swipe inward and hold (adds hold delay when enabled)")
@@ -65,8 +65,8 @@ data class EdgeZoneConfig(
             EdgeSide.LEFT -> mapOf(
                 GestureType.TAP to GestureAction(ActionType.NONE),
                 GestureType.DOUBLE_TAP to GestureAction(ActionType.NONE),
-                GestureType.LONG_PRESS to GestureAction(ActionType.OPEN_PIE_MENU),
-                GestureType.SWIPE_IN to GestureAction(ActionType.BACK),
+                GestureType.LONG_PRESS to GestureAction(ActionType.BACK),
+                GestureType.SWIPE_IN to GestureAction(ActionType.OPEN_PIE_MENU),
                 GestureType.SWIPE_UP to GestureAction(ActionType.RECENTS),
                 GestureType.SWIPE_DOWN to GestureAction(ActionType.NOTIFICATIONS),
                 GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE)
@@ -74,8 +74,8 @@ data class EdgeZoneConfig(
             EdgeSide.RIGHT -> mapOf(
                 GestureType.TAP to GestureAction(ActionType.NONE),
                 GestureType.DOUBLE_TAP to GestureAction(ActionType.NONE),
-                GestureType.LONG_PRESS to GestureAction(ActionType.OPEN_PIE_MENU),
-                GestureType.SWIPE_IN to GestureAction(ActionType.BACK),
+                GestureType.LONG_PRESS to GestureAction(ActionType.BACK),
+                GestureType.SWIPE_IN to GestureAction(ActionType.OPEN_PIE_MENU),
                 GestureType.SWIPE_UP to GestureAction(ActionType.QUICK_SETTINGS),
                 GestureType.SWIPE_DOWN to GestureAction(ActionType.NOTIFICATIONS),
                 GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE)
@@ -132,7 +132,9 @@ data class AppConfig(
             PieSliceItem("3", GestureAction(ActionType.RECENTS)),
             PieSliceItem("4", GestureAction(ActionType.NOTIFICATIONS)),
             PieSliceItem("5", GestureAction(ActionType.QUICK_SETTINGS)),
-            PieSliceItem("6", GestureAction(ActionType.TOGGLE_FLASHLIGHT))
+            PieSliceItem("6", GestureAction(ActionType.TOGGLE_FLASHLIGHT)),
+            PieSliceItem("7", GestureAction(ActionType.PREVIOUS_APP)),
+            PieSliceItem("8", GestureAction(ActionType.LOCK_SCREEN))
         )
     }
 }

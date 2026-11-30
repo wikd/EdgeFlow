@@ -25,7 +25,10 @@ class EdgeTriggerView(
     private var swipeThresholdPx: Float,
     private var longPressMs: Long,
     private val onGestureDetected: (EdgeSide, GestureType, Float, Float) -> Unit,
-    private val onEdgeSlideDelta: (EdgeSide, SliderMode, Float) -> Unit
+    private val onEdgeSlideDelta: (EdgeSide, SliderMode, Float) -> Unit,
+    private val onPieMove: (Float, Float) -> Unit,
+    private val onPieRelease: () -> Unit,
+    private val onPieCancel: () -> Unit
 ) : View(context) {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -48,20 +51,27 @@ class EdgeTriggerView(
     private var isLongPressFired = false
     private var isSwipeHoldFired = false
     private var isSwipeInstantFired = false
+    private var isPieTracking = false
     private var isSlidingEdge = false
     private var activePointerMoved = false
     private var activeSwipeDirection: GestureType? = null
 
     private val longPressRunnable = Runnable {
-        if (!activePointerMoved && !isSlidingEdge && !isSwipeInstantFired) {
+        if (!activePointerMoved && !isSlidingEdge && !isSwipeInstantFired && !isPieTracking) {
             isLongPressFired = true
+            if (zoneConfig.gestures[GestureType.LONG_PRESS]?.type == ActionType.OPEN_PIE_MENU) {
+                isPieTracking = true
+            }
             onGestureDetected(zoneConfig.side, GestureType.LONG_PRESS, downRawX, downRawY)
         }
     }
 
     private val swipeHoldRunnable = Runnable {
-        if (!isSwipeHoldFired && !isSwipeInstantFired && activeSwipeDirection == GestureType.SWIPE_IN) {
+        if (!isSwipeHoldFired && !isSwipeInstantFired && !isPieTracking && activeSwipeDirection == GestureType.SWIPE_IN) {
             isSwipeHoldFired = true
+            if (zoneConfig.gestures[GestureType.SWIPE_HOLD]?.type == ActionType.OPEN_PIE_MENU) {
+                isPieTracking = true
+            }
             onGestureDetected(zoneConfig.side, GestureType.SWIPE_HOLD, lastRawX, lastRawY)
         }
     }
@@ -119,6 +129,7 @@ class EdgeTriggerView(
                 isLongPressFired = false
                 isSwipeHoldFired = false
                 isSwipeInstantFired = false
+                isPieTracking = false
                 isSlidingEdge = false
                 activePointerMoved = false
                 activeSwipeDirection = null
@@ -131,12 +142,18 @@ class EdgeTriggerView(
             }
 
             MotionEvent.ACTION_MOVE -> {
+                val rawX = event.rawX
+                val rawY = event.rawY
+
+                if (isPieTracking) {
+                    onPieMove(rawX, rawY)
+                    return true
+                }
+
                 if (isSwipeInstantFired || isSwipeHoldFired || isLongPressFired) {
                     return true
                 }
 
-                val rawX = event.rawX
-                val rawY = event.rawY
                 val dx = rawX - downRawX
                 val dy = rawY - downRawY
                 val stepDx = rawX - lastRawX
@@ -178,6 +195,9 @@ class EdgeTriggerView(
                         handler.postDelayed(swipeHoldRunnable, 240L)
                     } else {
                         isSwipeInstantFired = true
+                        if (zoneConfig.gestures[detected]?.type == ActionType.OPEN_PIE_MENU) {
+                            isPieTracking = true
+                        }
                         onGestureDetected(zoneConfig.side, detected, rawX, rawY)
                     }
                 }
@@ -187,6 +207,12 @@ class EdgeTriggerView(
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(longPressRunnable)
                 handler.removeCallbacks(swipeHoldRunnable)
+
+                if (isPieTracking) {
+                    isPieTracking = false
+                    onPieRelease()
+                    return true
+                }
 
                 if (isLongPressFired || isSwipeHoldFired || isSwipeInstantFired || isSlidingEdge) {
                     return true
@@ -218,6 +244,10 @@ class EdgeTriggerView(
             MotionEvent.ACTION_CANCEL -> {
                 handler.removeCallbacks(longPressRunnable)
                 handler.removeCallbacks(swipeHoldRunnable)
+                if (isPieTracking) {
+                    isPieTracking = false
+                    onPieCancel()
+                }
                 return true
             }
         }

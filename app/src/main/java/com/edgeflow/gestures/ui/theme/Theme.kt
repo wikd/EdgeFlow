@@ -1,48 +1,40 @@
 package com.edgeflow.gestures.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF7CC4FF),
-    onPrimary = Color(0xFF003258),
-    secondary = Color(0xFFA0CAFD),
-    surface = Color(0xFF111418),
-    background = Color(0xFF111418)
-)
+val AmoledBlack = Color(0xFF000000)
+val CardSlate = Color(0xFF12161E)
+val PillSlate = Color(0xFF1A202C)
+val BorderSlate = Color(0xFF283142)
+val ElectricBlue = Color(0xFF56C2FF)
+val ElectricBlueContainer = Color(0xFF12344D)
+val MutedText = Color(0xFF94A3B8)
+val ActiveGreen = Color(0xFF4ADE80)
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF00639B),
-    onPrimary = Color.White,
-    secondary = Color(0xFF51606F),
-    surface = Color(0xFFF8F9FC),
-    background = Color(0xFFF8F9FC)
+private val AmoledColorScheme = darkColorScheme(
+    primary = ElectricBlue,
+    onPrimary = Color(0xFF002438),
+    primaryContainer = ElectricBlueContainer,
+    onPrimaryContainer = Color(0xFFBAE6FD),
+    secondary = Color(0xFF7DD3FC),
+    background = AmoledBlack,
+    onBackground = Color.White,
+    surface = AmoledBlack,
+    onSurface = Color.White,
+    surfaceVariant = CardSlate,
+    onSurfaceVariant = MutedText,
+    outline = BorderSlate,
+    errorContainer = Color(0xFF3B1518),
+    onErrorContainer = Color(0xFFFCA5A5)
 )
 
 @Composable
-fun EdgeFlowTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
-    val context = LocalContext.current
-    val colorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColors
-        else -> LightColors
-    }
-
+fun EdgeFlowTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = AmoledColorScheme,
         content = content
     )
 }

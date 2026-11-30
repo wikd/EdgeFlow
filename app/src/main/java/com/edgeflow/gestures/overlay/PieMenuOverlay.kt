@@ -5,12 +5,15 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import com.edgeflow.gestures.model.ActionType
+import com.edgeflow.gestures.model.EdgeSide
 import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.PieSliceItem
 import kotlin.math.PI
@@ -24,7 +27,7 @@ class PieMenuOverlay(
     private val windowManager: WindowManager,
     private val onActionSelected: (GestureAction) -> Unit
 ) {
-    private var pieView: PieView? = null
+    private var pieView: DualRingPieView? = null
     private var isShowing = false
 
     private val layoutParams = WindowManager.LayoutParams(
@@ -32,6 +35,7 @@ class PieMenuOverlay(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
         PixelFormat.TRANSLUCENT
@@ -40,6 +44,7 @@ class PieMenuOverlay(
     }
 
     fun show(
+        side: EdgeSide,
         slices: List<PieSliceItem>,
         anchorX: Float,
         anchorY: Float,
@@ -48,20 +53,36 @@ class PieMenuOverlay(
     ) {
         if (slices.isEmpty()) return
 
-        val view = pieView ?: PieView(context) { action ->
+        val view = pieView ?: DualRingPieView(context) { action ->
             dismiss()
             if (action != null) {
                 onActionSelected(action)
             }
         }.also { pieView = it }
 
-        view.bind(slices, anchorX, anchorY, screenWidth, screenHeight)
+        view.bind(side, slices, anchorX, anchorY, screenWidth, screenHeight)
 
         if (!isShowing) {
             try {
                 windowManager.addView(view, layoutParams)
                 isShowing = true
             } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun updatePointer(rawX: Float, rawY: Float) {
+        if (isShowing) {
+            pieView?.updatePointer(rawX, rawY)
+        }
+    }
+
+    fun releasePointer() {
+        if (isShowing) {
+            val chosen = pieView?.getSelectedAction()
+            dismiss()
+            if (chosen != null) {
+                onActionSelected(chosen)
             }
         }
     }
@@ -78,60 +99,106 @@ class PieMenuOverlay(
     }
 
     @SuppressLint("ViewConstructor")
-    private class PieView(
+    private class DualRingPieView(
         context: Context,
         private val onSelect: (GestureAction?) -> Unit
     ) : View(context) {
 
         private val density = resources.displayMetrics.density
-        private val outerRadius = 136f * density
-        private val innerRadius = 38f * density
-        private val maxDetectRadius = outerRadius * 1.45f
+        private val deadRadius = 40f * density
+        private val innerRingRadius = 126f * density
+        private val outerRingRadius = 212f * density
+        private val haloRingRadius = 226f * density
+        private val maxDetectRadius = outerRingRadius * 1.4f
 
         private var centerX = 0f
         private var centerY = 0f
+        private var startAngle = 90f
         private var selectedIndex = -1
 
         private var slices: List<PieSliceItem> = emptyList()
+        private var innerCount = 0
+        private var outerCount = 0
+        private var innerSweep = 0f
+        private var outerSweep = 0f
+
         private var labels: Array<String> = emptyArray()
-        private var labelX: FloatArray = FloatArray(0)
-        private var labelY: FloatArray = FloatArray(0)
-        private var sweepAngle = 0f
+        private var itemX: FloatArray = FloatArray(0)
+        private var itemY: FloatArray = FloatArray(0)
+        private var actionTypes: Array<ActionType> = emptyArray()
 
         private val backdropPaint = Paint().apply {
-            color = Color.argb(105, 0, 0, 0)
+            color = Color.argb(120, 4, 8, 16)
         }
-        private val slicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(235, 34, 38, 46)
+        private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(42, 180, 210, 245)
+            style = Paint.Style.FILL
+        }
+        private val haloBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(75, 220, 235, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 1f * density
+        }
+        private val innerSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(232, 27, 33, 44)
+            style = Paint.Style.FILL
+        }
+        private val outerSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(226, 20, 25, 34)
             style = Paint.Style.FILL
         }
         private val selectedSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(245, 76, 166, 255)
+            color = Color.argb(250, 126, 211, 255)
             style = Paint.Style.FILL
         }
-        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(90, 255, 255, 255)
+        private val selectedGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 126, 211, 255)
             style = Paint.Style.STROKE
-            strokeWidth = 1.5f * density
+            strokeWidth = 6f * density
         }
-        private val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(240, 22, 24, 30)
+        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(95, 210, 225, 245)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.2f * density
+        }
+        private val hubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(242, 16, 20, 28)
             style = Paint.Style.FILL
         }
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
-            textSize = 11.5f * resources.displayMetrics.scaledDensity
+            textSize = 10.5f * resources.displayMetrics.scaledDensity
         }
-        private val centerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(210, 255, 255, 255)
+        private val selectedLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(12, 22, 36)
             textAlign = Paint.Align.CENTER
-            textSize = 12f * resources.displayMetrics.scaledDensity
+            textSize = 10.5f * resources.displayMetrics.scaledDensity
+            isFakeBoldText = true
+        }
+        private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 2f * density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val selectedIconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(12, 22, 36)
+            style = Paint.Style.STROKE
+            strokeWidth = 2.2f * density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
         }
 
-        private val arcRect = RectF()
+        private val innerRect = RectF()
+        private val outerRect = RectF()
+        private val haloRect = RectF()
+        private val iconPath = Path()
+        private val iconRect = RectF()
 
         fun bind(
+            side: EdgeSide,
             newSlices: List<PieSliceItem>,
             rawAnchorX: Float,
             rawAnchorY: Float,
@@ -140,80 +207,250 @@ class PieMenuOverlay(
         ) {
             slices = newSlices
             selectedIndex = -1
-            val margin = outerRadius + 16f * density
-            centerX = rawAnchorX.coerceIn(margin, (screenWidth - margin).coerceAtLeast(margin))
-            centerY = rawAnchorY.coerceIn(margin, (screenHeight - margin).coerceAtLeast(margin))
-            arcRect.set(
-                centerX - outerRadius,
-                centerY - outerRadius,
-                centerX + outerRadius,
-                centerY + outerRadius
+
+            val margin = haloRingRadius + 10f * density
+            when (side) {
+                EdgeSide.RIGHT -> {
+                    centerX = screenWidth.toFloat()
+                    centerY = rawAnchorY.coerceIn(margin, (screenHeight - margin).coerceAtLeast(margin))
+                    startAngle = 90f
+                }
+                EdgeSide.LEFT -> {
+                    centerX = 0f
+                    centerY = rawAnchorY.coerceIn(margin, (screenHeight - margin).coerceAtLeast(margin))
+                    startAngle = -90f
+                }
+                EdgeSide.BOTTOM -> {
+                    centerX = rawAnchorX.coerceIn(margin, (screenWidth - margin).coerceAtLeast(margin))
+                    centerY = screenHeight.toFloat()
+                    startAngle = 180f
+                }
+            }
+
+            innerRect.set(
+                centerX - innerRingRadius,
+                centerY - innerRingRadius,
+                centerX + innerRingRadius,
+                centerY + innerRingRadius
+            )
+            outerRect.set(
+                centerX - outerRingRadius,
+                centerY - outerRingRadius,
+                centerX + outerRingRadius,
+                centerY + outerRingRadius
+            )
+            haloRect.set(
+                centerX - haloRingRadius,
+                centerY - haloRingRadius,
+                centerX + haloRingRadius,
+                centerY + haloRingRadius
             )
 
-            val count = newSlices.size
-            sweepAngle = 360f / count
-            labels = Array(count) { i ->
-                val text = newSlices[i].action.summary()
-                if (text.length > 12) text.take(11) + "…" else text
+            val total = newSlices.size
+            innerCount = if (total <= 3) total else 3
+            outerCount = (total - innerCount).coerceAtLeast(0)
+
+            innerSweep = if (innerCount > 0) 180f / innerCount else 0f
+            outerSweep = if (outerCount > 0) 180f / outerCount else 0f
+
+            labels = Array(total) { i ->
+                val raw = when (newSlices[i].action.type) {
+                    ActionType.LAUNCH_APP -> newSlices[i].action.appLabel ?: "App"
+                    ActionType.QUICK_SETTINGS -> "Settings"
+                    ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
+                    ActionType.NOTIFICATIONS -> "Notify"
+                    ActionType.PREVIOUS_APP -> "Prev App"
+                    ActionType.RECENTS -> "Recents"
+                    else -> newSlices[i].action.type.displayName
+                }
+                if (raw.length > 11) raw.take(10) + "…" else raw
             }
-            labelX = FloatArray(count)
-            labelY = FloatArray(count)
-            val labelDist = (innerRadius + outerRadius) * 0.54f
-            for (i in 0 until count) {
-                val midRad = Math.toRadians((-90f + i * sweepAngle + sweepAngle / 2f).toDouble())
-                labelX[i] = centerX + (cos(midRad) * labelDist).toFloat()
-                labelY[i] = centerY + (sin(midRad) * labelDist).toFloat() + 4f * density
+            actionTypes = Array(total) { i -> newSlices[i].action.type }
+            itemX = FloatArray(total)
+            itemY = FloatArray(total)
+
+            val innerDist = (deadRadius + innerRingRadius) * 0.56f
+            for (i in 0 until innerCount) {
+                val midRad = Math.toRadians((startAngle + i * innerSweep + innerSweep / 2f).toDouble())
+                itemX[i] = centerX + (cos(midRad) * innerDist).toFloat()
+                itemY[i] = centerY + (sin(midRad) * innerDist).toFloat()
             }
+
+            val outerDist = (innerRingRadius + outerRingRadius) * 0.52f
+            for (j in 0 until outerCount) {
+                val idx = innerCount + j
+                val midRad = Math.toRadians((startAngle + j * outerSweep + outerSweep / 2f).toDouble())
+                itemX[idx] = centerX + (cos(midRad) * outerDist).toFloat()
+                itemY[idx] = centerY + (sin(midRad) * outerDist).toFloat()
+            }
+
             invalidate()
+        }
+
+        fun updatePointer(rawX: Float, rawY: Float) {
+            val dx = rawX - centerX
+            val dy = rawY - centerY
+            val dist = hypot(dx, dy)
+
+            val nextIndex = if (dist < deadRadius || dist > maxDetectRadius || slices.isEmpty()) {
+                -1
+            } else {
+                val rawDeg = atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI
+                val rel = ((rawDeg - startAngle) + 720.0) % 360.0
+                val clampedRel = when {
+                    rel <= 180.0 -> rel
+                    rel < 270.0 -> 179.9
+                    else -> 0.0
+                }
+
+                if (dist <= innerRingRadius || outerCount == 0) {
+                    (clampedRel / innerSweep).toInt().coerceIn(0, innerCount - 1)
+                } else {
+                    val outerIdx = (clampedRel / outerSweep).toInt().coerceIn(0, outerCount - 1)
+                    innerCount + outerIdx
+                }
+            }
+
+            if (nextIndex != selectedIndex) {
+                selectedIndex = nextIndex
+                invalidate()
+            }
+        }
+
+        fun getSelectedAction(): GestureAction? {
+            return if (selectedIndex in slices.indices) slices[selectedIndex].action else null
         }
 
         override fun onDraw(canvas: Canvas) {
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backdropPaint)
-            val count = slices.size
-            if (count == 0) return
+            if (slices.isEmpty()) return
 
-            for (i in 0 until count) {
-                val startAngle = -90f + i * sweepAngle
-                val paint = if (i == selectedIndex) selectedSlicePaint else slicePaint
-                canvas.drawArc(arcRect, startAngle, sweepAngle, true, paint)
-                canvas.drawArc(arcRect, startAngle, sweepAngle, true, borderPaint)
-                canvas.drawText(labels[i], labelX[i], labelY[i], labelPaint)
+            // Soft outer halo ring (like Image 2)
+            canvas.drawArc(haloRect, startAngle, 180f, true, haloPaint)
+            canvas.drawArc(haloRect, startAngle, 180f, true, haloBorderPaint)
+
+            // Outer ring slices
+            for (j in 0 until outerCount) {
+                val idx = innerCount + j
+                val angle = startAngle + j * outerSweep
+                val isSelected = idx == selectedIndex
+                val paint = if (isSelected) selectedSlicePaint else outerSlicePaint
+                canvas.drawArc(outerRect, angle, outerSweep, true, paint)
+                if (isSelected) {
+                    canvas.drawArc(outerRect, angle, outerSweep, true, selectedGlowPaint)
+                }
+                canvas.drawArc(outerRect, angle, outerSweep, true, borderPaint)
+                drawSliceContent(canvas, idx, isSelected)
             }
 
-            canvas.drawCircle(centerX, centerY, innerRadius, centerPaint)
-            canvas.drawCircle(centerX, centerY, innerRadius, borderPaint)
-
-            val centerLabel = if (selectedIndex in 0 until count) {
-                labels[selectedIndex]
-            } else {
-                "Close"
+            // Inner ring slices
+            for (i in 0 until innerCount) {
+                val angle = startAngle + i * innerSweep
+                val isSelected = i == selectedIndex
+                val paint = if (isSelected) selectedSlicePaint else innerSlicePaint
+                canvas.drawArc(innerRect, angle, innerSweep, true, paint)
+                if (isSelected) {
+                    canvas.drawArc(innerRect, angle, innerSweep, true, selectedGlowPaint)
+                }
+                canvas.drawArc(innerRect, angle, innerSweep, true, borderPaint)
+                drawSliceContent(canvas, i, isSelected)
             }
-            canvas.drawText(centerLabel, centerX, centerY + 4f * density, centerTextPaint)
+
+            // Edge hub
+            canvas.drawCircle(centerX, centerY, deadRadius, hubPaint)
+            canvas.drawCircle(centerX, centerY, deadRadius, borderPaint)
+        }
+
+        private fun drawSliceContent(canvas: Canvas, idx: Int, isSelected: Boolean) {
+            val cx = itemX[idx]
+            val cy = itemY[idx]
+            val iPaint = if (isSelected) selectedIconPaint else iconPaint
+            val tPaint = if (isSelected) selectedLabelPaint else labelPaint
+
+            drawActionIcon(canvas, actionTypes[idx], cx, cy - 8f * density, iPaint)
+            canvas.drawText(labels[idx], cx, cy + 13f * density, tPaint)
+        }
+
+        private fun drawActionIcon(
+            canvas: Canvas,
+            type: ActionType,
+            cx: Float,
+            cy: Float,
+            paint: Paint
+        ) {
+            val r = 8f * density
+            iconPath.reset()
+            when (type) {
+                ActionType.BACK -> {
+                    iconPath.moveTo(cx + r * 0.7f, cy)
+                    iconPath.lineTo(cx - r * 0.7f, cy)
+                    iconPath.moveTo(cx - r * 0.15f, cy - r * 0.55f)
+                    iconPath.lineTo(cx - r * 0.7f, cy)
+                    iconPath.lineTo(cx - r * 0.15f, cy + r * 0.55f)
+                    canvas.drawPath(iconPath, paint)
+                }
+                ActionType.HOME -> {
+                    canvas.drawCircle(cx, cy, r * 0.72f, paint)
+                }
+                ActionType.RECENTS -> {
+                    iconRect.set(cx - r * 0.65f, cy - r * 0.65f, cx + r * 0.65f, cy + r * 0.65f)
+                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, paint)
+                }
+                ActionType.NOTIFICATIONS -> {
+                    iconPath.moveTo(cx - r * 0.6f, cy + r * 0.35f)
+                    iconPath.lineTo(cx + r * 0.6f, cy + r * 0.35f)
+                    iconPath.moveTo(cx - r * 0.45f, cy + r * 0.35f)
+                    iconPath.lineTo(cx - r * 0.35f, cy - r * 0.25f)
+                    iconPath.quadTo(cx, cy - r * 0.85f, cx + r * 0.35f, cy - r * 0.25f)
+                    iconPath.lineTo(cx + r * 0.45f, cy + r * 0.35f)
+                    canvas.drawPath(iconPath, paint)
+                }
+                ActionType.QUICK_SETTINGS -> {
+                    for (row in -1..1) {
+                        val y = cy + row * r * 0.48f
+                        canvas.drawLine(cx - r * 0.75f, y, cx + r * 0.75f, y, paint)
+                    }
+                }
+                ActionType.TOGGLE_FLASHLIGHT -> {
+                    iconRect.set(cx - r * 0.32f, cy - r * 0.75f, cx + r * 0.32f, cy - r * 0.25f)
+                    canvas.drawRect(iconRect, paint)
+                    iconPath.moveTo(cx - r * 0.2f, cy - r * 0.25f)
+                    iconPath.lineTo(cx - r * 0.2f, cy + r * 0.75f)
+                    iconPath.lineTo(cx + r * 0.2f, cy + r * 0.75f)
+                    iconPath.lineTo(cx + r * 0.2f, cy - r * 0.25f)
+                    canvas.drawPath(iconPath, paint)
+                }
+                ActionType.LOCK_SCREEN -> {
+                    iconRect.set(cx - r * 0.55f, cy - r * 0.1f, cx + r * 0.55f, cy + r * 0.7f)
+                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, paint)
+                    iconRect.set(cx - r * 0.35f, cy - r * 0.65f, cx + r * 0.35f, cy + r * 0.1f)
+                    canvas.drawArc(iconRect, 180f, 180f, false, paint)
+                }
+                ActionType.PREVIOUS_APP -> {
+                    iconPath.moveTo(cx - r * 0.6f, cy - r * 0.3f)
+                    iconPath.lineTo(cx + r * 0.6f, cy - r * 0.3f)
+                    iconPath.lineTo(cx + r * 0.25f, cy - r * 0.65f)
+                    iconPath.moveTo(cx + r * 0.6f, cy + r * 0.3f)
+                    iconPath.lineTo(cx - r * 0.6f, cy + r * 0.3f)
+                    iconPath.lineTo(cx - r * 0.25f, cy + r * 0.65f)
+                    canvas.drawPath(iconPath, paint)
+                }
+                else -> {
+                    canvas.drawCircle(cx, cy, r * 0.55f, paint)
+                    canvas.drawPoint(cx, cy, paint)
+                }
+            }
         }
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            val dx = event.x - centerX
-            val dy = event.y - centerY
-            val dist = hypot(dx, dy)
-
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                    val nextIndex = if (dist < innerRadius || dist > maxDetectRadius || slices.isEmpty()) {
-                        -1
-                    } else {
-                        val angleDeg = ((atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI) + 90.0 + 360.0) % 360.0
-                        (angleDeg / sweepAngle).toInt().coerceIn(0, slices.lastIndex)
-                    }
-                    if (nextIndex != selectedIndex) {
-                        selectedIndex = nextIndex
-                        invalidate()
-                    }
+                    updatePointer(event.x, event.y)
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
-                    val chosen = if (selectedIndex in slices.indices) slices[selectedIndex].action else null
-                    onSelect(chosen)
+                    onSelect(getSelectedAction())
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {

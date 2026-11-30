@@ -80,7 +80,10 @@ class EdgeAccessibilityService : AccessibilityService() {
         configRepository = ConfigRepository.getInstance(this)
         sliderHudOverlay = SliderHudOverlay(this, windowManager)
         pieMenuOverlay = PieMenuOverlay(this, windowManager) { action ->
-            executeAction(action, 0f, 0f)
+            if (currentConfig.rightZone.hapticEnabled || currentConfig.leftZone.hapticEnabled) {
+                vibrator.vibrate(hapticEffect)
+            }
+            executeAction(EdgeSide.RIGHT, action, 0f, 0f)
         }
 
         serviceScope.launch {
@@ -131,6 +134,15 @@ class EdgeAccessibilityService : AccessibilityService() {
                         },
                         onEdgeSlideDelta = { _, mode, deltaPx ->
                             handleEdgeSlide(mode, deltaPx)
+                        },
+                        onPieMove = { rawX, rawY ->
+                            pieMenuOverlay.updatePointer(rawX, rawY)
+                        },
+                        onPieRelease = {
+                            pieMenuOverlay.releasePointer()
+                        },
+                        onPieCancel = {
+                            pieMenuOverlay.dismiss()
                         }
                     )
                     runCatching {
@@ -198,7 +210,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         if (zone.hapticEnabled) {
             vibrator.vibrate(hapticEffect)
         }
-        executeAction(action, rawX, rawY)
+        executeAction(side, action, rawX, rawY)
     }
 
     private fun handleEdgeSlide(mode: SliderMode, deltaPx: Float) {
@@ -260,7 +272,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun executeAction(action: GestureAction, rawX: Float, rawY: Float) {
+    private fun executeAction(side: EdgeSide, action: GestureAction, rawX: Float, rawY: Float) {
         when (action.type) {
             ActionType.NONE -> Unit
             ActionType.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
@@ -287,7 +299,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                 val (w, h) = getScreenSize()
                 val cx = if (rawX > 0f) rawX else w / 2f
                 val cy = if (rawY > 0f) rawY else h / 2f
-                pieMenuOverlay.show(currentConfig.pieSlices, cx, cy, w, h)
+                pieMenuOverlay.show(side, currentConfig.pieSlices, cx, cy, w, h)
             }
             ActionType.LAUNCH_APP -> {
                 val pkg = action.packageName ?: return
