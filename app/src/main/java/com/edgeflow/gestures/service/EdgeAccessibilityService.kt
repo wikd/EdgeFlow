@@ -1,7 +1,6 @@
 package com.edgeflow.gestures.service
 
 import android.accessibilityservice.AccessibilityService
-import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.hardware.camera2.CameraCharacteristics
@@ -35,27 +34,49 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class EdgeAccessibilityService : AccessibilityService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var windowManager: WindowManager
+    private lateinit var audioManager: AudioManager
+    private lateinit var cameraManager: CameraManager
+    private lateinit var vibrator: Vibrator
     private lateinit var configRepository: ConfigRepository
     private lateinit var sliderHudOverlay: SliderHudOverlay
     private lateinit var pieMenuOverlay: PieMenuOverlay
 
+    private val hapticEffect = VibrationEffect.createOneShot(14L, VibrationEffect.DEFAULT_AMPLITUDE)
     private val edgeViews = mutableMapOf<EdgeSide, EdgeTriggerView>()
     private var currentConfig = AppConfig()
+    private var torchCameraId: String? = null
     private var isTorchOn = false
     private var sliderAccumulator = 0f
 
     private val handler = Handler(Looper.getMainLooper())
+    private val secondRecentsRunnable = Runnable { performGlobalAction(GLOBAL_ACTION_RECENTS) }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        cameraManager = getSystemService(CAMERA_SERVICE) as CameraManager
+        vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(VIBRATOR_SERVICE) as Vibrator
+        }
+        torchCameraId = runCatching {
+            cameraManager.cameraIdList.firstOrNull { id ->
+                cameraManager.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        }.getOrNull()
+
         configRepository = ConfigRepository.getInstance(this)
         sliderHudOverlay = SliderHudOverlay(this, windowManager)
         pieMenuOverlay = PieMenuOverlay(this, windowManager) { action ->
@@ -70,9 +91,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Not needed for global gesture overlays
-    }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() {
         removeAllOverlays()
@@ -81,6 +100,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         super.onDestroy()
         instance = null
+        handler.removeCallbacksAndMessages(null)
         removeAllOverlays()
         sliderHudOverlay.hide()
         pieMenuOverlay.dismiss()
@@ -95,7 +115,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         listOf(cfg.leftZone, cfg.rightZone, cfg.bottomZone).forEach { zone ->
             if (!zone.enabled) {
                 edgeViews.remove(zone.side)?.let { view ->
-                    runCatching { windowManager.removeView(view) }
+                    runCatching { windowManager.removeViewImmediate(view) }
                 }
             } else {
                 val layoutParams = buildLayoutParams(zone, screenW, screenH)
@@ -109,8 +129,8 @@ class EdgeAccessibilityService : AccessibilityService() {
                         onGestureDetected = { side, gesture, rawX, rawY ->
                             handleGesture(side, gesture, rawX, rawY)
                         },
-                        onEdgeSlideDelta = { side, mode, deltaPx ->
-                            handleEdgeSlide(side, mode, deltaPx)
+                        onEdgeSlideDelta = { _, mode, deltaPx ->
+                            handleEdgeSlide(mode, deltaPx)
                         }
                     )
                     runCatching {
@@ -160,7 +180,8 @@ class EdgeAccessibilityService : AccessibilityService() {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply {
             this.gravity = gravity
@@ -175,31 +196,35 @@ class EdgeAccessibilityService : AccessibilityService() {
         if (action.type == ActionType.NONE) return
 
         if (zone.hapticEnabled) {
-            performHapticFeedback()
+            vibrator.vibrate(hapticEffect)
         }
         executeAction(action, rawX, rawY)
     }
 
-    private fun handleEdgeSlide(side: EdgeSide, mode: SliderMode, deltaPx: Float) {
-        val sensitivity = currentConfig.sliderSensitivity
-        sliderAccumulator += deltaPx * sensitivity
+    private fun handleEdgeSlide(mode: SliderMode, deltaPx: Float) {
+        sliderAccumulator += deltaPx * currentConfig.sliderSensitivity
 
         when (mode) {
             SliderMode.MEDIA_VOLUME -> {
-                val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
                 val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                 val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                val stepPx = dpToPx(18)
-                if (kotlin.math.abs(sliderAccumulator) >= stepPx) {
+                val stepPx = dpToPx(16)
+                if (abs(sliderAccumulator) >= stepPx) {
                     val steps = (sliderAccumulator / stepPx).toInt()
                     sliderAccumulator -= steps * stepPx
                     val nextVol = (currentVol + steps).coerceIn(0, maxVol)
-                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0)
-                    val pct = ((nextVol.toFloat() / maxVol) * 100).roundToInt()
-                    sliderHudOverlay.showOrUpdate(SliderMode.MEDIA_VOLUME, pct)
+                    if (nextVol != currentVol) {
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0)
+                    }
+                    sliderHudOverlay.showOrUpdate(
+                        SliderMode.MEDIA_VOLUME,
+                        ((nextVol.toFloat() / maxVol) * 100).roundToInt()
+                    )
                 } else {
-                    val pct = ((currentVol.toFloat() / maxVol) * 100).roundToInt()
-                    sliderHudOverlay.showOrUpdate(SliderMode.MEDIA_VOLUME, pct)
+                    sliderHudOverlay.showOrUpdate(
+                        SliderMode.MEDIA_VOLUME,
+                        ((currentVol.toFloat() / maxVol) * 100).roundToInt()
+                    )
                 }
             }
             SliderMode.BRIGHTNESS -> {
@@ -220,11 +245,15 @@ class EdgeAccessibilityService : AccessibilityService() {
                         Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
                     )
                     Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, next)
-                    val pct = ((next / 255f) * 100).roundToInt()
-                    sliderHudOverlay.showOrUpdate(SliderMode.BRIGHTNESS, pct)
+                    sliderHudOverlay.showOrUpdate(
+                        SliderMode.BRIGHTNESS,
+                        ((next / 255f) * 100).roundToInt()
+                    )
                 } else {
-                    val pct = ((current / 255f) * 100).roundToInt()
-                    sliderHudOverlay.showOrUpdate(SliderMode.BRIGHTNESS, pct)
+                    sliderHudOverlay.showOrUpdate(
+                        SliderMode.BRIGHTNESS,
+                        ((current / 255f) * 100).roundToInt()
+                    )
                 }
             }
             SliderMode.NONE -> Unit
@@ -244,9 +273,16 @@ class EdgeAccessibilityService : AccessibilityService() {
             ActionType.SPLIT_SCREEN -> performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
             ActionType.PREVIOUS_APP -> {
                 performGlobalAction(GLOBAL_ACTION_RECENTS)
-                handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_RECENTS) }, 220L)
+                handler.removeCallbacks(secondRecentsRunnable)
+                handler.postDelayed(secondRecentsRunnable, 110L)
             }
-            ActionType.TOGGLE_FLASHLIGHT -> toggleFlashlight()
+            ActionType.TOGGLE_FLASHLIGHT -> {
+                val id = torchCameraId ?: return
+                runCatching {
+                    isTorchOn = !isTorchOn
+                    cameraManager.setTorchMode(id, isTorchOn)
+                }
+            }
             ActionType.OPEN_PIE_MENU -> {
                 val (w, h) = getScreenSize()
                 val cx = if (rawX > 0f) rawX else w / 2f
@@ -265,29 +301,6 @@ class EdgeAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun toggleFlashlight() {
-        val camManager = getSystemService(CAMERA_SERVICE) as CameraManager
-        runCatching {
-            val camId = camManager.cameraIdList.firstOrNull { id ->
-                camManager.getCameraCharacteristics(id)
-                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            } ?: return
-            isTorchOn = !isTorchOn
-            camManager.setTorchMode(camId, isTorchOn)
-        }
-    }
-
-    private fun performHapticFeedback() {
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vm = getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            vm.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(VIBRATOR_SERVICE) as Vibrator
-        }
-        vibrator.vibrate(VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE))
-    }
-
     private fun getScreenSize(): Pair<Int, Int> {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bounds = windowManager.currentWindowMetrics.bounds
@@ -304,7 +317,7 @@ class EdgeAccessibilityService : AccessibilityService() {
 
     private fun removeAllOverlays() {
         edgeViews.values.forEach { view ->
-            runCatching { windowManager.removeView(view) }
+            runCatching { windowManager.removeViewImmediate(view) }
         }
         edgeViews.clear()
     }

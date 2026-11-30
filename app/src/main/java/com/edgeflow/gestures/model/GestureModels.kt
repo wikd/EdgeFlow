@@ -8,12 +8,12 @@ enum class EdgeSide(val displayName: String) {
 
 enum class GestureType(val displayName: String, val description: String) {
     TAP("Tap", "Single tap on the edge zone"),
-    DOUBLE_TAP("Double Tap", "Two quick taps on the edge zone"),
+    DOUBLE_TAP("Double Tap", "Two quick taps (adds tap delay when enabled)"),
     LONG_PRESS("Long Press", "Press and hold on the edge zone"),
     SWIPE_IN("Swipe In", "Swipe inward from the edge toward screen center"),
     SWIPE_UP("Swipe Up", "Swipe upward along or from the edge"),
     SWIPE_DOWN("Swipe Down", "Swipe downward along or from the edge"),
-    SWIPE_HOLD("Swipe & Hold", "Swipe inward and hold briefly")
+    SWIPE_HOLD("Swipe & Hold", "Swipe inward and hold (adds hold delay when enabled)")
 }
 
 enum class ActionType(val displayName: String) {
@@ -55,7 +55,7 @@ data class EdgeZoneConfig(
     val thicknessDp: Int = 22,
     val lengthPercent: Int = 55,
     val offsetPercent: Int = 50,
-    val indicatorOpacity: Float = 0.28f,
+    val indicatorOpacity: Float = 0.24f,
     val hapticEnabled: Boolean = true,
     val sliderMode: SliderMode = SliderMode.NONE,
     val gestures: Map<GestureType, GestureAction> = defaultGesturesFor(side)
@@ -64,30 +64,30 @@ data class EdgeZoneConfig(
         fun defaultGesturesFor(side: EdgeSide): Map<GestureType, GestureAction> = when (side) {
             EdgeSide.LEFT -> mapOf(
                 GestureType.TAP to GestureAction(ActionType.NONE),
-                GestureType.DOUBLE_TAP to GestureAction(ActionType.PREVIOUS_APP),
+                GestureType.DOUBLE_TAP to GestureAction(ActionType.NONE),
                 GestureType.LONG_PRESS to GestureAction(ActionType.OPEN_PIE_MENU),
                 GestureType.SWIPE_IN to GestureAction(ActionType.BACK),
                 GestureType.SWIPE_UP to GestureAction(ActionType.RECENTS),
                 GestureType.SWIPE_DOWN to GestureAction(ActionType.NOTIFICATIONS),
-                GestureType.SWIPE_HOLD to GestureAction(ActionType.HOME)
+                GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE)
             )
             EdgeSide.RIGHT -> mapOf(
                 GestureType.TAP to GestureAction(ActionType.NONE),
-                GestureType.DOUBLE_TAP to GestureAction(ActionType.PREVIOUS_APP),
+                GestureType.DOUBLE_TAP to GestureAction(ActionType.NONE),
                 GestureType.LONG_PRESS to GestureAction(ActionType.OPEN_PIE_MENU),
                 GestureType.SWIPE_IN to GestureAction(ActionType.BACK),
                 GestureType.SWIPE_UP to GestureAction(ActionType.QUICK_SETTINGS),
                 GestureType.SWIPE_DOWN to GestureAction(ActionType.NOTIFICATIONS),
-                GestureType.SWIPE_HOLD to GestureAction(ActionType.LOCK_SCREEN)
+                GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE)
             )
             EdgeSide.BOTTOM -> mapOf(
                 GestureType.TAP to GestureAction(ActionType.NONE),
-                GestureType.DOUBLE_TAP to GestureAction(ActionType.LOCK_SCREEN),
+                GestureType.DOUBLE_TAP to GestureAction(ActionType.NONE),
                 GestureType.LONG_PRESS to GestureAction(ActionType.OPEN_PIE_MENU),
                 GestureType.SWIPE_IN to GestureAction(ActionType.HOME),
                 GestureType.SWIPE_UP to GestureAction(ActionType.HOME),
                 GestureType.SWIPE_DOWN to GestureAction(ActionType.NONE),
-                GestureType.SWIPE_HOLD to GestureAction(ActionType.RECENTS)
+                GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE)
             )
         }
     }
@@ -109,8 +109,8 @@ data class AppConfig(
         offsetPercent = 50
     ),
     val pieSlices: List<PieSliceItem> = defaultPieSlices(),
-    val swipeThresholdDp: Int = 36,
-    val longPressMs: Int = 420,
+    val swipeThresholdDp: Int = 24,
+    val longPressMs: Int = 300,
     val sliderSensitivity: Float = 1.0f
 ) {
     fun zoneFor(side: EdgeSide): EdgeZoneConfig = when (side) {

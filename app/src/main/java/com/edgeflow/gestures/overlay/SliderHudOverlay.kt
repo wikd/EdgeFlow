@@ -21,13 +21,26 @@ class SliderHudOverlay(
     private val handler = Handler(Looper.getMainLooper())
     private var hudView: HudView? = null
     private var isShowing = false
+    private var lastMode: SliderMode? = null
+    private var lastPercent: Int = -1
+    private var lastPermissionMissing: Boolean = false
 
     private val hideRunnable = Runnable { hide() }
 
     fun showOrUpdate(mode: SliderMode, percent: Int, permissionMissing: Boolean = false) {
+        val clamped = percent.coerceIn(0, 100)
         handler.removeCallbacks(hideRunnable)
+        handler.postDelayed(hideRunnable, 1100L)
+
+        if (isShowing && lastMode == mode && lastPercent == clamped && lastPermissionMissing == permissionMissing) {
+            return
+        }
+        lastMode = mode
+        lastPercent = clamped
+        lastPermissionMissing = permissionMissing
+
         val view = hudView ?: HudView(context).also { hudView = it }
-        view.updateState(mode, percent.coerceIn(0, 100), permissionMissing)
+        view.updateState(mode, clamped, permissionMissing)
 
         if (!isShowing) {
             val params = WindowManager.LayoutParams(
@@ -48,8 +61,6 @@ class SliderHudOverlay(
             } catch (_: Exception) {
             }
         }
-
-        handler.postDelayed(hideRunnable, 1300L)
     }
 
     fun hide() {
@@ -61,6 +72,7 @@ class SliderHudOverlay(
             } catch (_: Exception) {
             }
             isShowing = false
+            lastPercent = -1
         }
     }
 

@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
+import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.EdgeSide
 import com.edgeflow.gestures.model.EdgeZoneConfig
 import com.edgeflow.gestures.model.GestureType
@@ -29,6 +30,7 @@ class EdgeTriggerView(
 
     private val handler = Handler(Looper.getMainLooper())
     private val density = resources.displayMetrics.density
+    private val touchSlop = 7f * density
 
     private val indicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val indicatorRect = RectF()
@@ -37,24 +39,28 @@ class EdgeTriggerView(
     private var downRawY = 0f
     private var lastRawX = 0f
     private var lastRawY = 0f
-    private var downTimeMs = 0L
     private var lastTapUpTimeMs = 0L
+
+    private var hasLongPress = false
+    private var hasSwipeHold = false
+    private var hasDoubleTap = false
 
     private var isLongPressFired = false
     private var isSwipeHoldFired = false
+    private var isSwipeInstantFired = false
     private var isSlidingEdge = false
     private var activePointerMoved = false
     private var activeSwipeDirection: GestureType? = null
 
     private val longPressRunnable = Runnable {
-        if (!activePointerMoved && !isSlidingEdge) {
+        if (!activePointerMoved && !isSlidingEdge && !isSwipeInstantFired) {
             isLongPressFired = true
             onGestureDetected(zoneConfig.side, GestureType.LONG_PRESS, downRawX, downRawY)
         }
     }
 
     private val swipeHoldRunnable = Runnable {
-        if (!isSwipeHoldFired && activeSwipeDirection == GestureType.SWIPE_IN) {
+        if (!isSwipeHoldFired && !isSwipeInstantFired && activeSwipeDirection == GestureType.SWIPE_IN) {
             isSwipeHoldFired = true
             onGestureDetected(zoneConfig.side, GestureType.SWIPE_HOLD, lastRawX, lastRawY)
         }
@@ -62,6 +68,10 @@ class EdgeTriggerView(
 
     private val pendingSingleTapRunnable = Runnable {
         onGestureDetected(zoneConfig.side, GestureType.TAP, downRawX, downRawY)
+    }
+
+    init {
+        refreshCachedFlags()
     }
 
     fun updateConfig(
@@ -72,11 +82,18 @@ class EdgeTriggerView(
         zoneConfig = newConfig
         swipeThresholdPx = newSwipeThresholdPx
         longPressMs = newLongPressMs
+        refreshCachedFlags()
         invalidate()
     }
 
+    private fun refreshCachedFlags() {
+        val g = zoneConfig.gestures
+        hasLongPress = (g[GestureType.LONG_PRESS]?.type ?: ActionType.NONE) != ActionType.NONE
+        hasSwipeHold = (g[GestureType.SWIPE_HOLD]?.type ?: ActionType.NONE) != ActionType.NONE
+        hasDoubleTap = (g[GestureType.DOUBLE_TAP]?.type ?: ActionType.NONE) != ActionType.NONE
+    }
+
     override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
         val alpha = (zoneConfig.indicatorOpacity.coerceIn(0f, 1f) * 255).roundToInt()
         if (alpha <= 0) return
 
@@ -99,60 +116,69 @@ class EdgeTriggerView(
                 downRawY = event.rawY
                 lastRawX = downRawX
                 lastRawY = downRawY
-                downTimeMs = System.currentTimeMillis()
                 isLongPressFired = false
                 isSwipeHoldFired = false
+                isSwipeInstantFired = false
                 isSlidingEdge = false
                 activePointerMoved = false
                 activeSwipeDirection = null
 
                 handler.removeCallbacks(longPressRunnable)
-                handler.postDelayed(longPressRunnable, longPressMs)
+                if (hasLongPress) {
+                    handler.postDelayed(longPressRunnable, longPressMs)
+                }
                 return true
             }
 
             MotionEvent.ACTION_MOVE -> {
-                val dx = event.rawX - downRawX
-                val dy = event.rawY - downRawY
-                val stepDx = event.rawX - lastRawX
-                val stepDy = event.rawY - lastRawY
-                lastRawX = event.rawX
-                lastRawY = event.rawY
+                if (isSwipeInstantFired || isSwipeHoldFired || isLongPressFired) {
+                    return true
+                }
 
-                val touchSlop = 10f * density
-                if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
+                val rawX = event.rawX
+                val rawY = event.rawY
+                val dx = rawX - downRawX
+                val dy = rawY - downRawY
+                val stepDx = rawX - lastRawX
+                val stepDy = rawY - lastRawY
+                lastRawX = rawX
+                lastRawY = rawY
+
+                if (!activePointerMoved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                     activePointerMoved = true
                     handler.removeCallbacks(longPressRunnable)
                 }
 
-                // Continuous edge-slider handling when enabled on this edge
-                if (zoneConfig.sliderMode != SliderMode.NONE && !isSwipeHoldFired) {
+                val sliderMode = zoneConfig.sliderMode
+                if (sliderMode != SliderMode.NONE) {
                     val alongEdgeDelta = if (zoneConfig.side == EdgeSide.BOTTOM) dx else -dy
                     val inwardDelta = when (zoneConfig.side) {
                         EdgeSide.LEFT -> dx
                         EdgeSide.RIGHT -> -dx
                         EdgeSide.BOTTOM -> -dy
                     }
-                    if (!isSlidingEdge && abs(alongEdgeDelta) > swipeThresholdPx * 0.65f &&
-                        abs(alongEdgeDelta) > abs(inwardDelta) * 1.4f
+                    if (!isSlidingEdge && abs(alongEdgeDelta) > swipeThresholdPx * 0.55f &&
+                        abs(alongEdgeDelta) > abs(inwardDelta) * 1.35f
                     ) {
                         isSlidingEdge = true
                     }
                     if (isSlidingEdge) {
                         val stepDelta = if (zoneConfig.side == EdgeSide.BOTTOM) stepDx else -stepDy
-                        onEdgeSlideDelta(zoneConfig.side, zoneConfig.sliderMode, stepDelta)
+                        onEdgeSlideDelta(zoneConfig.side, sliderMode, stepDelta)
                         return true
                     }
                 }
 
-                if (!isSlidingEdge && !isLongPressFired) {
-                    val detected = classifySwipe(dx, dy)
-                    if (detected != null && activeSwipeDirection != detected) {
-                        activeSwipeDirection = detected
-                        handler.removeCallbacks(swipeHoldRunnable)
-                        if (detected == GestureType.SWIPE_IN) {
-                            handler.postDelayed(swipeHoldRunnable, 380L)
-                        }
+                val detected = classifySwipe(dx, dy)
+                if (detected != null && activeSwipeDirection != detected) {
+                    activeSwipeDirection = detected
+                    handler.removeCallbacks(swipeHoldRunnable)
+
+                    if (detected == GestureType.SWIPE_IN && hasSwipeHold) {
+                        handler.postDelayed(swipeHoldRunnable, 240L)
+                    } else {
+                        isSwipeInstantFired = true
+                        onGestureDetected(zoneConfig.side, detected, rawX, rawY)
                     }
                 }
                 return true
@@ -162,26 +188,28 @@ class EdgeTriggerView(
                 handler.removeCallbacks(longPressRunnable)
                 handler.removeCallbacks(swipeHoldRunnable)
 
-                if (isLongPressFired || isSwipeHoldFired || isSlidingEdge) {
+                if (isLongPressFired || isSwipeHoldFired || isSwipeInstantFired || isSlidingEdge) {
                     return true
                 }
 
-                val dx = event.rawX - downRawX
-                val dy = event.rawY - downRawY
-                val swipe = classifySwipe(dx, dy)
+                val rawX = event.rawX
+                val rawY = event.rawY
+                val swipe = classifySwipe(rawX - downRawX, rawY - downRawY)
                 if (swipe != null) {
                     handler.removeCallbacks(pendingSingleTapRunnable)
                     lastTapUpTimeMs = 0L
-                    onGestureDetected(zoneConfig.side, swipe, event.rawX, event.rawY)
+                    onGestureDetected(zoneConfig.side, swipe, rawX, rawY)
+                } else if (!hasDoubleTap) {
+                    onGestureDetected(zoneConfig.side, GestureType.TAP, rawX, rawY)
                 } else {
-                    val now = System.currentTimeMillis()
-                    if (now - lastTapUpTimeMs <= 260L) {
+                    val now = event.eventTime
+                    if (now - lastTapUpTimeMs <= 210L) {
                         handler.removeCallbacks(pendingSingleTapRunnable)
                         lastTapUpTimeMs = 0L
-                        onGestureDetected(zoneConfig.side, GestureType.DOUBLE_TAP, event.rawX, event.rawY)
+                        onGestureDetected(zoneConfig.side, GestureType.DOUBLE_TAP, rawX, rawY)
                     } else {
                         lastTapUpTimeMs = now
-                        handler.postDelayed(pendingSingleTapRunnable, 260L)
+                        handler.postDelayed(pendingSingleTapRunnable, 210L)
                     }
                 }
                 return true
@@ -193,7 +221,7 @@ class EdgeTriggerView(
                 return true
             }
         }
-        return super.onTouchEvent(event)
+        return false
     }
 
     private fun classifySwipe(dx: Float, dy: Float): GestureType? {
@@ -202,23 +230,11 @@ class EdgeTriggerView(
             EdgeSide.RIGHT -> -dx
             EdgeSide.BOTTOM -> -dy
         }
-        return when (zoneConfig.side) {
-            EdgeSide.LEFT, EdgeSide.RIGHT -> {
-                when {
-                    inward >= swipeThresholdPx && abs(inward) >= abs(dy) -> GestureType.SWIPE_IN
-                    -dy >= swipeThresholdPx && abs(dy) > abs(dx) -> GestureType.SWIPE_UP
-                    dy >= swipeThresholdPx && abs(dy) > abs(dx) -> GestureType.SWIPE_DOWN
-                    else -> null
-                }
-            }
-            EdgeSide.BOTTOM -> {
-                when {
-                    inward >= swipeThresholdPx && abs(inward) >= abs(dx) -> GestureType.SWIPE_IN
-                    -dy >= swipeThresholdPx && abs(dy) > abs(dx) -> GestureType.SWIPE_UP
-                    dy >= swipeThresholdPx && abs(dy) > abs(dx) -> GestureType.SWIPE_DOWN
-                    else -> null
-                }
-            }
+        return when {
+            inward >= swipeThresholdPx && abs(inward) >= abs(dy) -> GestureType.SWIPE_IN
+            -dy >= swipeThresholdPx && abs(dy) > abs(dx) -> GestureType.SWIPE_UP
+            dy >= swipeThresholdPx && abs(dy) > abs(dx) -> GestureType.SWIPE_DOWN
+            else -> null
         }
     }
 }

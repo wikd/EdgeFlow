@@ -17,7 +17,6 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class PieMenuOverlay(
@@ -28,6 +27,18 @@ class PieMenuOverlay(
     private var pieView: PieView? = null
     private var isShowing = false
 
+    private val layoutParams = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        PixelFormat.TRANSLUCENT
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+    }
+
     fun show(
         slices: List<PieSliceItem>,
         anchorX: Float,
@@ -36,40 +47,22 @@ class PieMenuOverlay(
         screenHeight: Int
     ) {
         if (slices.isEmpty()) return
-        dismiss()
 
-        val view = PieView(
-            context = context,
-            slices = slices,
-            rawAnchorX = anchorX,
-            rawAnchorY = anchorY,
-            screenWidth = screenWidth,
-            screenHeight = screenHeight,
-            onSelect = { action ->
-                dismiss()
-                if (action != null) {
-                    onActionSelected(action)
-                }
+        val view = pieView ?: PieView(context) { action ->
+            dismiss()
+            if (action != null) {
+                onActionSelected(action)
             }
-        )
-        pieView = view
+        }.also { pieView = it }
 
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-        }
+        view.bind(slices, anchorX, anchorY, screenWidth, screenHeight)
 
-        try {
-            windowManager.addView(view, params)
-            isShowing = true
-        } catch (_: Exception) {
-            pieView = null
+        if (!isShowing) {
+            try {
+                windowManager.addView(view, layoutParams)
+                isShowing = true
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -77,35 +70,36 @@ class PieMenuOverlay(
         val view = pieView
         if (isShowing && view != null) {
             try {
-                windowManager.removeView(view)
+                windowManager.removeViewImmediate(view)
             } catch (_: Exception) {
             }
         }
-        pieView = null
         isShowing = false
     }
 
     @SuppressLint("ViewConstructor")
     private class PieView(
         context: Context,
-        private val slices: List<PieSliceItem>,
-        rawAnchorX: Float,
-        rawAnchorY: Float,
-        screenWidth: Int,
-        screenHeight: Int,
         private val onSelect: (GestureAction?) -> Unit
     ) : View(context) {
 
         private val density = resources.displayMetrics.density
-        private val outerRadius = 138f * density
-        private val innerRadius = 40f * density
-        private val centerX: Float
-        private val centerY: Float
+        private val outerRadius = 136f * density
+        private val innerRadius = 38f * density
+        private val maxDetectRadius = outerRadius * 1.45f
 
-        private var selectedIndex: Int = -1
+        private var centerX = 0f
+        private var centerY = 0f
+        private var selectedIndex = -1
+
+        private var slices: List<PieSliceItem> = emptyList()
+        private var labels: Array<String> = emptyArray()
+        private var labelX: FloatArray = FloatArray(0)
+        private var labelY: FloatArray = FloatArray(0)
+        private var sweepAngle = 0f
 
         private val backdropPaint = Paint().apply {
-            color = Color.argb(110, 0, 0, 0)
+            color = Color.argb(105, 0, 0, 0)
         }
         private val slicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(235, 34, 38, 46)
@@ -137,7 +131,15 @@ class PieMenuOverlay(
 
         private val arcRect = RectF()
 
-        init {
+        fun bind(
+            newSlices: List<PieSliceItem>,
+            rawAnchorX: Float,
+            rawAnchorY: Float,
+            screenWidth: Int,
+            screenHeight: Int
+        ) {
+            slices = newSlices
+            selectedIndex = -1
             val margin = outerRadius + 16f * density
             centerX = rawAnchorX.coerceIn(margin, (screenWidth - margin).coerceAtLeast(margin))
             centerY = rawAnchorY.coerceIn(margin, (screenHeight - margin).coerceAtLeast(margin))
@@ -147,35 +149,42 @@ class PieMenuOverlay(
                 centerX + outerRadius,
                 centerY + outerRadius
             )
+
+            val count = newSlices.size
+            sweepAngle = 360f / count
+            labels = Array(count) { i ->
+                val text = newSlices[i].action.summary()
+                if (text.length > 12) text.take(11) + "…" else text
+            }
+            labelX = FloatArray(count)
+            labelY = FloatArray(count)
+            val labelDist = (innerRadius + outerRadius) * 0.54f
+            for (i in 0 until count) {
+                val midRad = Math.toRadians((-90f + i * sweepAngle + sweepAngle / 2f).toDouble())
+                labelX[i] = centerX + (cos(midRad) * labelDist).toFloat()
+                labelY[i] = centerY + (sin(midRad) * labelDist).toFloat() + 4f * density
+            }
+            invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backdropPaint)
+            val count = slices.size
+            if (count == 0) return
 
-            val sweep = 360f / slices.size
-            for (i in slices.indices) {
-                val startAngle = -90f + i * sweep
+            for (i in 0 until count) {
+                val startAngle = -90f + i * sweepAngle
                 val paint = if (i == selectedIndex) selectedSlicePaint else slicePaint
-                canvas.drawArc(arcRect, startAngle, sweep, true, paint)
-                canvas.drawArc(arcRect, startAngle, sweep, true, borderPaint)
-
-                val midRad = Math.toRadians((startAngle + sweep / 2f).toDouble())
-                val labelDist = (innerRadius + outerRadius) * 0.54f
-                val lx = centerX + (cos(midRad) * labelDist).toFloat()
-                val ly = centerY + (sin(midRad) * labelDist).toFloat() + 4f * density
-
-                val text = slices[i].action.summary().let {
-                    if (it.length > 12) it.take(11) + "…" else it
-                }
-                canvas.drawText(text, lx, ly, labelPaint)
+                canvas.drawArc(arcRect, startAngle, sweepAngle, true, paint)
+                canvas.drawArc(arcRect, startAngle, sweepAngle, true, borderPaint)
+                canvas.drawText(labels[i], labelX[i], labelY[i], labelPaint)
             }
 
             canvas.drawCircle(centerX, centerY, innerRadius, centerPaint)
             canvas.drawCircle(centerX, centerY, innerRadius, borderPaint)
 
-            val centerLabel = if (selectedIndex in slices.indices) {
-                slices[selectedIndex].action.summary().take(10)
+            val centerLabel = if (selectedIndex in 0 until count) {
+                labels[selectedIndex]
             } else {
                 "Close"
             }
@@ -190,14 +199,16 @@ class PieMenuOverlay(
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                    selectedIndex = if (dist < innerRadius || dist > outerRadius * 1.45f) {
+                    val nextIndex = if (dist < innerRadius || dist > maxDetectRadius || slices.isEmpty()) {
                         -1
                     } else {
                         val angleDeg = ((atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI) + 90.0 + 360.0) % 360.0
-                        val sweep = 360.0 / slices.size
-                        (angleDeg / sweep).toInt().coerceIn(0, slices.lastIndex)
+                        (angleDeg / sweepAngle).toInt().coerceIn(0, slices.lastIndex)
                     }
-                    invalidate()
+                    if (nextIndex != selectedIndex) {
+                        selectedIndex = nextIndex
+                        invalidate()
+                    }
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -210,7 +221,7 @@ class PieMenuOverlay(
                     return true
                 }
             }
-            return super.onTouchEvent(event)
+            return false
         }
     }
 }
