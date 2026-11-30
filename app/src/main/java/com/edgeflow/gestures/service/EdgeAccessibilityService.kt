@@ -1,6 +1,7 @@
 package com.edgeflow.gestures.service
 
 import android.accessibilityservice.AccessibilityService
+import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.hardware.camera2.CameraCharacteristics
@@ -35,6 +36,7 @@ class EdgeAccessibilityService : AccessibilityService() {
 
     private lateinit var windowManager: WindowManager
     private lateinit var audioManager: AudioManager
+    private lateinit var activityManager: ActivityManager
     private lateinit var cameraManager: CameraManager
     private lateinit var vibrator: Vibrator
     private lateinit var configRepository: ConfigRepository
@@ -48,6 +50,8 @@ class EdgeAccessibilityService : AccessibilityService() {
     private var isTorchOn = false
     private var sliderAccumulator = 0f
     private var maxMediaVolume = 15
+    private var lastForegroundPackage: String? = null
+    private var activePieSide: EdgeSide = EdgeSide.RIGHT
 
     private val handler = Handler(Looper.getMainLooper())
     private val secondRecentsRunnable = Runnable { performGlobalAction(GLOBAL_ACTION_RECENTS) }
@@ -62,6 +66,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         instance = this
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         maxMediaVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         cameraManager = getSystemService(CAMERA_SERVICE) as CameraManager
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -80,16 +85,23 @@ class EdgeAccessibilityService : AccessibilityService() {
         configRepository = ConfigRepository.getInstance(this)
         sliderHudOverlay = SliderHudOverlay(this, windowManager)
         pieMenuOverlay = PieMenuOverlay(this, windowManager) { action ->
-            if (currentConfig.rightZone.hapticEnabled || currentConfig.leftZone.hapticEnabled) {
+            if (currentConfig.zoneFor(activePieSide).hapticEnabled) {
                 vibrator.vibrate(hapticEffect)
             }
-            executeAction(EdgeSide.RIGHT, action, 0f, 0f)
+            executeAction(activePieSide, action, 0f, 0f)
         }
 
         configRepository.addListener(configListener)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val pkg = event.packageName?.toString()
+            if (!pkg.isNullOrBlank() && pkg != packageName && pkg != "com.android.systemui") {
+                lastForegroundPackage = pkg
+            }
+        }
+    }
 
     override fun onInterrupt() {
         removeAllOverlays()
@@ -291,13 +303,23 @@ class EdgeAccessibilityService : AccessibilityService() {
                     cameraManager.setTorchMode(id, isTorchOn)
                 }
             }
+            ActionType.KILL_FOREGROUND_APP -> {
+                val targetPkg = lastForegroundPackage
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                if (!targetPkg.isNullOrBlank()) {
+                    handler.postDelayed({
+                        runCatching { activityManager.killBackgroundProcesses(targetPkg) }
+                    }, 120L)
+                }
+            }
             ActionType.OPEN_PIE_MENU -> {
+                activePieSide = side
                 val (w, h) = getScreenSize()
                 val cx = if (rawX > 0f) rawX else w / 2f
                 val cy = if (rawY > 0f) rawY else h / 2f
                 pieMenuOverlay.show(
                     side = side,
-                    slices = currentConfig.pieSlices,
+                    slices = currentConfig.zoneFor(side).pieSlices,
                     pieScale = currentConfig.pieScale,
                     showLabels = currentConfig.pieShowLabels,
                     anchorX = cx,

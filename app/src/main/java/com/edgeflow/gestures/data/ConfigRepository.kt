@@ -63,17 +63,6 @@ class ConfigRepository private constructor(context: Context) {
             put("swipeThresholdDp", cfg.swipeThresholdDp)
             put("longPressMs", cfg.longPressMs)
             put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
-            val slicesArr = JSONArray()
-            cfg.pieSlices.forEach { slice ->
-                slicesArr.put(JSONObject().apply {
-                    put("id", slice.id)
-                    put("action", actionToJson(slice.action))
-                    if (!slice.customLabel.isNullOrBlank()) {
-                        put("customLabel", slice.customLabel)
-                    }
-                })
-            }
-            put("pieSlices", slicesArr)
         }
         prefs.edit().putString(KEY_CONFIG_JSON, root.toString()).apply()
     }
@@ -82,32 +71,20 @@ class ConfigRepository private constructor(context: Context) {
         val raw = prefs.getString(KEY_CONFIG_JSON, null) ?: return AppConfig()
         return try {
             val root = JSONObject(raw)
-            val left = zoneFromJson(root.optJSONObject("leftZone"), EdgeSide.LEFT)
-            val right = zoneFromJson(root.optJSONObject("rightZone"), EdgeSide.RIGHT)
-            val bottom = zoneFromJson(root.optJSONObject("bottomZone"), EdgeSide.BOTTOM)
+            val legacySlices = parseSlices(root.optJSONArray("pieSlices"))
+            val left = zoneFromJson(root.optJSONObject("leftZone"), EdgeSide.LEFT, legacySlices)
+            val right = zoneFromJson(root.optJSONObject("rightZone"), EdgeSide.RIGHT, legacySlices)
+            val bottom = zoneFromJson(root.optJSONObject("bottomZone"), EdgeSide.BOTTOM, legacySlices)
             val pieScale = root.optDouble("pieScale", 1.0).toFloat().coerceIn(0.75f, 1.35f)
             val pieShowLabels = root.optBoolean("pieShowLabels", true)
             val swipeThresholdDp = root.optInt("swipeThresholdDp", 24)
             val longPressMs = root.optInt("longPressMs", 300)
             val sliderSensitivity = root.optDouble("sliderSensitivity", 1.0).toFloat()
 
-            val slices = mutableListOf<PieSliceItem>()
-            val slicesArr = root.optJSONArray("pieSlices")
-            if (slicesArr != null) {
-                for (i in 0 until slicesArr.length()) {
-                    val obj = slicesArr.optJSONObject(i) ?: continue
-                    val id = obj.optString("id", (i + 1).toString())
-                    val action = actionFromJson(obj.optJSONObject("action"))
-                    val customLabel = obj.optString("customLabel", "").ifBlank { null }
-                    slices.add(PieSliceItem(id = id, action = action, customLabel = customLabel))
-                }
-            }
-
             AppConfig(
                 leftZone = left,
                 rightZone = right,
                 bottomZone = bottom,
-                pieSlices = if (slices.isNotEmpty()) slices else AppConfig.defaultPieSlices(),
                 pieScale = pieScale,
                 pieShowLabels = pieShowLabels,
                 swipeThresholdDp = swipeThresholdDp,
@@ -119,10 +96,33 @@ class ConfigRepository private constructor(context: Context) {
         }
     }
 
+    private fun parseSlices(slicesArr: JSONArray?): List<PieSliceItem>? {
+        if (slicesArr == null) return null
+        val slices = mutableListOf<PieSliceItem>()
+        for (i in 0 until slicesArr.length()) {
+            val obj = slicesArr.optJSONObject(i) ?: continue
+            val id = obj.optString("id", (i + 1).toString())
+            val action = actionFromJson(obj.optJSONObject("action"))
+            val customLabel = obj.optString("customLabel", "").ifBlank { null }
+            slices.add(PieSliceItem(id = id, action = action, customLabel = customLabel))
+        }
+        return if (slices.isNotEmpty()) slices else null
+    }
+
     private fun zoneToJson(zone: EdgeZoneConfig): JSONObject {
         val gesturesObj = JSONObject()
         zone.gestures.forEach { (gesture, action) ->
             gesturesObj.put(gesture.name, actionToJson(action))
+        }
+        val slicesArr = JSONArray()
+        zone.pieSlices.forEach { slice ->
+            slicesArr.put(JSONObject().apply {
+                put("id", slice.id)
+                put("action", actionToJson(slice.action))
+                if (!slice.customLabel.isNullOrBlank()) {
+                    put("customLabel", slice.customLabel)
+                }
+            })
         }
         return JSONObject().apply {
             put("side", zone.side.name)
@@ -134,10 +134,15 @@ class ConfigRepository private constructor(context: Context) {
             put("hapticEnabled", zone.hapticEnabled)
             put("sliderMode", zone.sliderMode.name)
             put("gestures", gesturesObj)
+            put("pieSlices", slicesArr)
         }
     }
 
-    private fun zoneFromJson(obj: JSONObject?, fallbackSide: EdgeSide): EdgeZoneConfig {
+    private fun zoneFromJson(
+        obj: JSONObject?,
+        fallbackSide: EdgeSide,
+        legacySlices: List<PieSliceItem>?
+    ): EdgeZoneConfig {
         if (obj == null) return EdgeZoneConfig(fallbackSide)
         val side = runCatching { EdgeSide.valueOf(obj.optString("side")) }.getOrDefault(fallbackSide)
         val defaults = EdgeZoneConfig.defaultGesturesFor(side).toMutableMap()
@@ -153,6 +158,10 @@ class ConfigRepository private constructor(context: Context) {
             SliderMode.valueOf(obj.optString("sliderMode"))
         }.getOrDefault(SliderMode.NONE)
 
+        val zoneSlices = parseSlices(obj.optJSONArray("pieSlices"))
+            ?: legacySlices
+            ?: EdgeZoneConfig.defaultPieSlices()
+
         return EdgeZoneConfig(
             side = side,
             enabled = obj.optBoolean("enabled", true),
@@ -162,7 +171,8 @@ class ConfigRepository private constructor(context: Context) {
             indicatorOpacity = obj.optDouble("indicatorOpacity", 0.24).toFloat(),
             hapticEnabled = obj.optBoolean("hapticEnabled", true),
             sliderMode = sliderMode,
-            gestures = defaults
+            gestures = defaults,
+            pieSlices = zoneSlices
         )
     }
 

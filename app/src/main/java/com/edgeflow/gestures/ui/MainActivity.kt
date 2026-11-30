@@ -503,18 +503,49 @@ class MainActivity : Activity() {
 
     private fun buildPieTab(body: LinearLayout) {
         val cfg = repository.getConfig()
-        val slices = cfg.pieSlices
+        val zone = cfg.zoneFor(selectedEdge)
+        val slices = zone.pieSlices
+
+        val seg = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = roundedBg(colorCard, 50, colorBorder, 1)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        listOf(EdgeSide.RIGHT, EdgeSide.LEFT, EdgeSide.BOTTOM).forEach { side ->
+            val active = side == selectedEdge
+            val btn = TextView(this).apply {
+                text = side.displayName.removeSuffix(" Edge")
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(if (active) colorBlue else colorMuted)
+                typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                background = if (active) roundedBg(colorBlueDim, 50) else null
+                setPadding(0, dp(10), 0, dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    selectedEdge = side
+                    renderTab()
+                }
+            }
+            seg.addView(btn)
+        }
+        body.addView(seg)
 
         val previewCard = buildCard()
-        previewCard.addView(sectionTitle("Interactive Pie Preview (Tap a slice)"))
+        previewCard.addView(sectionTitle("${zone.side.displayName} Pie (Tap a slice)"))
         val piePreview = InteractivePiePreviewView(this, slices, cfg.pieScale, cfg.pieShowLabels) { idx ->
             if (idx in slices.indices) {
                 val target = slices[idx]
-                showActionPickerDialog("Edit Pie Item") { action ->
+                showActionPickerDialog("${zone.side.displayName} • Edit Pie Item") { action ->
                     repository.updateConfig { c ->
-                        c.copy(pieSlices = c.pieSlices.map {
+                        val z = c.zoneFor(selectedEdge)
+                        c.withZone(z.copy(pieSlices = z.pieSlices.map {
                             if (it.id == target.id) it.copy(action = action, customLabel = null) else it
-                        })
+                        }))
                     }
                     renderTab()
                 }
@@ -572,11 +603,12 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(6), dp(14), dp(6))
             isEnabled = slices.size < 8
             setOnClickListener {
-                showActionPickerDialog("Add Pie Item") { action ->
+                showActionPickerDialog("${zone.side.displayName} • Add Pie Item") { action ->
                     if (action.type != ActionType.NONE) {
                         repository.updateConfig { c ->
+                            val z = c.zoneFor(selectedEdge)
                             val next = PieSliceItem(UUID.randomUUID().toString(), action)
-                            c.copy(pieSlices = (c.pieSlices + next).take(8))
+                            c.withZone(z.copy(pieSlices = (z.pieSlices + next).take(8)))
                         }
                         renderTab()
                     }
@@ -611,9 +643,10 @@ class MainActivity : Activity() {
             setOnClickListener {
                 showActionPickerDialog("Edit Pie Item") { action ->
                     repository.updateConfig { c ->
-                        c.copy(pieSlices = c.pieSlices.map {
+                        val z = c.zoneFor(selectedEdge)
+                        c.withZone(z.copy(pieSlices = z.pieSlices.map {
                             if (it.id == slice.id) it.copy(action = action, customLabel = null) else it
-                        })
+                        }))
                     }
                     renderTab()
                 }
@@ -636,25 +669,28 @@ class MainActivity : Activity() {
         row.addView(iconBtn("✎", true, colorMuted) { showRenameDialog(slice) })
         row.addView(iconBtn("▲", index > 0, Color.WHITE) {
             repository.updateConfig { c ->
-                val list = c.pieSlices.toMutableList()
+                val z = c.zoneFor(selectedEdge)
+                val list = z.pieSlices.toMutableList()
                 val item = list.removeAt(index)
                 list.add(index - 1, item)
-                c.copy(pieSlices = list)
+                c.withZone(z.copy(pieSlices = list))
             }
             renderTab()
         })
         row.addView(iconBtn("▼", index < total - 1, Color.WHITE) {
             repository.updateConfig { c ->
-                val list = c.pieSlices.toMutableList()
+                val z = c.zoneFor(selectedEdge)
+                val list = z.pieSlices.toMutableList()
                 val item = list.removeAt(index)
                 list.add(index + 1, item)
-                c.copy(pieSlices = list)
+                c.withZone(z.copy(pieSlices = list))
             }
             renderTab()
         })
         row.addView(iconBtn("✕", true, colorRed) {
             repository.updateConfig { c ->
-                c.copy(pieSlices = c.pieSlices.filterNot { it.id == slice.id })
+                val z = c.zoneFor(selectedEdge)
+                c.withZone(z.copy(pieSlices = z.pieSlices.filterNot { it.id == slice.id }))
             }
             renderTab()
         })
@@ -795,9 +831,10 @@ class MainActivity : Activity() {
             setOnClickListener {
                 val label = input.text.toString().trim().take(14).ifBlank { null }
                 repository.updateConfig { c ->
-                    c.copy(pieSlices = c.pieSlices.map {
+                    val z = c.zoneFor(selectedEdge)
+                    c.withZone(z.copy(pieSlices = z.pieSlices.map {
                         if (it.id == slice.id) it.copy(customLabel = label) else it
-                    })
+                    }))
                 }
                 dialog.dismiss()
                 renderTab()

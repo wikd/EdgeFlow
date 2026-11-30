@@ -28,6 +28,7 @@ enum class ActionType(val displayName: String) {
     POWER_DIALOG("Power Menu"),
     SPLIT_SCREEN("Split Screen"),
     TOGGLE_FLASHLIGHT("Toggle Flashlight"),
+    KILL_FOREGROUND_APP("Kill Foreground App"),
     OPEN_PIE_MENU("Open Pie Menu"),
     LAUNCH_APP("Launch App")
 }
@@ -49,6 +50,27 @@ data class GestureAction(
     }
 }
 
+data class PieSliceItem(
+    val id: String,
+    val action: GestureAction,
+    val customLabel: String? = null
+) {
+    fun displayLabel(): String {
+        val custom = customLabel?.trim()
+        if (!custom.isNullOrEmpty()) return custom
+        return when (action.type) {
+            ActionType.LAUNCH_APP -> action.appLabel ?: "App"
+            ActionType.QUICK_SETTINGS -> "Settings"
+            ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
+            ActionType.KILL_FOREGROUND_APP -> "Kill App"
+            ActionType.NOTIFICATIONS -> "Notify"
+            ActionType.PREVIOUS_APP -> "Prev App"
+            ActionType.RECENTS -> "Recents"
+            else -> action.type.displayName
+        }
+    }
+}
+
 data class EdgeZoneConfig(
     val side: EdgeSide,
     val enabled: Boolean = true,
@@ -58,9 +80,21 @@ data class EdgeZoneConfig(
     val indicatorOpacity: Float = 0.24f,
     val hapticEnabled: Boolean = true,
     val sliderMode: SliderMode = SliderMode.NONE,
-    val gestures: Map<GestureType, GestureAction> = defaultGesturesFor(side)
+    val gestures: Map<GestureType, GestureAction> = defaultGesturesFor(side),
+    val pieSlices: List<PieSliceItem> = defaultPieSlices()
 ) {
     companion object {
+        fun defaultPieSlices(): List<PieSliceItem> = listOf(
+            PieSliceItem("1", GestureAction(ActionType.BACK)),
+            PieSliceItem("2", GestureAction(ActionType.HOME)),
+            PieSliceItem("3", GestureAction(ActionType.RECENTS)),
+            PieSliceItem("4", GestureAction(ActionType.NOTIFICATIONS)),
+            PieSliceItem("5", GestureAction(ActionType.QUICK_SETTINGS)),
+            PieSliceItem("6", GestureAction(ActionType.TOGGLE_FLASHLIGHT)),
+            PieSliceItem("7", GestureAction(ActionType.PREVIOUS_APP)),
+            PieSliceItem("8", GestureAction(ActionType.KILL_FOREGROUND_APP))
+        )
+
         fun defaultGesturesFor(side: EdgeSide): Map<GestureType, GestureAction> = when (side) {
             EdgeSide.LEFT -> mapOf(
                 GestureType.TAP to GestureAction(ActionType.NONE),
@@ -93,26 +127,6 @@ data class EdgeZoneConfig(
     }
 }
 
-data class PieSliceItem(
-    val id: String,
-    val action: GestureAction,
-    val customLabel: String? = null
-) {
-    fun displayLabel(): String {
-        val custom = customLabel?.trim()
-        if (!custom.isNullOrEmpty()) return custom
-        return when (action.type) {
-            ActionType.LAUNCH_APP -> action.appLabel ?: "App"
-            ActionType.QUICK_SETTINGS -> "Settings"
-            ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
-            ActionType.NOTIFICATIONS -> "Notify"
-            ActionType.PREVIOUS_APP -> "Prev App"
-            ActionType.RECENTS -> "Recents"
-            else -> action.type.displayName
-        }
-    }
-}
-
 data class AppConfig(
     val leftZone: EdgeZoneConfig = EdgeZoneConfig(EdgeSide.LEFT, sliderMode = SliderMode.BRIGHTNESS),
     val rightZone: EdgeZoneConfig = EdgeZoneConfig(EdgeSide.RIGHT, sliderMode = SliderMode.MEDIA_VOLUME),
@@ -123,7 +137,6 @@ data class AppConfig(
         lengthPercent = 50,
         offsetPercent = 50
     ),
-    val pieSlices: List<PieSliceItem> = defaultPieSlices(),
     val pieScale: Float = 1.0f,
     val pieShowLabels: Boolean = true,
     val swipeThresholdDp: Int = 24,
@@ -140,18 +153,5 @@ data class AppConfig(
         EdgeSide.LEFT -> copy(leftZone = zone)
         EdgeSide.RIGHT -> copy(rightZone = zone)
         EdgeSide.BOTTOM -> copy(bottomZone = zone)
-    }
-
-    companion object {
-        fun defaultPieSlices(): List<PieSliceItem> = listOf(
-            PieSliceItem("1", GestureAction(ActionType.BACK)),
-            PieSliceItem("2", GestureAction(ActionType.HOME)),
-            PieSliceItem("3", GestureAction(ActionType.RECENTS)),
-            PieSliceItem("4", GestureAction(ActionType.NOTIFICATIONS)),
-            PieSliceItem("5", GestureAction(ActionType.QUICK_SETTINGS)),
-            PieSliceItem("6", GestureAction(ActionType.TOGGLE_FLASHLIGHT)),
-            PieSliceItem("7", GestureAction(ActionType.PREVIOUS_APP)),
-            PieSliceItem("8", GestureAction(ActionType.LOCK_SCREEN))
-        )
     }
 }

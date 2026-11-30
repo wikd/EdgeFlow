@@ -500,6 +500,13 @@ class PieMenuOverlay(
                     iconPath.lineTo(cx - r * 0.25f, cy + r * 0.65f)
                     canvas.drawPath(iconPath, paint)
                 }
+                ActionType.KILL_FOREGROUND_APP -> {
+                    iconPath.moveTo(cx - r * 0.55f, cy - r * 0.55f)
+                    iconPath.lineTo(cx + r * 0.55f, cy + r * 0.55f)
+                    iconPath.moveTo(cx + r * 0.55f, cy - r * 0.55f)
+                    iconPath.lineTo(cx - r * 0.55f, cy + r * 0.55f)
+                    canvas.drawPath(iconPath, paint)
+                }
                 else -> {
                     canvas.drawCircle(cx, cy, r * 0.55f, paint)
                     canvas.drawPoint(cx, cy, paint)
