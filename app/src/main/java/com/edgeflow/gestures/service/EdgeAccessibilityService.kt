@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -16,8 +17,10 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import com.edgeflow.gestures.data.ConfigRepository
 import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.AppConfig
@@ -52,6 +55,8 @@ class EdgeAccessibilityService : AccessibilityService() {
     private var maxMediaVolume = 15
     private var lastForegroundPackage: String? = null
     private var activePieSide: EdgeSide = EdgeSide.RIGHT
+    private var imeTopPx: Int = -1
+    private val imeBounds = Rect()
 
     private val handler = Handler(Looper.getMainLooper())
     private val secondRecentsRunnable = Runnable { performGlobalAction(GLOBAL_ACTION_RECENTS) }
@@ -95,11 +100,33 @@ class EdgeAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+        val type = event?.eventType ?: return
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
             if (!pkg.isNullOrBlank() && pkg != packageName && pkg != "com.android.systemui") {
                 lastForegroundPackage = pkg
             }
+        }
+        if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            updateImeBounds()
+        }
+    }
+
+    private fun updateImeBounds() {
+        val imeWindow = runCatching {
+            windows?.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        }.getOrNull()
+
+        val nextImeTop = if (imeWindow != null) {
+            imeWindow.getBoundsInScreen(imeBounds)
+            if (imeBounds.height() > 0) imeBounds.top else -1
+        } else {
+            -1
+        }
+
+        if (nextImeTop != imeTopPx) {
+            imeTopPx = nextImeTop
+            syncOverlays(currentConfig)
         }
     }
 
@@ -121,6 +148,8 @@ class EdgeAccessibilityService : AccessibilityService() {
         val (screenW, screenH) = getScreenSize()
         val swipeThresholdPx = dpToPx(cfg.swipeThresholdDp)
         val longPressMs = cfg.longPressMs.toLong()
+        val imeActive = imeTopPx > 0
+        val minRemainingHeight = dpToPx(110).roundToInt()
 
         listOf(cfg.leftZone, cfg.rightZone, cfg.bottomZone).forEach { zone ->
             if (!zone.enabled) {
@@ -128,14 +157,22 @@ class EdgeAccessibilityService : AccessibilityService() {
                     runCatching { windowManager.removeViewImmediate(view) }
                 }
             } else {
-                val layoutParams = buildLayoutParams(zone, screenW, screenH)
+                // Keep keyboard always above trigger zones:
+                // - Hide Bottom trigger when keyboard is active
+                // - In landscape/sideways or when keyboard covers most of screen, hide side triggers
+                // - Otherwise clamp side triggers to stay strictly above imeTopPx
+                val hideForKeyboard = imeActive && (zone.side == EdgeSide.BOTTOM || imeTopPx < minRemainingHeight)
+                val effectiveScreenH = if (imeActive && imeTopPx > 0) imeTopPx else screenH
+                val layoutParams = buildLayoutParams(zone, screenW, effectiveScreenH)
                 val existing = edgeViews[zone.side]
+
                 if (existing == null) {
                     val triggerView = EdgeTriggerView(
                         context = this,
                         zoneConfig = zone,
                         swipeThresholdPx = swipeThresholdPx,
                         longPressMs = longPressMs,
+                        hideZones = cfg.hideTriggerZones,
                         onGestureDetected = { side, gesture, rawX, rawY ->
                             handleGesture(side, gesture, rawX, rawY)
                         },
@@ -152,12 +189,14 @@ class EdgeAccessibilityService : AccessibilityService() {
                             pieMenuOverlay.dismiss()
                         }
                     )
+                    triggerView.visibility = if (hideForKeyboard) View.GONE else View.VISIBLE
                     runCatching {
                         windowManager.addView(triggerView, layoutParams)
                         edgeViews[zone.side] = triggerView
                     }
                 } else {
-                    existing.updateConfig(zone, swipeThresholdPx, longPressMs)
+                    existing.updateConfig(zone, swipeThresholdPx, longPressMs, cfg.hideTriggerZones)
+                    existing.visibility = if (hideForKeyboard) View.GONE else View.VISIBLE
                     runCatching { windowManager.updateViewLayout(existing, layoutParams) }
                 }
             }
@@ -167,7 +206,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private fun buildLayoutParams(
         zone: EdgeZoneConfig,
         screenW: Int,
-        screenH: Int
+        availableH: Int
     ): WindowManager.LayoutParams {
         val thicknessPx = dpToPx(zone.thicknessDp).roundToInt().coerceAtLeast(12)
         val widthPx: Int
@@ -179,9 +218,9 @@ class EdgeAccessibilityService : AccessibilityService() {
         when (zone.side) {
             EdgeSide.LEFT, EdgeSide.RIGHT -> {
                 widthPx = thicknessPx
-                heightPx = (screenH * (zone.lengthPercent / 100f)).roundToInt().coerceAtLeast(100)
+                heightPx = (availableH * (zone.lengthPercent / 100f)).roundToInt().coerceIn(60, availableH.coerceAtLeast(60))
                 gravity = (if (zone.side == EdgeSide.LEFT) Gravity.START else Gravity.END) or Gravity.TOP
-                val maxTop = (screenH - heightPx).coerceAtLeast(0)
+                val maxTop = (availableH - heightPx).coerceAtLeast(0)
                 yOffset = (maxTop * (zone.offsetPercent / 100f)).roundToInt()
             }
             EdgeSide.BOTTOM -> {
@@ -315,8 +354,9 @@ class EdgeAccessibilityService : AccessibilityService() {
             ActionType.OPEN_PIE_MENU -> {
                 activePieSide = side
                 val (w, h) = getScreenSize()
+                val usableH = if (imeTopPx > 0) imeTopPx else h
                 val cx = if (rawX > 0f) rawX else w / 2f
-                val cy = if (rawY > 0f) rawY else h / 2f
+                val cy = if (rawY > 0f) rawY else usableH / 2f
                 pieMenuOverlay.show(
                     side = side,
                     slices = currentConfig.zoneFor(side).pieSlices,
@@ -325,7 +365,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                     anchorX = cx,
                     anchorY = cy,
                     screenWidth = w,
-                    screenHeight = h
+                    screenHeight = usableH
                 )
             }
             ActionType.LAUNCH_APP -> {

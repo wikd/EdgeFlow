@@ -24,6 +24,7 @@ class EdgeTriggerView(
     private var zoneConfig: EdgeZoneConfig,
     private var swipeThresholdPx: Float,
     private var longPressMs: Long,
+    private var hideZones: Boolean,
     private val onGestureDetected: (EdgeSide, GestureType, Float, Float) -> Unit,
     private val onEdgeSlideDelta: (EdgeSide, SliderMode, Float) -> Unit,
     private val onPieMove: (Float, Float) -> Unit,
@@ -46,6 +47,10 @@ class EdgeTriggerView(
 
     private var hasLongPress = false
     private var hasSwipeHold = false
+    private var hasSwipeUpHold = false
+    private var hasSwipeDownHold = false
+    private var hasSwipeDownIn = false
+    private var hasSwipeUpIn = false
     private var hasDoubleTap = false
 
     private var isLongPressFired = false
@@ -54,7 +59,10 @@ class EdgeTriggerView(
     private var isPieTracking = false
     private var isSlidingEdge = false
     private var activePointerMoved = false
+    private var wentDownFirst = false
+    private var wentUpFirst = false
     private var activeSwipeDirection: GestureType? = null
+    private var pendingHoldGesture: GestureType? = null
 
     private val longPressRunnable = Runnable {
         if (!activePointerMoved && !isSlidingEdge && !isSwipeInstantFired && !isPieTracking) {
@@ -67,12 +75,13 @@ class EdgeTriggerView(
     }
 
     private val swipeHoldRunnable = Runnable {
-        if (!isSwipeHoldFired && !isSwipeInstantFired && !isPieTracking && activeSwipeDirection == GestureType.SWIPE_IN) {
+        val holdTarget = pendingHoldGesture
+        if (!isSwipeHoldFired && !isSwipeInstantFired && !isPieTracking && holdTarget != null) {
             isSwipeHoldFired = true
-            if (zoneConfig.gestures[GestureType.SWIPE_HOLD]?.type == ActionType.OPEN_PIE_MENU) {
+            if (zoneConfig.gestures[holdTarget]?.type == ActionType.OPEN_PIE_MENU) {
                 isPieTracking = true
             }
-            onGestureDetected(zoneConfig.side, GestureType.SWIPE_HOLD, lastRawX, lastRawY)
+            onGestureDetected(zoneConfig.side, holdTarget, lastRawX, lastRawY)
         }
     }
 
@@ -87,11 +96,13 @@ class EdgeTriggerView(
     fun updateConfig(
         newConfig: EdgeZoneConfig,
         newSwipeThresholdPx: Float,
-        newLongPressMs: Long
+        newLongPressMs: Long,
+        newHideZones: Boolean
     ) {
         zoneConfig = newConfig
         swipeThresholdPx = newSwipeThresholdPx
         longPressMs = newLongPressMs
+        hideZones = newHideZones
         refreshCachedFlags()
         invalidate()
     }
@@ -100,10 +111,15 @@ class EdgeTriggerView(
         val g = zoneConfig.gestures
         hasLongPress = (g[GestureType.LONG_PRESS]?.type ?: ActionType.NONE) != ActionType.NONE
         hasSwipeHold = (g[GestureType.SWIPE_HOLD]?.type ?: ActionType.NONE) != ActionType.NONE
+        hasSwipeUpHold = (g[GestureType.SWIPE_UP_HOLD]?.type ?: ActionType.NONE) != ActionType.NONE
+        hasSwipeDownHold = (g[GestureType.SWIPE_DOWN_HOLD]?.type ?: ActionType.NONE) != ActionType.NONE
+        hasSwipeDownIn = (g[GestureType.SWIPE_DOWN_IN]?.type ?: ActionType.NONE) != ActionType.NONE
+        hasSwipeUpIn = (g[GestureType.SWIPE_UP_IN]?.type ?: ActionType.NONE) != ActionType.NONE
         hasDoubleTap = (g[GestureType.DOUBLE_TAP]?.type ?: ActionType.NONE) != ActionType.NONE
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (hideZones) return
         val alpha = (zoneConfig.indicatorOpacity.coerceIn(0f, 1f) * 255).roundToInt()
         if (alpha <= 0) return
 
@@ -132,7 +148,10 @@ class EdgeTriggerView(
                 isPieTracking = false
                 isSlidingEdge = false
                 activePointerMoved = false
+                wentDownFirst = false
+                wentUpFirst = false
                 activeSwipeDirection = null
+                pendingHoldGesture = null
 
                 handler.removeCallbacks(longPressRunnable)
                 if (hasLongPress) {
@@ -169,11 +188,7 @@ class EdgeTriggerView(
                 val sliderMode = zoneConfig.sliderMode
                 if (sliderMode != SliderMode.NONE) {
                     val alongEdgeDelta = if (zoneConfig.side == EdgeSide.BOTTOM) dx else -dy
-                    val inwardDelta = when (zoneConfig.side) {
-                        EdgeSide.LEFT -> dx
-                        EdgeSide.RIGHT -> -dx
-                        EdgeSide.BOTTOM -> -dy
-                    }
+                    val inwardDelta = inwardDelta(dx, dy)
                     if (!isSlidingEdge && abs(alongEdgeDelta) > swipeThresholdPx * 0.55f &&
                         abs(alongEdgeDelta) > abs(inwardDelta) * 1.35f
                     ) {
@@ -186,14 +201,51 @@ class EdgeTriggerView(
                     }
                 }
 
+                val inward = inwardDelta(dx, dy)
+                val lThresh = swipeThresholdPx * 0.65f
+                if (!wentDownFirst && !wentUpFirst) {
+                    if (dy >= lThresh && abs(dy) > abs(inward)) wentDownFirst = true
+                    else if (-dy >= lThresh && abs(dy) > abs(inward)) wentUpFirst = true
+                }
+
+                // Compound L-shaped swipes: Slide Down + Inward, or Slide Up + Inward
+                if (wentDownFirst && hasSwipeDownIn && inward >= lThresh) {
+                    handler.removeCallbacks(swipeHoldRunnable)
+                    isSwipeInstantFired = true
+                    if (zoneConfig.gestures[GestureType.SWIPE_DOWN_IN]?.type == ActionType.OPEN_PIE_MENU) {
+                        isPieTracking = true
+                    }
+                    onGestureDetected(zoneConfig.side, GestureType.SWIPE_DOWN_IN, rawX, rawY)
+                    return true
+                }
+                if (wentUpFirst && hasSwipeUpIn && inward >= lThresh) {
+                    handler.removeCallbacks(swipeHoldRunnable)
+                    isSwipeInstantFired = true
+                    if (zoneConfig.gestures[GestureType.SWIPE_UP_IN]?.type == ActionType.OPEN_PIE_MENU) {
+                        isPieTracking = true
+                    }
+                    onGestureDetected(zoneConfig.side, GestureType.SWIPE_UP_IN, rawX, rawY)
+                    return true
+                }
+
                 val detected = classifySwipe(dx, dy)
                 if (detected != null && activeSwipeDirection != detected) {
                     activeSwipeDirection = detected
                     handler.removeCallbacks(swipeHoldRunnable)
 
-                    if (detected == GestureType.SWIPE_IN && hasSwipeHold) {
+                    val holdGesture = when (detected) {
+                        GestureType.SWIPE_IN -> if (hasSwipeHold) GestureType.SWIPE_HOLD else null
+                        GestureType.SWIPE_UP -> if (hasSwipeUpHold) GestureType.SWIPE_UP_HOLD else null
+                        GestureType.SWIPE_DOWN -> if (hasSwipeDownHold) GestureType.SWIPE_DOWN_HOLD else null
+                        else -> null
+                    }
+                    val waitForLTurn = (detected == GestureType.SWIPE_DOWN && hasSwipeDownIn) ||
+                        (detected == GestureType.SWIPE_UP && hasSwipeUpIn)
+
+                    if (holdGesture != null) {
+                        pendingHoldGesture = holdGesture
                         handler.postDelayed(swipeHoldRunnable, 240L)
-                    } else {
+                    } else if (!waitForLTurn) {
                         isSwipeInstantFired = true
                         if (zoneConfig.gestures[detected]?.type == ActionType.OPEN_PIE_MENU) {
                             isPieTracking = true
@@ -220,7 +272,7 @@ class EdgeTriggerView(
 
                 val rawX = event.rawX
                 val rawY = event.rawY
-                val swipe = classifySwipe(rawX - downRawX, rawY - downRawY)
+                val swipe = activeSwipeDirection ?: classifySwipe(rawX - downRawX, rawY - downRawY)
                 if (swipe != null) {
                     handler.removeCallbacks(pendingSingleTapRunnable)
                     lastTapUpTimeMs = 0L
@@ -254,12 +306,14 @@ class EdgeTriggerView(
         return false
     }
 
+    private fun inwardDelta(dx: Float, dy: Float): Float = when (zoneConfig.side) {
+        EdgeSide.LEFT -> dx
+        EdgeSide.RIGHT -> -dx
+        EdgeSide.BOTTOM -> -dy
+    }
+
     private fun classifySwipe(dx: Float, dy: Float): GestureType? {
-        val inward = when (zoneConfig.side) {
-            EdgeSide.LEFT -> dx
-            EdgeSide.RIGHT -> -dx
-            EdgeSide.BOTTOM -> -dy
-        }
+        val inward = inwardDelta(dx, dy)
         return when {
             inward >= swipeThresholdPx && abs(inward) >= abs(dy) -> GestureType.SWIPE_IN
             -dy >= swipeThresholdPx && abs(dy) > abs(dx) -> GestureType.SWIPE_UP

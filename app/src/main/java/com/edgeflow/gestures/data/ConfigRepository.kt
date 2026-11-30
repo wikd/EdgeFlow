@@ -60,6 +60,7 @@ class ConfigRepository private constructor(context: Context) {
             put("bottomZone", zoneToJson(cfg.bottomZone))
             put("pieScale", cfg.pieScale.toDouble())
             put("pieShowLabels", cfg.pieShowLabels)
+            put("hideTriggerZones", cfg.hideTriggerZones)
             put("swipeThresholdDp", cfg.swipeThresholdDp)
             put("longPressMs", cfg.longPressMs)
             put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
@@ -77,6 +78,7 @@ class ConfigRepository private constructor(context: Context) {
             val bottom = zoneFromJson(root.optJSONObject("bottomZone"), EdgeSide.BOTTOM, legacySlices)
             val pieScale = root.optDouble("pieScale", 1.0).toFloat().coerceIn(0.75f, 1.35f)
             val pieShowLabels = root.optBoolean("pieShowLabels", true)
+            val hideTriggerZones = root.optBoolean("hideTriggerZones", false)
             val swipeThresholdDp = root.optInt("swipeThresholdDp", 24)
             val longPressMs = root.optInt("longPressMs", 300)
             val sliderSensitivity = root.optDouble("sliderSensitivity", 1.0).toFloat()
@@ -87,6 +89,7 @@ class ConfigRepository private constructor(context: Context) {
                 bottomZone = bottom,
                 pieScale = pieScale,
                 pieShowLabels = pieShowLabels,
+                hideTriggerZones = hideTriggerZones,
                 swipeThresholdDp = swipeThresholdDp,
                 longPressMs = longPressMs,
                 sliderSensitivity = sliderSensitivity

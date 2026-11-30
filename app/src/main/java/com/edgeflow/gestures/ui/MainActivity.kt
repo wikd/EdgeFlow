@@ -83,10 +83,14 @@ class MainActivity : Activity() {
         GestureType.SWIPE_IN,
         GestureType.SWIPE_UP,
         GestureType.SWIPE_DOWN,
+        GestureType.SWIPE_DOWN_IN,
+        GestureType.SWIPE_UP_IN,
+        GestureType.SWIPE_HOLD,
+        GestureType.SWIPE_UP_HOLD,
+        GestureType.SWIPE_DOWN_HOLD,
         GestureType.TAP,
         GestureType.DOUBLE_TAP,
-        GestureType.LONG_PRESS,
-        GestureType.SWIPE_HOLD
+        GestureType.LONG_PRESS
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -344,14 +348,29 @@ class MainActivity : Activity() {
     }
 
     private fun gestureLabelFor(side: EdgeSide, gesture: GestureType): String {
-        if (gesture == GestureType.SWIPE_IN) {
-            return when (side) {
+        return when (gesture) {
+            GestureType.SWIPE_IN -> when (side) {
                 EdgeSide.RIGHT -> "Swipe Left"
                 EdgeSide.LEFT -> "Swipe Right"
                 EdgeSide.BOTTOM -> "Swipe Up (Inward)"
             }
+            GestureType.SWIPE_DOWN_IN -> when (side) {
+                EdgeSide.RIGHT -> "Slide Down & Left"
+                EdgeSide.LEFT -> "Slide Down & Right"
+                EdgeSide.BOTTOM -> "Slide Down & In"
+            }
+            GestureType.SWIPE_UP_IN -> when (side) {
+                EdgeSide.RIGHT -> "Slide Up & Left"
+                EdgeSide.LEFT -> "Slide Up & Right"
+                EdgeSide.BOTTOM -> "Slide Up & In"
+            }
+            GestureType.SWIPE_HOLD -> when (side) {
+                EdgeSide.RIGHT -> "Swipe Left & Hold"
+                EdgeSide.LEFT -> "Swipe Right & Hold"
+                EdgeSide.BOTTOM -> "Swipe Up & Hold"
+            }
+            else -> gesture.displayName
         }
-        return gesture.displayName
     }
 
     private fun buildEdgesTab(body: LinearLayout) {
@@ -787,6 +806,9 @@ class MainActivity : Activity() {
     private fun buildGlobalTab(body: LinearLayout) {
         val cfg = repository.getConfig()
         val card = buildCard()
+        addSwitchRow(card, "Hide Trigger Zones", cfg.hideTriggerZones) { hide ->
+            repository.updateConfig { it.copy(hideTriggerZones = hide) }
+        }
         addSeekRow(card, "Swipe Distance Threshold", 16, 64, cfg.swipeThresholdDp, " dp") { v ->
             repository.updateConfig { it.copy(swipeThresholdDp = v) }
         }

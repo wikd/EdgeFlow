@@ -128,6 +128,8 @@ class PieMenuOverlay(
         private var activeSide = EdgeSide.RIGHT
         private var centerX = 0f
         private var centerY = 0f
+        private var pointerX = 0f
+        private var pointerY = 0f
         private var startAngle = 90f
         private var selectedIndex = -1
         private var showLabels = true
@@ -239,6 +241,8 @@ class PieMenuOverlay(
             slices = newSlices
             showLabels = newShowLabels
             selectedIndex = -1
+            pointerX = rawAnchorX
+            pointerY = rawAnchorY
 
             val scale = pieScale.coerceIn(0.75f, 1.35f)
             deadRadius = 40f * density * scale
@@ -368,6 +372,8 @@ class PieMenuOverlay(
         }
 
         fun updatePointer(rawX: Float, rawY: Float) {
+            pointerX = rawX
+            pointerY = rawY
             val dx = rawX - centerX
             val dy = rawY - centerY
             val dist = hypot(dx, dy)
@@ -433,22 +439,20 @@ class PieMenuOverlay(
                     canvas.drawCircle(centerX, centerY, deadRadius, borderPaint)
                 }
 
-                // Floating active label pill near the edge hub (Design #2)
+                // Dynamic active label pill hovering ~56dp above finger (Mockup #2)
                 val activeText = fullLabels[sel]
                 val textW = pillTextPaint.measureText(activeText)
-                val pillW = textW + 28f * density
-                val pillH = 32f * density
-                val px = when (activeSide) {
-                    EdgeSide.RIGHT -> (centerX - pillW / 2f - 10f * density).coerceAtLeast(pillW / 2f)
-                    EdgeSide.LEFT -> (centerX + pillW / 2f + 10f * density)
-                    EdgeSide.BOTTOM -> centerX
-                }
-                val py = when (activeSide) {
-                    EdgeSide.BOTTOM -> centerY - deadRadius - pillH * 0.8f
-                    else -> centerY
-                }
+                val pillW = textW + 30f * density
+                val pillH = 34f * density
+                val sidePad = 12f * density
+                val px = pointerX.coerceIn(
+                    pillW / 2f + sidePad,
+                    (width - pillW / 2f - sidePad).coerceAtLeast(pillW / 2f + sidePad)
+                )
+                val py = (pointerY - 56f * density).coerceAtLeast(pillH / 2f + 28f * density)
                 pillRect.set(px - pillW / 2f, py - pillH / 2f, px + pillW / 2f, py + pillH / 2f)
                 canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBgPaint)
+                canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, borderPaint)
                 canvas.drawText(activeText, px, py + 4.5f * density, pillTextPaint)
             }
         }

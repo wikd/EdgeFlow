@@ -13,7 +13,11 @@ enum class GestureType(val displayName: String, val description: String) {
     SWIPE_IN("Swipe In", "Swipe inward from the edge (supports slide-to-pie)"),
     SWIPE_UP("Swipe Up", "Swipe upward along or from the edge"),
     SWIPE_DOWN("Swipe Down", "Swipe downward along or from the edge"),
-    SWIPE_HOLD("Swipe & Hold", "Swipe inward and hold (adds hold delay when enabled)")
+    SWIPE_DOWN_IN("Swipe Down & In", "Slide down then inward (L-gesture)"),
+    SWIPE_UP_IN("Swipe Up & In", "Slide up then inward (L-gesture)"),
+    SWIPE_HOLD("Swipe & Hold", "Swipe inward and hold"),
+    SWIPE_UP_HOLD("Swipe Up & Hold", "Swipe upward and hold"),
+    SWIPE_DOWN_HOLD("Swipe Down & Hold", "Swipe downward and hold")
 }
 
 enum class ActionType(val displayName: String) {
@@ -103,7 +107,11 @@ data class EdgeZoneConfig(
                 GestureType.SWIPE_IN to GestureAction(ActionType.OPEN_PIE_MENU),
                 GestureType.SWIPE_UP to GestureAction(ActionType.RECENTS),
                 GestureType.SWIPE_DOWN to GestureAction(ActionType.NOTIFICATIONS),
-                GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE)
+                GestureType.SWIPE_DOWN_IN to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_UP_IN to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_UP_HOLD to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_DOWN_HOLD to GestureAction(ActionType.NONE)
             )
             EdgeSide.RIGHT -> mapOf(
                 GestureType.TAP to GestureAction(ActionType.NONE),
@@ -112,7 +120,11 @@ data class EdgeZoneConfig(
                 GestureType.SWIPE_IN to GestureAction(ActionType.OPEN_PIE_MENU),
                 GestureType.SWIPE_UP to GestureAction(ActionType.QUICK_SETTINGS),
                 GestureType.SWIPE_DOWN to GestureAction(ActionType.NOTIFICATIONS),
-                GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE)
+                GestureType.SWIPE_DOWN_IN to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_UP_IN to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_UP_HOLD to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_DOWN_HOLD to GestureAction(ActionType.NONE)
             )
             EdgeSide.BOTTOM -> mapOf(
                 GestureType.TAP to GestureAction(ActionType.NONE),
@@ -121,7 +133,11 @@ data class EdgeZoneConfig(
                 GestureType.SWIPE_IN to GestureAction(ActionType.HOME),
                 GestureType.SWIPE_UP to GestureAction(ActionType.HOME),
                 GestureType.SWIPE_DOWN to GestureAction(ActionType.NONE),
-                GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE)
+                GestureType.SWIPE_DOWN_IN to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_UP_IN to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_HOLD to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_UP_HOLD to GestureAction(ActionType.NONE),
+                GestureType.SWIPE_DOWN_HOLD to GestureAction(ActionType.NONE)
             )
         }
     }
@@ -139,6 +155,7 @@ data class AppConfig(
     ),
     val pieScale: Float = 1.0f,
     val pieShowLabels: Boolean = true,
+    val hideTriggerZones: Boolean = false,
     val swipeThresholdDp: Int = 24,
     val longPressMs: Int = 300,
     val sliderSensitivity: Float = 1.0f
