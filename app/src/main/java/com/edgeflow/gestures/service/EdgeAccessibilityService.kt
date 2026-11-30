@@ -28,18 +28,11 @@ import com.edgeflow.gestures.model.SliderMode
 import com.edgeflow.gestures.overlay.EdgeTriggerView
 import com.edgeflow.gestures.overlay.PieMenuOverlay
 import com.edgeflow.gestures.overlay.SliderHudOverlay
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class EdgeAccessibilityService : AccessibilityService() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var windowManager: WindowManager
     private lateinit var audioManager: AudioManager
     private lateinit var cameraManager: CameraManager
@@ -54,15 +47,22 @@ class EdgeAccessibilityService : AccessibilityService() {
     private var torchCameraId: String? = null
     private var isTorchOn = false
     private var sliderAccumulator = 0f
+    private var maxMediaVolume = 15
 
     private val handler = Handler(Looper.getMainLooper())
     private val secondRecentsRunnable = Runnable { performGlobalAction(GLOBAL_ACTION_RECENTS) }
+
+    private val configListener: (AppConfig) -> Unit = { cfg ->
+        currentConfig = cfg
+        syncOverlays(cfg)
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        maxMediaVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         cameraManager = getSystemService(CAMERA_SERVICE) as CameraManager
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
@@ -86,12 +86,7 @@ class EdgeAccessibilityService : AccessibilityService() {
             executeAction(EdgeSide.RIGHT, action, 0f, 0f)
         }
 
-        serviceScope.launch {
-            configRepository.config.collectLatest { cfg ->
-                currentConfig = cfg
-                syncOverlays(cfg)
-            }
-        }
+        configRepository.addListener(configListener)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -104,10 +99,10 @@ class EdgeAccessibilityService : AccessibilityService() {
         super.onDestroy()
         instance = null
         handler.removeCallbacksAndMessages(null)
+        configRepository.removeListener(configListener)
         removeAllOverlays()
         sliderHudOverlay.hide()
-        pieMenuOverlay.dismiss()
-        serviceScope.cancel()
+        pieMenuOverlay.destroy()
     }
 
     private fun syncOverlays(cfg: AppConfig) {
@@ -218,24 +213,23 @@ class EdgeAccessibilityService : AccessibilityService() {
 
         when (mode) {
             SliderMode.MEDIA_VOLUME -> {
-                val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                 val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                 val stepPx = dpToPx(16)
                 if (abs(sliderAccumulator) >= stepPx) {
                     val steps = (sliderAccumulator / stepPx).toInt()
                     sliderAccumulator -= steps * stepPx
-                    val nextVol = (currentVol + steps).coerceIn(0, maxVol)
+                    val nextVol = (currentVol + steps).coerceIn(0, maxMediaVolume)
                     if (nextVol != currentVol) {
                         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0)
                     }
                     sliderHudOverlay.showOrUpdate(
                         SliderMode.MEDIA_VOLUME,
-                        ((nextVol.toFloat() / maxVol) * 100).roundToInt()
+                        ((nextVol.toFloat() / maxMediaVolume) * 100).roundToInt()
                     )
                 } else {
                     sliderHudOverlay.showOrUpdate(
                         SliderMode.MEDIA_VOLUME,
-                        ((currentVol.toFloat() / maxVol) * 100).roundToInt()
+                        ((currentVol.toFloat() / maxMediaVolume) * 100).roundToInt()
                     )
                 }
             }
@@ -251,12 +245,14 @@ class EdgeAccessibilityService : AccessibilityService() {
                 if (deltaVal != 0) {
                     sliderAccumulator -= deltaVal * stepPx
                     val next = (current + deltaVal * 3).coerceIn(5, 255)
-                    Settings.System.putInt(
-                        resolver,
-                        Settings.System.SCREEN_BRIGHTNESS_MODE,
-                        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
-                    )
-                    Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, next)
+                    if (next != current) {
+                        Settings.System.putInt(
+                            resolver,
+                            Settings.System.SCREEN_BRIGHTNESS_MODE,
+                            Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                        )
+                        Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, next)
+                    }
                     sliderHudOverlay.showOrUpdate(
                         SliderMode.BRIGHTNESS,
                         ((next / 255f) * 100).roundToInt()

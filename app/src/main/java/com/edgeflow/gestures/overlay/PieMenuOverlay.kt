@@ -2,6 +2,7 @@ package com.edgeflow.gestures.overlay
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -20,6 +21,7 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class PieMenuOverlay(
@@ -28,6 +30,7 @@ class PieMenuOverlay(
     private val onActionSelected: (GestureAction) -> Unit
 ) {
     private var pieView: DualRingPieView? = null
+    private var isAdded = false
     private var isShowing = false
 
     private val layoutParams = WindowManager.LayoutParams(
@@ -63,14 +66,16 @@ class PieMenuOverlay(
         }.also { pieView = it }
 
         view.bind(side, slices, pieScale, showLabels, anchorX, anchorY, screenWidth, screenHeight)
+        view.visibility = View.VISIBLE
 
-        if (!isShowing) {
+        if (!isAdded) {
             try {
                 windowManager.addView(view, layoutParams)
-                isShowing = true
+                isAdded = true
             } catch (_: Exception) {
             }
         }
+        isShowing = true
     }
 
     fun updatePointer(rawX: Float, rawY: Float) {
@@ -90,14 +95,21 @@ class PieMenuOverlay(
     }
 
     fun dismiss() {
-        val view = pieView
-        if (isShowing && view != null) {
-            try {
-                windowManager.removeViewImmediate(view)
-            } catch (_: Exception) {
-            }
+        if (isShowing) {
+            pieView?.visibility = View.GONE
+            isShowing = false
         }
+    }
+
+    fun destroy() {
+        val view = pieView
+        if (isAdded && view != null) {
+            runCatching { windowManager.removeViewImmediate(view) }
+        }
+        isAdded = false
         isShowing = false
+        pieView?.recycleCache()
+        pieView = null
     }
 
     @SuppressLint("ViewConstructor")
@@ -130,8 +142,14 @@ class PieMenuOverlay(
         private var itemY: FloatArray = FloatArray(0)
         private var actionTypes: Array<ActionType> = emptyArray()
 
+        // Offscreen bitmap cache for instant 1-blit background rendering
+        private var cachedBitmap: Bitmap? = null
+        private var cacheLeft = 0f
+        private var cacheTop = 0f
+        private var cacheKey = ""
+
         private val backdropPaint = Paint().apply {
-            color = Color.argb(120, 4, 8, 16)
+            color = Color.argb(110, 4, 8, 16)
         }
         private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(42, 180, 210, 245)
@@ -153,11 +171,6 @@ class PieMenuOverlay(
         private val selectedSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(250, 126, 211, 255)
             style = Paint.Style.FILL
-        }
-        private val selectedGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(70, 126, 211, 255)
-            style = Paint.Style.STROKE
-            strokeWidth = 6f * density
         }
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(95, 210, 225, 245)
@@ -289,7 +302,55 @@ class PieMenuOverlay(
                 itemY[idx] = centerY + (sin(midRad) * outerDist).toFloat()
             }
 
+            val newKey = "${side.name}|$scale|$showLabels|${labels.joinToString(",")}|${actionTypes.joinToString(",")}"
+            cacheLeft = centerX - haloRingRadius - 4f
+            cacheTop = centerY - haloRingRadius - 4f
+            if (newKey != cacheKey || cachedBitmap == null) {
+                cacheKey = newKey
+                rebuildBitmapCache()
+            }
             invalidate()
+        }
+
+        private fun rebuildBitmapCache() {
+            val size = ((haloRingRadius * 2f) + 8f).roundToInt().coerceAtLeast(64)
+            val bmp = cachedBitmap?.let {
+                if (it.width == size && it.height == size) it else {
+                    it.recycle()
+                    Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                }
+            } ?: Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+
+            bmp.eraseColor(Color.TRANSPARENT)
+            val c = Canvas(bmp)
+            c.translate(-cacheLeft, -cacheTop)
+
+            c.drawArc(haloRect, startAngle, 180f, true, haloPaint)
+            c.drawArc(haloRect, startAngle, 180f, true, haloBorderPaint)
+
+            for (j in 0 until outerCount) {
+                val idx = innerCount + j
+                val angle = startAngle + j * outerSweep
+                c.drawArc(outerRect, angle, outerSweep, true, outerSlicePaint)
+                c.drawArc(outerRect, angle, outerSweep, true, borderPaint)
+                drawSliceContent(c, idx, false)
+            }
+
+            for (i in 0 until innerCount) {
+                val angle = startAngle + i * innerSweep
+                c.drawArc(innerRect, angle, innerSweep, true, innerSlicePaint)
+                c.drawArc(innerRect, angle, innerSweep, true, borderPaint)
+                drawSliceContent(c, i, false)
+            }
+
+            c.drawCircle(centerX, centerY, deadRadius, hubPaint)
+            c.drawCircle(centerX, centerY, deadRadius, borderPaint)
+            cachedBitmap = bmp
+        }
+
+        fun recycleCache() {
+            cachedBitmap?.recycle()
+            cachedBitmap = null
         }
 
         fun updatePointer(rawX: Float, rawY: Float) {
@@ -328,38 +389,37 @@ class PieMenuOverlay(
 
         override fun onDraw(canvas: Canvas) {
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backdropPaint)
-            if (slices.isEmpty()) return
-
-            canvas.drawArc(haloRect, startAngle, 180f, true, haloPaint)
-            canvas.drawArc(haloRect, startAngle, 180f, true, haloBorderPaint)
-
-            for (j in 0 until outerCount) {
-                val idx = innerCount + j
-                val angle = startAngle + j * outerSweep
-                val isSelected = idx == selectedIndex
-                val paint = if (isSelected) selectedSlicePaint else outerSlicePaint
-                canvas.drawArc(outerRect, angle, outerSweep, true, paint)
-                if (isSelected) {
-                    canvas.drawArc(outerRect, angle, outerSweep, true, selectedGlowPaint)
-                }
-                canvas.drawArc(outerRect, angle, outerSweep, true, borderPaint)
-                drawSliceContent(canvas, idx, isSelected)
+            val bmp = cachedBitmap
+            if (bmp != null) {
+                canvas.drawBitmap(bmp, cacheLeft, cacheTop, null)
             }
 
-            for (i in 0 until innerCount) {
-                val angle = startAngle + i * innerSweep
-                val isSelected = i == selectedIndex
-                val paint = if (isSelected) selectedSlicePaint else innerSlicePaint
-                canvas.drawArc(innerRect, angle, innerSweep, true, paint)
-                if (isSelected) {
-                    canvas.drawArc(innerRect, angle, innerSweep, true, selectedGlowPaint)
+            val sel = selectedIndex
+            if (sel in 0 until slices.size) {
+                if (sel < innerCount) {
+                    val angle = startAngle + sel * innerSweep
+                    canvas.drawArc(innerRect, angle, innerSweep, true, selectedSlicePaint)
+                    canvas.drawArc(innerRect, angle, innerSweep, true, borderPaint)
+                    drawSliceContent(canvas, sel, true)
+                    canvas.drawCircle(centerX, centerY, deadRadius, hubPaint)
+                    canvas.drawCircle(centerX, centerY, deadRadius, borderPaint)
+                } else {
+                    val j = sel - innerCount
+                    val angle = startAngle + j * outerSweep
+                    canvas.drawArc(outerRect, angle, outerSweep, true, selectedSlicePaint)
+                    canvas.drawArc(outerRect, angle, outerSweep, true, borderPaint)
+                    drawSliceContent(canvas, sel, true)
+                    // Redraw inner ring over outer ring's inner overlap
+                    for (i in 0 until innerCount) {
+                        val iAngle = startAngle + i * innerSweep
+                        canvas.drawArc(innerRect, iAngle, innerSweep, true, innerSlicePaint)
+                        canvas.drawArc(innerRect, iAngle, innerSweep, true, borderPaint)
+                        drawSliceContent(canvas, i, false)
+                    }
+                    canvas.drawCircle(centerX, centerY, deadRadius, hubPaint)
+                    canvas.drawCircle(centerX, centerY, deadRadius, borderPaint)
                 }
-                canvas.drawArc(innerRect, angle, innerSweep, true, borderPaint)
-                drawSliceContent(canvas, i, isSelected)
             }
-
-            canvas.drawCircle(centerX, centerY, deadRadius, hubPaint)
-            canvas.drawCircle(centerX, centerY, deadRadius, borderPaint)
         }
 
         private fun drawSliceContent(canvas: Canvas, idx: Int, isSelected: Boolean) {

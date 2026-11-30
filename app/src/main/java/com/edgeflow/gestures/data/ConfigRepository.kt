@@ -10,30 +10,47 @@ import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.GestureType
 import com.edgeflow.gestures.model.PieSliceItem
 import com.edgeflow.gestures.model.SliderMode
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.CopyOnWriteArrayList
 
 class ConfigRepository private constructor(context: Context) {
 
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _config = MutableStateFlow(loadConfig())
-    val config: StateFlow<AppConfig> = _config.asStateFlow()
+    @Volatile
+    private var currentConfig: AppConfig = loadConfig()
+
+    private val listeners = CopyOnWriteArrayList<(AppConfig) -> Unit>()
+
+    fun getConfig(): AppConfig = currentConfig
+
+    fun addListener(listener: (AppConfig) -> Unit) {
+        listeners.add(listener)
+        listener(currentConfig)
+    }
+
+    fun removeListener(listener: (AppConfig) -> Unit) {
+        listeners.remove(listener)
+    }
 
     fun updateConfig(transform: (AppConfig) -> AppConfig) {
-        val updated = transform(_config.value)
-        _config.value = updated
+        val updated = transform(currentConfig)
+        currentConfig = updated
         saveConfig(updated)
+        for (listener in listeners) {
+            listener(updated)
+        }
     }
 
     fun resetToDefaults() {
         val defaults = AppConfig()
-        _config.value = defaults
+        currentConfig = defaults
         saveConfig(defaults)
+        for (listener in listeners) {
+            listener(defaults)
+        }
     }
 
     private fun saveConfig(cfg: AppConfig) {

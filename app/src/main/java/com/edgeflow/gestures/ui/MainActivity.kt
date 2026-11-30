@@ -1,70 +1,1217 @@
 package com.edgeflow.gestures.ui
 
+import android.app.Activity
+import android.app.Dialog
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.BaseAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
 import com.edgeflow.gestures.data.ConfigRepository
+import com.edgeflow.gestures.model.ActionType
+import com.edgeflow.gestures.model.AppConfig
+import com.edgeflow.gestures.model.EdgeSide
+import com.edgeflow.gestures.model.EdgeZoneConfig
+import com.edgeflow.gestures.model.GestureAction
+import com.edgeflow.gestures.model.GestureType
+import com.edgeflow.gestures.model.PieSliceItem
+import com.edgeflow.gestures.model.SliderMode
 import com.edgeflow.gestures.service.EdgeAccessibilityService
-import com.edgeflow.gestures.ui.theme.EdgeFlowTheme
+import java.util.UUID
+import java.util.concurrent.Executors
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
+
+    private data class InstalledApp(val label: String, val packageName: String)
 
     private lateinit var repository: ConfigRepository
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val bgExecutor = Executors.newSingleThreadExecutor()
+
+    private var cachedApps: List<InstalledApp> = emptyList()
+    private var navTab = 0
+    private var selectedEdge = EdgeSide.RIGHT
+
+    private lateinit var headerTitle: TextView
+    private lateinit var statusPill: TextView
+    private lateinit var contentContainer: FrameLayout
+    private val navButtons = mutableListOf<TextView>()
+
+    private val colorBlack = Color.BLACK
+    private val colorCard = Color.parseColor("#12161E")
+    private val colorPill = Color.parseColor("#1A202C")
+    private val colorBorder = Color.parseColor("#283142")
+    private val colorBlue = Color.parseColor("#56C2FF")
+    private val colorBlueDim = Color.parseColor("#12344D")
+    private val colorMuted = Color.parseColor("#94A3B8")
+    private val colorGreen = Color.parseColor("#4ADE80")
+    private val colorRed = Color.parseColor("#FCA5A5")
+
+    private val orderedGestures = listOf(
+        GestureType.SWIPE_IN,
+        GestureType.SWIPE_UP,
+        GestureType.SWIPE_DOWN,
+        GestureType.TAP,
+        GestureType.DOUBLE_TAP,
+        GestureType.LONG_PRESS,
+        GestureType.SWIPE_HOLD
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         repository = ConfigRepository.getInstance(this)
+        preloadAppsAsync()
+        buildRootLayout()
+        renderTab()
+    }
 
-        setContent {
-            EdgeFlowTheme {
-                val config by repository.config.collectAsState()
-                var serviceRunning by remember { mutableStateOf(EdgeAccessibilityService.isRunning()) }
-                var canWriteSettings by remember { mutableStateOf(Settings.System.canWrite(this)) }
+    override fun onResume() {
+        super.onResume()
+        updateStatusPill()
+    }
 
-                val lifecycleOwner = LocalLifecycleOwner.current
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            serviceRunning = EdgeAccessibilityService.isRunning()
-                            canWriteSettings = Settings.System.canWrite(this@MainActivity)
-                        }
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-                }
+    override fun onDestroy() {
+        super.onDestroy()
+        bgExecutor.shutdownNow()
+    }
 
-                MainScreen(
-                    config = config,
-                    isServiceRunning = serviceRunning,
-                    canWriteSettings = canWriteSettings,
-                    onOpenAccessibilitySettings = {
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    },
-                    onOpenWriteSettings = {
-                        val intent = Intent(
-                            Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                            Uri.parse("package:$packageName")
-                        )
-                        startActivity(intent)
-                    },
-                    onUpdateConfig = { transform -> repository.updateConfig(transform) },
-                    onResetDefaults = { repository.resetToDefaults() }
-                )
+    private fun preloadAppsAsync() {
+        bgExecutor.execute {
+            val pm = packageManager
+            val mainIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
             }
+            val apps = pm.queryIntentActivities(mainIntent, PackageManager.MATCH_ALL)
+                .map { info ->
+                    InstalledApp(
+                        label = info.loadLabel(pm).toString(),
+                        packageName = info.activityInfo.packageName
+                    )
+                }
+                .distinctBy { it.packageName }
+                .sortedBy { it.label.lowercase() }
+            mainHandler.post { cachedApps = apps }
+        }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
+
+    private fun roundedBg(fillColor: Int, radiusDp: Int, strokeColor: Int = 0, strokeDp: Int = 0): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(fillColor)
+            cornerRadius = dp(radiusDp).toFloat()
+            if (strokeColor != 0 && strokeDp > 0) {
+                setStroke(dp(strokeDp), strokeColor)
+            }
+        }
+    }
+
+    private fun buildRootLayout() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(colorBlack)
+            fitsSystemWindows = true
+        }
+
+        // Header
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(12))
+        }
+        headerTitle = TextView(this).apply {
+            textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        statusPill = TextView(this).apply {
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+        header.addView(headerTitle)
+        header.addView(statusPill)
+        root.addView(header)
+
+        // Content area
+        contentContainer = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+        root.addView(contentContainer)
+
+        // Bottom Nav Bar
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.parseColor("#0A0D12"))
+            setPadding(dp(8), dp(8), dp(8), dp(10))
+        }
+        val labels = listOf("Edges", "Pie", "Sliders", "Global")
+        navButtons.clear()
+        labels.forEachIndexed { idx, title ->
+            val btn = TextView(this).apply {
+                text = title
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    navTab = idx
+                    renderTab()
+                }
+            }
+            navButtons.add(btn)
+            bottomBar.addView(btn)
+        }
+        root.addView(bottomBar)
+        setContentView(root)
+        updateStatusPill()
+    }
+
+    private fun updateStatusPill() {
+        val active = EdgeAccessibilityService.isRunning()
+        statusPill.text = if (active) "● Active" else "Enable Service"
+        statusPill.setTextColor(if (active) colorGreen else colorRed)
+        statusPill.background = roundedBg(
+            fillColor = if (active) Color.parseColor("#0E291A") else Color.parseColor("#3B1518"),
+            radiusDp = 50,
+            strokeColor = if (active) Color.parseColor("#22C55E") else Color.parseColor("#EF4444"),
+            strokeDp = 1
+        )
+    }
+
+    private fun renderTab() {
+        headerTitle.text = when (navTab) {
+            1 -> "Pie Menu Designer"
+            2 -> "Edge Sliders"
+            3 -> "Global Settings"
+            else -> "EdgeFlow Pro"
+        }
+        navButtons.forEachIndexed { idx, btn ->
+            val sel = idx == navTab
+            btn.setTextColor(if (sel) colorBlue else colorMuted)
+            btn.typeface = if (sel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            btn.background = if (sel) roundedBg(colorBlueDim, 50) else null
+        }
+
+        contentContainer.removeAllViews()
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(20))
+        }
+        when (navTab) {
+            0 -> buildEdgesTab(body)
+            1 -> buildPieTab(body)
+            2 -> buildSlidersTab(body)
+            3 -> buildGlobalTab(body)
+        }
+        scroll.addView(body)
+        contentContainer.addView(scroll)
+    }
+
+    private fun buildCard(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(colorCard, 20, colorBorder, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+    }
+
+    private fun sectionTitle(text: String): TextView {
+        return TextView(this).apply {
+            this.text = text
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, 0, dp(8))
+        }
+    }
+
+    private fun addSeekRow(
+        parent: LinearLayout,
+        label: String,
+        minVal: Int,
+        maxVal: Int,
+        currentVal: Int,
+        suffix: String,
+        onChange: (Int) -> Unit
+    ) {
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val lbl = TextView(this).apply {
+            text = label
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val valView = TextView(this).apply {
+            text = "$currentVal$suffix"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorBlue)
+        }
+        header.addView(lbl)
+        header.addView(valView)
+        parent.addView(header)
+
+        val seek = SeekBar(this).apply {
+            max = maxVal - minVal
+            progress = (currentVal - minVal).coerceIn(0, max)
+            setPadding(dp(4), dp(6), dp(4), dp(12))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    val v = minVal + p
+                    valView.text = "$v$suffix"
+                    if (fromUser) onChange(v)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+            })
+        }
+        parent.addView(seek)
+    }
+
+    private fun addSwitchRow(
+        parent: LinearLayout,
+        label: String,
+        checked: Boolean,
+        onToggle: (Boolean) -> Unit
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val lbl = TextView(this).apply {
+            text = label
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val sw = Switch(this).apply {
+            isChecked = checked
+            setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked) }
+        }
+        row.addView(lbl)
+        row.addView(sw)
+        parent.addView(row)
+    }
+
+    private fun gestureLabelFor(side: EdgeSide, gesture: GestureType): String {
+        if (gesture == GestureType.SWIPE_IN) {
+            return when (side) {
+                EdgeSide.RIGHT -> "Swipe Left"
+                EdgeSide.LEFT -> "Swipe Right"
+                EdgeSide.BOTTOM -> "Swipe Up (Inward)"
+            }
+        }
+        return gesture.displayName
+    }
+
+    private fun buildEdgesTab(body: LinearLayout) {
+        val cfg = repository.getConfig()
+        val zone = cfg.zoneFor(selectedEdge)
+
+        // Segmented Edge Switcher
+        val seg = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = roundedBg(colorCard, 50, colorBorder, 1)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        listOf(EdgeSide.RIGHT, EdgeSide.LEFT, EdgeSide.BOTTOM).forEach { side ->
+            val active = side == selectedEdge
+            val btn = TextView(this).apply {
+                text = side.displayName.removeSuffix(" Edge")
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(if (active) colorBlue else colorMuted)
+                typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                background = if (active) roundedBg(colorBlueDim, 50) else null
+                setPadding(0, dp(10), 0, dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    selectedEdge = side
+                    renderTab()
+                }
+            }
+            seg.addView(btn)
+        }
+        body.addView(seg)
+
+        // Zone Geometry Card
+        val zoneCard = buildCard()
+        addSwitchRow(zoneCard, "Enable ${zone.side.displayName}", zone.enabled) { enabled ->
+            repository.updateConfig { it.withZone(it.zoneFor(selectedEdge).copy(enabled = enabled)) }
+        }
+        val preview = EdgeZonePreviewView(this, zone).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(115)
+            ).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(10)
+            }
+        }
+        zoneCard.addView(preview)
+
+        addSeekRow(zoneCard, "Thickness", 10, 48, zone.thicknessDp, " dp") { v ->
+            repository.updateConfig { c ->
+                val updated = c.zoneFor(selectedEdge).copy(thicknessDp = v)
+                preview.updateZone(updated)
+                c.withZone(updated)
+            }
+        }
+        addSeekRow(zoneCard, "Length", 20, 100, zone.lengthPercent, "%") { v ->
+            repository.updateConfig { c ->
+                val updated = c.zoneFor(selectedEdge).copy(lengthPercent = v)
+                preview.updateZone(updated)
+                c.withZone(updated)
+            }
+        }
+        addSeekRow(zoneCard, "Position", 0, 100, zone.offsetPercent, "%") { v ->
+            repository.updateConfig { c ->
+                val updated = c.zoneFor(selectedEdge).copy(offsetPercent = v)
+                preview.updateZone(updated)
+                c.withZone(updated)
+            }
+        }
+        addSeekRow(zoneCard, "Handle Opacity", 0, 75, (zone.indicatorOpacity * 100).roundToInt(), "%") { v ->
+            repository.updateConfig { c ->
+                val updated = c.zoneFor(selectedEdge).copy(indicatorOpacity = v / 100f)
+                preview.updateZone(updated)
+                c.withZone(updated)
+            }
+        }
+        addSwitchRow(zoneCard, "Haptic Feedback", zone.hapticEnabled) { haptic ->
+            repository.updateConfig { it.withZone(it.zoneFor(selectedEdge).copy(hapticEnabled = haptic)) }
+        }
+        body.addView(zoneCard)
+
+        if (zone.gestures.values.any { it.type == ActionType.OPEN_PIE_MENU }) {
+            val managePieBtn = TextView(this).apply {
+                text = "Manage Pie Menu Items"
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(colorBlue)
+                background = roundedBg(colorCard, 50, colorBlue, 1)
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(12) }
+                setOnClickListener {
+                    navTab = 1
+                    renderTab()
+                }
+            }
+            body.addView(managePieBtn)
+        }
+
+        // Gestures Card
+        val gesturesCard = buildCard()
+        gesturesCard.addView(sectionTitle("Swipe & Gesture Actions"))
+        orderedGestures.forEach { gesture ->
+            val action = zone.gestures[gesture] ?: GestureAction(ActionType.NONE)
+            val pill = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = roundedBg(colorPill, 50, colorBorder, 1)
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+                setOnClickListener {
+                    showActionPickerDialog("${zone.side.displayName} • ${gestureLabelFor(zone.side, gesture)}") { chosen ->
+                        repository.updateConfig { c ->
+                            val z = c.zoneFor(selectedEdge)
+                            val updatedMap = z.gestures.toMutableMap().apply { put(gesture, chosen) }
+                            c.withZone(z.copy(gestures = updatedMap))
+                        }
+                        renderTab()
+                    }
+                }
+            }
+            val gLabel = TextView(this).apply {
+                text = gestureLabelFor(zone.side, gesture)
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val aLabel = TextView(this).apply {
+                text = action.summary()
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (action.type == ActionType.NONE) colorMuted else colorBlue)
+            }
+            pill.addView(gLabel)
+            pill.addView(aLabel)
+            gesturesCard.addView(pill)
+        }
+        body.addView(gesturesCard)
+    }
+
+    private fun buildPieTab(body: LinearLayout) {
+        val cfg = repository.getConfig()
+        val slices = cfg.pieSlices
+
+        val previewCard = buildCard()
+        previewCard.addView(sectionTitle("Interactive Pie Preview (Tap a slice)"))
+        val piePreview = InteractivePiePreviewView(this, slices, cfg.pieScale, cfg.pieShowLabels) { idx ->
+            if (idx in slices.indices) {
+                val target = slices[idx]
+                showActionPickerDialog("Edit Pie Item") { action ->
+                    repository.updateConfig { c ->
+                        c.copy(pieSlices = c.pieSlices.map {
+                            if (it.id == target.id) it.copy(action = action, customLabel = null) else it
+                        })
+                    }
+                    renderTab()
+                }
+            }
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(280)
+            )
+        }
+        previewCard.addView(piePreview)
+        body.addView(previewCard)
+
+        val sizeCard = buildCard()
+        sizeCard.addView(sectionTitle("Pie Size & Labels"))
+        addSeekRow(sizeCard, "Pie Scale", 75, 135, (cfg.pieScale * 100).roundToInt(), "%") { pct ->
+            val scale = pct / 100f
+            piePreview.updateAppearance(scale, repository.getConfig().pieShowLabels)
+            repository.updateConfig { it.copy(pieScale = scale) }
+        }
+        addSwitchRow(sizeCard, "Show Slice Labels", cfg.pieShowLabels) { show ->
+            piePreview.updateAppearance(repository.getConfig().pieScale, show)
+            repository.updateConfig { it.copy(pieShowLabels = show) }
+        }
+        body.addView(sizeCard)
+
+        val innerCard = buildCard()
+        val innerSlices = slices.take(3)
+        innerCard.addView(sectionTitle("Inner Ring (Core ${innerSlices.size}/3)"))
+        innerSlices.forEachIndexed { idx, slice ->
+            innerCard.addView(buildPiePillRow(slice, idx, slices.size))
+        }
+        body.addView(innerCard)
+
+        val outerCard = buildCard()
+        val outerSlices = slices.drop(3)
+        val outerHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(8))
+        }
+        outerHeader.addView(TextView(this).apply {
+            text = "Outer Ring (${outerSlices.size}/5 Shortcuts)"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val addBtn = TextView(this).apply {
+            text = "+ Add"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorBlack)
+            background = roundedBg(if (slices.size < 8) colorBlue else colorBorder, 50)
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            isEnabled = slices.size < 8
+            setOnClickListener {
+                showActionPickerDialog("Add Pie Item") { action ->
+                    if (action.type != ActionType.NONE) {
+                        repository.updateConfig { c ->
+                            val next = PieSliceItem(UUID.randomUUID().toString(), action)
+                            c.copy(pieSlices = (c.pieSlices + next).take(8))
+                        }
+                        renderTab()
+                    }
+                }
+            }
+        }
+        outerHeader.addView(addBtn)
+        outerCard.addView(outerHeader)
+        outerSlices.forEachIndexed { offsetIdx, slice ->
+            outerCard.addView(buildPiePillRow(slice, 3 + offsetIdx, slices.size))
+        }
+        body.addView(outerCard)
+    }
+
+    private fun buildPiePillRow(slice: PieSliceItem, index: Int, total: Int): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundedBg(colorPill, 50, colorBorder, 1)
+            setPadding(dp(14), dp(8), dp(8), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        val title = TextView(this).apply {
+            text = slice.displayLabel()
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorBlue)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                showActionPickerDialog("Edit Pie Item") { action ->
+                    repository.updateConfig { c ->
+                        c.copy(pieSlices = c.pieSlices.map {
+                            if (it.id == slice.id) it.copy(action = action, customLabel = null) else it
+                        })
+                    }
+                    renderTab()
+                }
+            }
+        }
+        row.addView(title)
+
+        fun iconBtn(label: String, enabled: Boolean, color: Int, onClick: () -> Unit): TextView {
+            return TextView(this).apply {
+                text = label
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(if (enabled) color else colorBorder)
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                isEnabled = enabled
+                setOnClickListener { onClick() }
+            }
+        }
+
+        row.addView(iconBtn("✎", true, colorMuted) { showRenameDialog(slice) })
+        row.addView(iconBtn("▲", index > 0, Color.WHITE) {
+            repository.updateConfig { c ->
+                val list = c.pieSlices.toMutableList()
+                val item = list.removeAt(index)
+                list.add(index - 1, item)
+                c.copy(pieSlices = list)
+            }
+            renderTab()
+        })
+        row.addView(iconBtn("▼", index < total - 1, Color.WHITE) {
+            repository.updateConfig { c ->
+                val list = c.pieSlices.toMutableList()
+                val item = list.removeAt(index)
+                list.add(index + 1, item)
+                c.copy(pieSlices = list)
+            }
+            renderTab()
+        })
+        row.addView(iconBtn("✕", true, colorRed) {
+            repository.updateConfig { c ->
+                c.copy(pieSlices = c.pieSlices.filterNot { it.id == slice.id })
+            }
+            renderTab()
+        })
+        return row
+    }
+
+    private fun buildSlidersTab(body: LinearLayout) {
+        val cfg = repository.getConfig()
+        if (!Settings.System.canWrite(this)) {
+            val permCard = buildCard()
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(TextView(this).apply {
+                text = "Brightness slider needs Modify System Settings permission."
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(TextView(this).apply {
+                text = "Grant"
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(colorBlack)
+                background = roundedBg(colorBlue, 50)
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                setOnClickListener {
+                    startActivity(
+                        Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))
+                    )
+                }
+            })
+            permCard.addView(row)
+            body.addView(permCard)
+        }
+
+        listOf(EdgeSide.RIGHT, EdgeSide.LEFT, EdgeSide.BOTTOM).forEach { side ->
+            val zone = cfg.zoneFor(side)
+            val card = buildCard()
+            card.addView(sectionTitle("${side.displayName} Slide Control"))
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            SliderMode.entries.forEachIndexed { idx, mode ->
+                val sel = zone.sliderMode == mode
+                val chip = TextView(this).apply {
+                    text = mode.displayName
+                    textSize = 12f
+                    gravity = Gravity.CENTER
+                    setTextColor(if (sel) colorBlue else colorMuted)
+                    background = roundedBg(if (sel) colorBlueDim else colorPill, 50, colorBorder, 1)
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (idx > 0) leftMargin = dp(6)
+                    }
+                    setOnClickListener {
+                        repository.updateConfig { c -> c.withZone(c.zoneFor(side).copy(sliderMode = mode)) }
+                        renderTab()
+                    }
+                }
+                row.addView(chip)
+            }
+            card.addView(row)
+            body.addView(card)
+        }
+
+        val sensCard = buildCard()
+        addSeekRow(sensCard, "Edge Slider Sensitivity", 50, 200, (cfg.sliderSensitivity * 100).roundToInt(), "%") { v ->
+            repository.updateConfig { it.copy(sliderSensitivity = v / 100f) }
+        }
+        body.addView(sensCard)
+    }
+
+    private fun buildGlobalTab(body: LinearLayout) {
+        val cfg = repository.getConfig()
+        val card = buildCard()
+        addSeekRow(card, "Swipe Distance Threshold", 16, 64, cfg.swipeThresholdDp, " dp") { v ->
+            repository.updateConfig { it.copy(swipeThresholdDp = v) }
+        }
+        addSeekRow(card, "Long Press Delay", 200, 700, cfg.longPressMs, " ms") { v ->
+            repository.updateConfig { it.copy(longPressMs = v) }
+        }
+        body.addView(card)
+
+        val resetBtn = TextView(this).apply {
+            text = "Reset All Settings to Defaults"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(colorRed)
+            background = roundedBg(colorCard, 50, colorBorder, 1)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setOnClickListener {
+                repository.resetToDefaults()
+                renderTab()
+            }
+        }
+        body.addView(resetBtn)
+    }
+
+    private fun showRenameDialog(slice: PieSliceItem) {
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(colorCard, 20, colorBorder, 1)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        card.addView(sectionTitle("Custom Slice Label"))
+        val input = EditText(this).apply {
+            setText(slice.customLabel ?: slice.displayLabel())
+            setTextColor(Color.WHITE)
+            setHintTextColor(colorMuted)
+            hint = "Short label (blank for default)"
+            background = roundedBg(colorPill, 14, colorBorder, 1)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            isSingleLine = true
+        }
+        card.addView(input)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, dp(14), 0, 0)
+        }
+        actions.addView(TextView(this).apply {
+            text = "Cancel"
+            setTextColor(colorMuted)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { dialog.dismiss() }
+        })
+        actions.addView(TextView(this).apply {
+            text = "Save"
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorBlue)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener {
+                val label = input.text.toString().trim().take(14).ifBlank { null }
+                repository.updateConfig { c ->
+                    c.copy(pieSlices = c.pieSlices.map {
+                        if (it.id == slice.id) it.copy(customLabel = label) else it
+                    })
+                }
+                dialog.dismiss()
+                renderTab()
+            }
+        })
+        card.addView(actions)
+        dialog.setContentView(card)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88f).roundToInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
+    }
+
+    private fun showActionPickerDialog(title: String, onSelect: (GestureAction) -> Unit) {
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(colorCard, 24, colorBorder, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        topRow.addView(TextView(this).apply {
+            text = title
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        topRow.addView(TextView(this).apply {
+            text = "Clear"
+            textSize = 13f
+            setTextColor(colorRed)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener {
+                dialog.dismiss()
+                onSelect(GestureAction(ActionType.NONE))
+            }
+        })
+        topRow.addView(TextView(this).apply {
+            text = "Close"
+            textSize = 13f
+            setTextColor(colorMuted)
+            setPadding(dp(10), dp(6), dp(6), dp(6))
+            setOnClickListener { dialog.dismiss() }
+        })
+        root.addView(topRow)
+
+        val searchInput = EditText(this).apply {
+            hint = "Search actions or apps..."
+            setTextColor(Color.WHITE)
+            setHintTextColor(colorMuted)
+            textSize = 14f
+            background = roundedBg(colorPill, 50, colorBorder, 1)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(10)
+                bottomMargin = dp(10)
+            }
+        }
+        root.addView(searchInput)
+
+        val quickActions = ActionType.entries.filter { it != ActionType.LAUNCH_APP && it != ActionType.NONE }
+
+        val listView = ListView(this).apply {
+            divider = ColorDrawable(Color.TRANSPARENT)
+            dividerHeight = dp(6)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.56f).roundToInt()
+            )
+        }
+
+        val adapter = PickerAdapter(this, quickActions, cachedApps) { action ->
+            dialog.dismiss()
+            onSelect(action)
+        }
+        listView.adapter = adapter
+
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                adapter.filter(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+
+        root.addView(listView)
+        dialog.setContentView(root)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).roundToInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        dialog.show()
+    }
+
+    private inner class PickerAdapter(
+        private val ctx: Context,
+        private val allActions: List<ActionType>,
+        private val allApps: List<InstalledApp>,
+        private val onPick: (GestureAction) -> Unit
+    ) : BaseAdapter() {
+
+        private sealed class RowItem {
+            data class Header(val title: String) : RowItem()
+            data class ActionPair(val left: ActionType, val right: ActionType?) : RowItem()
+            data class AppRow(val app: InstalledApp) : RowItem()
+        }
+
+        private val rows = mutableListOf<RowItem>()
+
+        init {
+            filter("")
+        }
+
+        fun filter(query: String) {
+            rows.clear()
+            val q = query.trim()
+            val matchedActions = if (q.isEmpty()) allActions else allActions.filter {
+                it.displayName.contains(q, ignoreCase = true)
+            }
+            if (matchedActions.isNotEmpty()) {
+                rows.add(RowItem.Header("Quick Actions"))
+                matchedActions.chunked(2).forEach { pair ->
+                    rows.add(RowItem.ActionPair(pair[0], pair.getOrNull(1)))
+                }
+            }
+            val matchedApps = if (q.isEmpty()) allApps else allApps.filter {
+                it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)
+            }
+            if (matchedApps.isNotEmpty()) {
+                rows.add(RowItem.Header("Installed Apps"))
+                matchedApps.forEach { rows.add(RowItem.AppRow(it)) }
+            }
+            notifyDataSetChanged()
+        }
+
+        override fun getCount(): Int = rows.size
+        override fun getItem(position: Int): Any = rows[position]
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            return when (val item = rows[position]) {
+                is RowItem.Header -> TextView(ctx).apply {
+                    text = item.title
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(colorBlue)
+                    setPadding(dp(4), dp(8), dp(4), dp(2))
+                }
+                is RowItem.ActionPair -> LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    fun pill(type: ActionType): TextView = TextView(ctx).apply {
+                        text = type.displayName
+                        textSize = 12.5f
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER
+                        background = roundedBg(colorPill, 50, colorBlue, 1)
+                        setPadding(dp(10), dp(10), dp(10), dp(10))
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        setOnClickListener { onPick(GestureAction(type = type)) }
+                    }
+                    addView(pill(item.left))
+                    addView(View(ctx).apply { layoutParams = LinearLayout.LayoutParams(dp(8), 1) })
+                    if (item.right != null) {
+                        addView(pill(item.right))
+                    } else {
+                        addView(View(ctx).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+                    }
+                }
+                is RowItem.AppRow -> LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    setOnClickListener {
+                        onPick(
+                            GestureAction(
+                                type = ActionType.LAUNCH_APP,
+                                packageName = item.app.packageName,
+                                appLabel = item.app.label
+                            )
+                        )
+                    }
+                    val badge = TextView(ctx).apply {
+                        text = item.app.label.take(1).uppercase()
+                        textSize = 13f
+                        typeface = Typeface.DEFAULT_BOLD
+                        gravity = Gravity.CENTER
+                        setTextColor(colorBlue)
+                        background = roundedBg(colorBlueDim, 50)
+                        layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+                    }
+                    val infoCol = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(12), 0, 0, 0)
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                    infoCol.addView(TextView(ctx).apply {
+                        text = item.app.label
+                        textSize = 14f
+                        setTextColor(Color.WHITE)
+                        maxLines = 1
+                    })
+                    infoCol.addView(TextView(ctx).apply {
+                        text = item.app.packageName
+                        textSize = 11f
+                        setTextColor(colorMuted)
+                        maxLines = 1
+                    })
+                    addView(badge)
+                    addView(infoCol)
+                }
+            }
+        }
+    }
+
+    private class EdgeZonePreviewView(
+        context: Context,
+        private var zone: EdgeZoneConfig
+    ) : View(context) {
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#090C11") }
+        private val phonePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#1E2634")
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rect = RectF()
+        private val phoneRect = RectF()
+
+        fun updateZone(newZone: EdgeZoneConfig) {
+            zone = newZone
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            rect.set(0f, 0f, width.toFloat(), height.toFloat())
+            canvas.drawRoundRect(rect, 24f, 24f, bgPaint)
+
+            val pw = height * 0.65f
+            val ph = height * 0.82f
+            val pl = (width - pw) / 2f
+            val pt = (height - ph) / 2f
+            phoneRect.set(pl, pt, pl + pw, pt + ph)
+            canvas.drawRoundRect(phoneRect, 18f, 18f, phonePaint)
+
+            if (!zone.enabled) return
+            val alpha = ((zone.indicatorOpacity + 0.35f).coerceIn(0.35f, 1f) * 255).roundToInt()
+            barPaint.color = Color.argb(alpha, 86, 194, 255)
+            val thick = (zone.thicknessDp / 48f) * 14f + 5f
+
+            when (zone.side) {
+                EdgeSide.RIGHT -> {
+                    val h = ph * (zone.lengthPercent / 100f)
+                    val y = pt + (ph - h) * (zone.offsetPercent / 100f)
+                    rect.set(pl + pw - thick, y, pl + pw, y + h)
+                    canvas.drawRoundRect(rect, 6f, 6f, barPaint)
+                }
+                EdgeSide.LEFT -> {
+                    val h = ph * (zone.lengthPercent / 100f)
+                    val y = pt + (ph - h) * (zone.offsetPercent / 100f)
+                    rect.set(pl, y, pl + thick, y + h)
+                    canvas.drawRoundRect(rect, 6f, 6f, barPaint)
+                }
+                EdgeSide.BOTTOM -> {
+                    val w = pw * (zone.lengthPercent / 100f)
+                    val x = pl + (pw - w) * (zone.offsetPercent / 100f)
+                    rect.set(x, pt + ph - thick, x + w, pt + ph)
+                    canvas.drawRoundRect(rect, 6f, 6f, barPaint)
+                }
+            }
+        }
+    }
+
+    private class InteractivePiePreviewView(
+        context: Context,
+        private val slices: List<PieSliceItem>,
+        private var pieScale: Float,
+        private var showLabels: Boolean,
+        private val onSliceTap: (Int) -> Unit
+    ) : View(context) {
+
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#090C11") }
+        private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#232C3D") }
+        private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1A2230") }
+        private val selPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#56C2FF") }
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#475569")
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+        }
+        private val hubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+        private val textWhite = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            textSize = 10.5f * resources.displayMetrics.scaledDensity
+        }
+        private val textDark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textAlign = Paint.Align.CENTER
+            textSize = 10.5f * resources.displayMetrics.scaledDensity
+            isFakeBoldText = true
+        }
+        private val rect = RectF()
+        private var selectedIdx = if (slices.size > 4) 4 else 0
+
+        fun updateAppearance(scale: Float, labels: Boolean) {
+            pieScale = scale
+            showLabels = labels
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            rect.set(0f, 0f, width.toFloat(), height.toFloat())
+            canvas.drawRoundRect(rect, 24f, 24f, bgPaint)
+            if (slices.isEmpty()) return
+
+            val cx = width - 16f
+            val cy = height / 2f
+            val maxR = height * 0.47f
+            val outerR = (height * 0.40f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f)).coerceAtMost(maxR)
+            val innerR = outerR * 0.59f
+            val deadR = outerR * 0.19f
+
+            val innerCount = if (slices.size <= 3) slices.size else 3
+            val outerCount = (slices.size - innerCount).coerceAtLeast(0)
+
+            if (outerCount > 0) {
+                val sweep = 180f / outerCount
+                rect.set(cx - outerR, cy - outerR, cx + outerR, cy + outerR)
+                for (j in 0 until outerCount) {
+                    val idx = innerCount + j
+                    val start = 90f + j * sweep
+                    val sel = idx == selectedIdx
+                    canvas.drawArc(rect, start, sweep, true, if (sel) selPaint else outerPaint)
+                    canvas.drawArc(rect, start, sweep, true, strokePaint)
+                    if (showLabels) {
+                        val mid = Math.toRadians((start + sweep / 2f).toDouble())
+                        val dist = (innerR + outerR) * 0.52f
+                        canvas.drawText(
+                            slices[idx].displayLabel().take(9),
+                            cx + (cos(mid) * dist).toFloat(),
+                            cy + (sin(mid) * dist).toFloat() + 8f,
+                            if (sel) textDark else textWhite
+                        )
+                    }
+                }
+            }
+
+            if (innerCount > 0) {
+                val sweep = 180f / innerCount
+                rect.set(cx - innerR, cy - innerR, cx + innerR, cy + innerR)
+                for (i in 0 until innerCount) {
+                    val start = 90f + i * sweep
+                    val sel = i == selectedIdx
+                    canvas.drawArc(rect, start, sweep, true, if (sel) selPaint else innerPaint)
+                    canvas.drawArc(rect, start, sweep, true, strokePaint)
+                    if (showLabels) {
+                        val mid = Math.toRadians((start + sweep / 2f).toDouble())
+                        val dist = (deadR + innerR) * 0.55f
+                        canvas.drawText(
+                            slices[i].displayLabel().take(8),
+                            cx + (cos(mid) * dist).toFloat(),
+                            cy + (sin(mid) * dist).toFloat() + 8f,
+                            if (sel) textDark else textWhite
+                        )
+                    }
+                }
+            }
+
+            canvas.drawCircle(cx, cy, deadR, hubPaint)
+            canvas.drawCircle(cx, cy, deadR, strokePaint)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_UP && slices.isNotEmpty()) {
+                val cx = width - 16f
+                val cy = height / 2f
+                val maxR = height * 0.47f
+                val outerR = (height * 0.40f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f)).coerceAtMost(maxR)
+                val innerR = outerR * 0.59f
+                val deadR = outerR * 0.19f
+
+                val dx = event.x - cx
+                val dy = event.y - cy
+                val dist = hypot(dx, dy)
+                if (dist in deadR..(outerR * 1.15f)) {
+                    val rawDeg = atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI
+                    val rel = ((rawDeg - 90.0) + 720.0) % 360.0
+                    if (rel <= 180.0) {
+                        val innerCount = if (slices.size <= 3) slices.size else 3
+                        val outerCount = (slices.size - innerCount).coerceAtLeast(0)
+                        val chosen = if (dist <= innerR || outerCount == 0) {
+                            (rel / (180.0 / innerCount)).toInt().coerceIn(0, innerCount - 1)
+                        } else {
+                            innerCount + (rel / (180.0 / outerCount)).toInt().coerceIn(0, outerCount - 1)
+                        }
+                        selectedIdx = chosen
+                        invalidate()
+                        onSliceTap(chosen)
+                    }
+                }
+                return true
+            }
+            return event.actionMasked == MotionEvent.ACTION_DOWN
         }
     }
 }
