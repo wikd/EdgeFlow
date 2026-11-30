@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,14 +26,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -40,14 +48,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -71,14 +80,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.AppConfig
 import com.edgeflow.gestures.model.EdgeSide
@@ -124,6 +137,21 @@ private fun gestureLabelFor(side: EdgeSide, gesture: GestureType): String {
         }
     }
     return gesture.displayName
+}
+
+private fun iconForAction(type: ActionType): ImageVector = when (type) {
+    ActionType.BACK -> Icons.Default.ArrowBack
+    ActionType.HOME -> Icons.Default.Home
+    ActionType.RECENTS -> Icons.Default.List
+    ActionType.PREVIOUS_APP -> Icons.Default.Refresh
+    ActionType.NOTIFICATIONS -> Icons.Default.Notifications
+    ActionType.QUICK_SETTINGS -> Icons.Default.Settings
+    ActionType.LOCK_SCREEN -> Icons.Default.Lock
+    ActionType.POWER_DIALOG -> Icons.Default.Warning
+    ActionType.SPLIT_SCREEN -> Icons.Default.Menu
+    ActionType.TOGGLE_FLASHLIGHT -> Icons.Default.PlayArrow
+    ActionType.OPEN_PIE_MENU -> Icons.Default.Add
+    else -> Icons.Default.Clear
 }
 
 @Composable
@@ -855,17 +883,17 @@ private fun InteractivePiePreview(
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(210.dp)
+            .height(280.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF090C11))
             .pointerInput(slices, pieScale) {
                 detectTapGestures { offset ->
                     if (slices.isEmpty()) return@detectTapGestures
-                    val cx = size.width - 12f
+                    val cx = size.width - 14f
                     val cy = size.height / 2f
-                    val baseOuterR = size.height * 0.41f
-                    val scaleFactor = pieScale.coerceIn(0.75f, 1.35f) / 1.15f
-                    val outerR = baseOuterR * scaleFactor
+                    val maxR = size.height * 0.47f
+                    val outerR = (size.height * 0.40f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f))
+                        .coerceAtMost(maxR)
                     val innerR = outerR * 0.59f
                     val deadR = outerR * 0.19f
 
@@ -891,11 +919,11 @@ private fun InteractivePiePreview(
                 }
             }
     ) {
-        val cx = size.width - 12f
+        val cx = size.width - 14f
         val cy = size.height / 2f
-        val baseOuterR = size.height * 0.41f
-        val scaleFactor = pieScale.coerceIn(0.75f, 1.35f) / 1.15f
-        val outerR = baseOuterR * scaleFactor
+        val maxR = size.height * 0.47f
+        val outerR = (size.height * 0.40f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f))
+            .coerceAtMost(maxR)
         val innerR = outerR * 0.59f
         val deadR = outerR * 0.19f
 
@@ -930,8 +958,8 @@ private fun InteractivePiePreview(
                     val midRad = Math.toRadians((start + sweep / 2f).toDouble())
                     val dist = (innerR + outerR) * 0.52f
                     val tx = cx + (cos(midRad) * dist).toFloat()
-                    val ty = cy + (sin(midRad) * dist).toFloat() + 6f
-                    val label = slices[idx].displayLabel().take(8)
+                    val ty = cy + (sin(midRad) * dist).toFloat() + 8f
+                    val label = slices[idx].displayLabel().take(9)
                     drawContext.canvas.nativeCanvas.drawText(
                         label,
                         tx,
@@ -939,7 +967,7 @@ private fun InteractivePiePreview(
                         android.graphics.Paint().apply {
                             color = if (isSel) android.graphics.Color.BLACK else android.graphics.Color.WHITE
                             textAlign = android.graphics.Paint.Align.CENTER
-                            textSize = 22f
+                            textSize = 26f
                             isAntiAlias = true
                         }
                     )
@@ -973,8 +1001,8 @@ private fun InteractivePiePreview(
                     val midRad = Math.toRadians((start + sweep / 2f).toDouble())
                     val dist = (deadR + innerR) * 0.55f
                     val tx = cx + (cos(midRad) * dist).toFloat()
-                    val ty = cy + (sin(midRad) * dist).toFloat() + 6f
-                    val label = slices[i].displayLabel().take(7)
+                    val ty = cy + (sin(midRad) * dist).toFloat() + 8f
+                    val label = slices[i].displayLabel().take(8)
                     drawContext.canvas.nativeCanvas.drawText(
                         label,
                         tx,
@@ -982,7 +1010,7 @@ private fun InteractivePiePreview(
                         android.graphics.Paint().apply {
                             color = if (isSel) android.graphics.Color.BLACK else android.graphics.Color.WHITE
                             textAlign = android.graphics.Paint.Align.CENTER
-                            textSize = 22f
+                            textSize = 26f
                             isAntiAlias = true
                         }
                     )
@@ -1272,92 +1300,223 @@ private fun ActionPickerDialog(
     onSelect: (GestureAction) -> Unit
 ) {
     val context = LocalContext.current
-    var showAppList by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
-    val installedApps = remember(showAppList) {
-        if (!showAppList) emptyList()
-        else {
-            val pm = context.packageManager
-            val mainIntent = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
+    val quickActions = remember {
+        ActionType.entries.filter { it != ActionType.LAUNCH_APP && it != ActionType.NONE }
+    }
+
+    val installedApps = remember {
+        val pm = context.packageManager
+        val mainIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        pm.queryIntentActivities(mainIntent, PackageManager.MATCH_ALL)
+            .map { info ->
+                InstalledApp(
+                    label = info.loadLabel(pm).toString(),
+                    packageName = info.activityInfo.packageName
+                )
             }
-            pm.queryIntentActivities(mainIntent, PackageManager.MATCH_ALL)
-                .map { info ->
-                    InstalledApp(
-                        label = info.loadLabel(pm).toString(),
-                        packageName = info.activityInfo.packageName
-                    )
-                }
-                .distinctBy { it.packageName }
-                .sortedBy { it.label.lowercase() }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    val filteredActions = remember(searchQuery) {
+        if (searchQuery.isBlank()) quickActions
+        else quickActions.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
+    }
+    val actionPairs = remember(filteredActions) { filteredActions.chunked(2) }
+
+    val filteredApps = remember(searchQuery, installedApps) {
+        if (searchQuery.isBlank()) installedApps
+        else installedApps.filter {
+            it.label.contains(searchQuery, ignoreCase = true) ||
+                it.packageName.contains(searchQuery, ignoreCase = true)
         }
     }
 
-    AlertDialog(
-        containerColor = CardSlate,
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (showAppList) "Select App to Launch" else title, color = Color.White) },
-        text = {
-            if (!showAppList) {
-                LazyColumn(modifier = Modifier.height(360.dp)) {
-                    items(ActionType.entries) { actionType ->
-                        ListItem(
-                            headlineContent = { Text(actionType.displayName, color = Color.White) },
-                            modifier = Modifier.clickable {
-                                if (actionType == ActionType.LAUNCH_APP) {
-                                    showAppList = true
-                                } else {
-                                    onSelect(GestureAction(type = actionType))
-                                }
-                            }
-                        )
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = CardSlate,
+            border = BorderStroke(1.dp, BorderSlate),
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .heightIn(max = 620.dp)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { onSelect(GestureAction(ActionType.NONE)) }) {
+                        Text("Clear", color = Color(0xFFFCA5A5), fontSize = 13.sp)
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text("Close", color = MutedText, fontSize = 13.sp)
                     }
                 }
-            } else {
-                Column(modifier = Modifier.height(380.dp)) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        label = { Text("Search apps") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    val filtered = installedApps.filter {
-                        it.label.contains(searchQuery, ignoreCase = true)
-                    }
-                    LazyColumn {
-                        items(filtered, key = { it.packageName }) { app ->
-                            ListItem(
-                                headlineContent = { Text(app.label, color = Color.White) },
-                                supportingContent = { Text(app.packageName, color = MutedText) },
-                                modifier = Modifier.clickable {
-                                    onSelect(
-                                        GestureAction(
-                                            type = ActionType.LAUNCH_APP,
-                                            packageName = app.packageName,
-                                            appLabel = app.label
-                                        )
-                                    )
-                                }
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search actions or apps...", color = MutedText, fontSize = 14.sp) },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = ElectricBlue)
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(50),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ElectricBlue,
+                        unfocusedBorderColor = BorderSlate,
+                        focusedContainerColor = PillSlate,
+                        unfocusedContainerColor = PillSlate,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (actionPairs.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Quick Actions",
+                                color = ElectricBlue,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
+                        }
+                        items(actionPairs) { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { actionType ->
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = PillSlate,
+                                        border = BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.55f)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { onSelect(GestureAction(type = actionType)) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = iconForAction(actionType),
+                                                contentDescription = null,
+                                                tint = ElectricBlue,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = actionType.displayName,
+                                                color = Color.White,
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                if (rowItems.size == 1) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    if (filteredApps.isNotEmpty()) {
+                        item {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 6.dp),
+                                color = BorderSlate
+                            )
+                            Text(
+                                text = "Installed Apps",
+                                color = ElectricBlue,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        items(filteredApps, key = { it.packageName }) { app ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.Transparent,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onSelect(
+                                            GestureAction(
+                                                type = ActionType.LAUNCH_APP,
+                                                packageName = app.packageName,
+                                                appLabel = app.label
+                                            )
+                                        )
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(ElectricBlueContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = app.label.take(1).uppercase(),
+                                            color = ElectricBlue,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = app.label,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = app.packageName,
+                                            color = MutedText,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            if (showAppList) {
-                TextButton(onClick = { showAppList = false }) {
-                    Text("Back", color = ElectricBlue)
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MutedText)
-            }
         }
-    )
+    }
 }
