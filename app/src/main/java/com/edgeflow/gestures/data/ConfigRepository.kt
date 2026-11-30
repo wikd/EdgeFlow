@@ -41,6 +41,8 @@ class ConfigRepository private constructor(context: Context) {
             put("leftZone", zoneToJson(cfg.leftZone))
             put("rightZone", zoneToJson(cfg.rightZone))
             put("bottomZone", zoneToJson(cfg.bottomZone))
+            put("pieScale", cfg.pieScale.toDouble())
+            put("pieShowLabels", cfg.pieShowLabels)
             put("swipeThresholdDp", cfg.swipeThresholdDp)
             put("longPressMs", cfg.longPressMs)
             put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
@@ -49,6 +51,9 @@ class ConfigRepository private constructor(context: Context) {
                 slicesArr.put(JSONObject().apply {
                     put("id", slice.id)
                     put("action", actionToJson(slice.action))
+                    if (!slice.customLabel.isNullOrBlank()) {
+                        put("customLabel", slice.customLabel)
+                    }
                 })
             }
             put("pieSlices", slicesArr)
@@ -63,8 +68,10 @@ class ConfigRepository private constructor(context: Context) {
             val left = zoneFromJson(root.optJSONObject("leftZone"), EdgeSide.LEFT)
             val right = zoneFromJson(root.optJSONObject("rightZone"), EdgeSide.RIGHT)
             val bottom = zoneFromJson(root.optJSONObject("bottomZone"), EdgeSide.BOTTOM)
-            val swipeThresholdDp = root.optInt("swipeThresholdDp", 36)
-            val longPressMs = root.optInt("longPressMs", 420)
+            val pieScale = root.optDouble("pieScale", 1.0).toFloat().coerceIn(0.75f, 1.35f)
+            val pieShowLabels = root.optBoolean("pieShowLabels", true)
+            val swipeThresholdDp = root.optInt("swipeThresholdDp", 24)
+            val longPressMs = root.optInt("longPressMs", 300)
             val sliderSensitivity = root.optDouble("sliderSensitivity", 1.0).toFloat()
 
             val slices = mutableListOf<PieSliceItem>()
@@ -74,7 +81,8 @@ class ConfigRepository private constructor(context: Context) {
                     val obj = slicesArr.optJSONObject(i) ?: continue
                     val id = obj.optString("id", (i + 1).toString())
                     val action = actionFromJson(obj.optJSONObject("action"))
-                    slices.add(PieSliceItem(id = id, action = action))
+                    val customLabel = obj.optString("customLabel", "").ifBlank { null }
+                    slices.add(PieSliceItem(id = id, action = action, customLabel = customLabel))
                 }
             }
 
@@ -83,6 +91,8 @@ class ConfigRepository private constructor(context: Context) {
                 rightZone = right,
                 bottomZone = bottom,
                 pieSlices = if (slices.isNotEmpty()) slices else AppConfig.defaultPieSlices(),
+                pieScale = pieScale,
+                pieShowLabels = pieShowLabels,
                 swipeThresholdDp = swipeThresholdDp,
                 longPressMs = longPressMs,
                 sliderSensitivity = sliderSensitivity
@@ -132,7 +142,7 @@ class ConfigRepository private constructor(context: Context) {
             thicknessDp = obj.optInt("thicknessDp", 22),
             lengthPercent = obj.optInt("lengthPercent", 55),
             offsetPercent = obj.optInt("offsetPercent", 50),
-            indicatorOpacity = obj.optDouble("indicatorOpacity", 0.28).toFloat(),
+            indicatorOpacity = obj.optDouble("indicatorOpacity", 0.24).toFloat(),
             hapticEnabled = obj.optBoolean("hapticEnabled", true),
             sliderMode = sliderMode,
             gestures = defaults

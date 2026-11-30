@@ -95,8 +95,23 @@ data class EdgeZoneConfig(
 
 data class PieSliceItem(
     val id: String,
-    val action: GestureAction
-)
+    val action: GestureAction,
+    val customLabel: String? = null
+) {
+    fun displayLabel(): String {
+        val custom = customLabel?.trim()
+        if (!custom.isNullOrEmpty()) return custom
+        return when (action.type) {
+            ActionType.LAUNCH_APP -> action.appLabel ?: "App"
+            ActionType.QUICK_SETTINGS -> "Settings"
+            ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
+            ActionType.NOTIFICATIONS -> "Notify"
+            ActionType.PREVIOUS_APP -> "Prev App"
+            ActionType.RECENTS -> "Recents"
+            else -> action.type.displayName
+        }
+    }
+}
 
 data class AppConfig(
     val leftZone: EdgeZoneConfig = EdgeZoneConfig(EdgeSide.LEFT, sliderMode = SliderMode.BRIGHTNESS),
@@ -109,6 +124,8 @@ data class AppConfig(
         offsetPercent = 50
     ),
     val pieSlices: List<PieSliceItem> = defaultPieSlices(),
+    val pieScale: Float = 1.0f,
+    val pieShowLabels: Boolean = true,
     val swipeThresholdDp: Int = 24,
     val longPressMs: Int = 300,
     val sliderSensitivity: Float = 1.0f

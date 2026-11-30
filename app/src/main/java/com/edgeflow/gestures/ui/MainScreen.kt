@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,13 +21,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.List
@@ -42,7 +43,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -71,6 +71,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -95,7 +96,10 @@ import com.edgeflow.gestures.ui.theme.ElectricBlueContainer
 import com.edgeflow.gestures.ui.theme.MutedText
 import com.edgeflow.gestures.ui.theme.PillSlate
 import java.util.UUID
+import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -137,6 +141,7 @@ fun MainScreen(
 
     var editingGesture by remember { mutableStateOf<Pair<EdgeSide, GestureType>?>(null) }
     var editingPieSlice by remember { mutableStateOf<PieSliceItem?>(null) }
+    var renamingPieSlice by remember { mutableStateOf<PieSliceItem?>(null) }
     var addingPieSlice by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -206,8 +211,10 @@ fun MainScreen(
                     onOpenPieDesigner = { navTab = 1 }
                 )
                 1 -> PieDesignerScreen(
-                    slices = config.pieSlices,
+                    config = config,
+                    onUpdateConfig = onUpdateConfig,
                     onEditSlice = { editingPieSlice = it },
+                    onRenameSlice = { renamingPieSlice = it },
                     onMoveSlice = { fromIdx, toIdx ->
                         onUpdateConfig { cfg ->
                             val list = cfg.pieSlices.toMutableList()
@@ -265,11 +272,28 @@ fun MainScreen(
                 onUpdateConfig { cfg ->
                     cfg.copy(
                         pieSlices = cfg.pieSlices.map {
-                            if (it.id == slice.id) it.copy(action = action) else it
+                            if (it.id == slice.id) it.copy(action = action, customLabel = null) else it
                         }
                     )
                 }
                 editingPieSlice = null
+            }
+        )
+    }
+
+    renamingPieSlice?.let { slice ->
+        RenameSliceDialog(
+            currentLabel = slice.customLabel ?: slice.displayLabel(),
+            onDismiss = { renamingPieSlice = null },
+            onSave = { newLabel ->
+                onUpdateConfig { cfg ->
+                    cfg.copy(
+                        pieSlices = cfg.pieSlices.map {
+                            if (it.id == slice.id) it.copy(customLabel = newLabel.ifBlank { null }) else it
+                        }
+                    )
+                }
+                renamingPieSlice = null
             }
         )
     }
@@ -623,14 +647,18 @@ private fun EdgeZonePreview(zone: EdgeZoneConfig) {
 
 @Composable
 private fun PieDesignerScreen(
-    slices: List<PieSliceItem>,
+    config: AppConfig,
+    onUpdateConfig: ((AppConfig) -> AppConfig) -> Unit,
     onEditSlice: (PieSliceItem) -> Unit,
+    onRenameSlice: (PieSliceItem) -> Unit,
     onMoveSlice: (Int, Int) -> Unit,
     onDeleteSlice: (PieSliceItem) -> Unit,
     onAddSlice: () -> Unit
 ) {
+    val slices = config.pieSlices
     val innerSlices = slices.take(3)
     val outerSlices = slices.drop(3)
+    var previewSelectedIndex by remember { mutableIntStateOf(if (slices.size > 4) 4 else 0) }
 
     LazyColumn(
         modifier = Modifier
@@ -646,14 +674,73 @@ private fun PieDesignerScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Interactive Pie Preview",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "Tap any slice to edit",
+                            color = MutedText,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    InteractivePiePreview(
+                        slices = slices,
+                        pieScale = config.pieScale,
+                        showLabels = config.pieShowLabels,
+                        selectedIndex = previewSelectedIndex,
+                        onSelectIndex = { idx ->
+                            previewSelectedIndex = idx
+                            if (idx in slices.indices) {
+                                onEditSlice(slices[idx])
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CardSlate,
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Live Preview Area",
+                        text = "Pie Size & Labels",
                         color = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp
                     )
                     Spacer(Modifier.height(8.dp))
-                    LivePiePreview(slices = slices)
+                    AmoledSlider(
+                        label = "Pie Scale",
+                        valueText = "${(config.pieScale * 100).roundToInt()}%",
+                        value = config.pieScale,
+                        range = 0.75f..1.35f,
+                        onValueChange = { scale -> onUpdateConfig { it.copy(pieScale = scale) } }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Show Slice Labels", color = Color.White, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = config.pieShowLabels,
+                            onCheckedChange = { show -> onUpdateConfig { it.copy(pieShowLabels = show) } },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = AmoledBlack,
+                                checkedTrackColor = ElectricBlue
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -681,6 +768,7 @@ private fun PieDesignerScreen(
                             canMoveUp = idx > 0,
                             canMoveDown = idx < slices.lastIndex,
                             onEdit = { onEditSlice(slice) },
+                            onRename = { onRenameSlice(slice) },
                             onMoveUp = { onMoveSlice(idx, idx - 1) },
                             onMoveDown = { onMoveSlice(idx, idx + 1) },
                             onDelete = { onDeleteSlice(slice) }
@@ -741,6 +829,7 @@ private fun PieDesignerScreen(
                                 canMoveUp = realIdx > 0,
                                 canMoveDown = realIdx < slices.lastIndex,
                                 onEdit = { onEditSlice(slice) },
+                                onRename = { onRenameSlice(slice) },
                                 onMoveUp = { onMoveSlice(realIdx, realIdx - 1) },
                                 onMoveDown = { onMoveSlice(realIdx, realIdx + 1) },
                                 onDelete = { onDeleteSlice(slice) }
@@ -756,19 +845,59 @@ private fun PieDesignerScreen(
 }
 
 @Composable
-private fun LivePiePreview(slices: List<PieSliceItem>) {
+private fun InteractivePiePreview(
+    slices: List<PieSliceItem>,
+    pieScale: Float,
+    showLabels: Boolean,
+    selectedIndex: Int,
+    onSelectIndex: (Int) -> Unit
+) {
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(180.dp)
+            .height(210.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF090C11))
+            .pointerInput(slices, pieScale) {
+                detectTapGestures { offset ->
+                    if (slices.isEmpty()) return@detectTapGestures
+                    val cx = size.width - 12f
+                    val cy = size.height / 2f
+                    val baseOuterR = size.height * 0.41f
+                    val scaleFactor = pieScale.coerceIn(0.75f, 1.35f) / 1.15f
+                    val outerR = baseOuterR * scaleFactor
+                    val innerR = outerR * 0.59f
+                    val deadR = outerR * 0.19f
+
+                    val dx = offset.x - cx
+                    val dy = offset.y - cy
+                    val dist = hypot(dx, dy)
+                    if (dist < deadR || dist > outerR * 1.15f) return@detectTapGestures
+
+                    val rawDeg = atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI
+                    val rel = ((rawDeg - 90.0) + 720.0) % 360.0
+                    if (rel > 180.0) return@detectTapGestures
+
+                    val innerCount = if (slices.size <= 3) slices.size else 3
+                    val outerCount = (slices.size - innerCount).coerceAtLeast(0)
+                    val chosen = if (dist <= innerR || outerCount == 0) {
+                        val sweep = 180.0 / innerCount
+                        (rel / sweep).toInt().coerceIn(0, innerCount - 1)
+                    } else {
+                        val sweep = 180.0 / outerCount
+                        innerCount + (rel / sweep).toInt().coerceIn(0, outerCount - 1)
+                    }
+                    onSelectIndex(chosen)
+                }
+            }
     ) {
         val cx = size.width - 12f
         val cy = size.height / 2f
-        val outerR = size.height * 0.45f
-        val innerR = size.height * 0.27f
-        val deadR = size.height * 0.09f
+        val baseOuterR = size.height * 0.41f
+        val scaleFactor = pieScale.coerceIn(0.75f, 1.35f) / 1.15f
+        val outerR = baseOuterR * scaleFactor
+        val innerR = outerR * 0.59f
+        val deadR = outerR * 0.19f
 
         val total = slices.size
         val innerCount = if (total <= 3) total else 3
@@ -777,9 +906,11 @@ private fun LivePiePreview(slices: List<PieSliceItem>) {
         if (outerCount > 0) {
             val sweep = 180f / outerCount
             for (j in 0 until outerCount) {
+                val idx = innerCount + j
                 val start = 90f + j * sweep
+                val isSel = idx == selectedIndex
                 drawArc(
-                    color = if (j == 1) ElectricBlue.copy(alpha = 0.85f) else Color(0xFF1A2230),
+                    color = if (isSel) ElectricBlue.copy(alpha = 0.9f) else Color(0xFF1A2230),
                     startAngle = start,
                     sweepAngle = sweep,
                     useCenter = true,
@@ -795,22 +926,24 @@ private fun LivePiePreview(slices: List<PieSliceItem>) {
                     size = Size(outerR * 2, outerR * 2),
                     style = Stroke(width = 2f)
                 )
-                val midRad = Math.toRadians((start + sweep / 2f).toDouble())
-                val dist = (innerR + outerR) * 0.52f
-                val tx = cx + (cos(midRad) * dist).toFloat()
-                val ty = cy + (sin(midRad) * dist).toFloat() + 6f
-                val label = slices[innerCount + j].action.summary().take(8)
-                drawContext.canvas.nativeCanvas.drawText(
-                    label,
-                    tx,
-                    ty,
-                    android.graphics.Paint().apply {
-                        color = if (j == 1) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-                        textAlign = android.graphics.Paint.Align.CENTER
-                        textSize = 22f
-                        isAntiAlias = true
-                    }
-                )
+                if (showLabels) {
+                    val midRad = Math.toRadians((start + sweep / 2f).toDouble())
+                    val dist = (innerR + outerR) * 0.52f
+                    val tx = cx + (cos(midRad) * dist).toFloat()
+                    val ty = cy + (sin(midRad) * dist).toFloat() + 6f
+                    val label = slices[idx].displayLabel().take(8)
+                    drawContext.canvas.nativeCanvas.drawText(
+                        label,
+                        tx,
+                        ty,
+                        android.graphics.Paint().apply {
+                            color = if (isSel) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+                            textAlign = android.graphics.Paint.Align.CENTER
+                            textSize = 22f
+                            isAntiAlias = true
+                        }
+                    )
+                }
             }
         }
 
@@ -818,8 +951,9 @@ private fun LivePiePreview(slices: List<PieSliceItem>) {
             val sweep = 180f / innerCount
             for (i in 0 until innerCount) {
                 val start = 90f + i * sweep
+                val isSel = i == selectedIndex
                 drawArc(
-                    color = Color(0xFF232C3D),
+                    color = if (isSel) ElectricBlue.copy(alpha = 0.9f) else Color(0xFF232C3D),
                     startAngle = start,
                     sweepAngle = sweep,
                     useCenter = true,
@@ -835,22 +969,24 @@ private fun LivePiePreview(slices: List<PieSliceItem>) {
                     size = Size(innerR * 2, innerR * 2),
                     style = Stroke(width = 2f)
                 )
-                val midRad = Math.toRadians((start + sweep / 2f).toDouble())
-                val dist = (deadR + innerR) * 0.55f
-                val tx = cx + (cos(midRad) * dist).toFloat()
-                val ty = cy + (sin(midRad) * dist).toFloat() + 6f
-                val label = slices[i].action.summary().take(7)
-                drawContext.canvas.nativeCanvas.drawText(
-                    label,
-                    tx,
-                    ty,
-                    android.graphics.Paint().apply {
-                        color = android.graphics.Color.WHITE
-                        textAlign = android.graphics.Paint.Align.CENTER
-                        textSize = 22f
-                        isAntiAlias = true
-                    }
-                )
+                if (showLabels) {
+                    val midRad = Math.toRadians((start + sweep / 2f).toDouble())
+                    val dist = (deadR + innerR) * 0.55f
+                    val tx = cx + (cos(midRad) * dist).toFloat()
+                    val ty = cy + (sin(midRad) * dist).toFloat() + 6f
+                    val label = slices[i].displayLabel().take(7)
+                    drawContext.canvas.nativeCanvas.drawText(
+                        label,
+                        tx,
+                        ty,
+                        android.graphics.Paint().apply {
+                            color = if (isSel) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+                            textAlign = android.graphics.Paint.Align.CENTER
+                            textSize = 22f
+                            isAntiAlias = true
+                        }
+                    )
+                }
             }
         }
 
@@ -865,6 +1001,7 @@ private fun PieSlicePillRow(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onEdit: () -> Unit,
+    onRename: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onDelete: () -> Unit
@@ -878,16 +1015,27 @@ private fun PieSlicePillRow(
             .clickable { onEdit() }
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = slice.action.summary(),
-                color = ElectricBlue,
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = slice.displayLabel(),
+                    color = ElectricBlue,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp
+                )
+                if (!slice.customLabel.isNullOrBlank()) {
+                    Text(
+                        text = slice.action.summary(),
+                        color = MutedText,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+            IconButton(onClick = onRename) {
+                Icon(Icons.Default.Edit, contentDescription = "Rename", tint = MutedText, modifier = Modifier.size(18.dp))
+            }
             IconButton(onClick = onMoveUp, enabled = canMoveUp) {
                 Icon(
                     Icons.Default.KeyboardArrowUp,
@@ -903,10 +1051,43 @@ private fun PieSlicePillRow(
                 )
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MutedText)
+                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MutedText, modifier = Modifier.size(18.dp))
             }
         }
     }
+}
+
+@Composable
+private fun RenameSliceDialog(
+    currentLabel: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var text by remember { mutableStateOf(currentLabel) }
+    AlertDialog(
+        containerColor = CardSlate,
+        onDismissRequest = onDismiss,
+        title = { Text("Custom Slice Label", color = Color.White) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { if (it.length <= 14) text = it },
+                label = { Text("Short label (blank for default)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text) }) {
+                Text("Save", color = ElectricBlue)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = MutedText)
+            }
+        }
+    )
 }
 
 @Composable

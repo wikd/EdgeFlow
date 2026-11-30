@@ -299,7 +299,16 @@ class EdgeAccessibilityService : AccessibilityService() {
                 val (w, h) = getScreenSize()
                 val cx = if (rawX > 0f) rawX else w / 2f
                 val cy = if (rawY > 0f) rawY else h / 2f
-                pieMenuOverlay.show(side, currentConfig.pieSlices, cx, cy, w, h)
+                pieMenuOverlay.show(
+                    side = side,
+                    slices = currentConfig.pieSlices,
+                    pieScale = currentConfig.pieScale,
+                    showLabels = currentConfig.pieShowLabels,
+                    anchorX = cx,
+                    anchorY = cy,
+                    screenWidth = w,
+                    screenHeight = h
+                )
             }
             ActionType.LAUNCH_APP -> {
                 val pkg = action.packageName ?: return

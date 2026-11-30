@@ -46,6 +46,8 @@ class PieMenuOverlay(
     fun show(
         side: EdgeSide,
         slices: List<PieSliceItem>,
+        pieScale: Float,
+        showLabels: Boolean,
         anchorX: Float,
         anchorY: Float,
         screenWidth: Int,
@@ -60,7 +62,7 @@ class PieMenuOverlay(
             }
         }.also { pieView = it }
 
-        view.bind(side, slices, anchorX, anchorY, screenWidth, screenHeight)
+        view.bind(side, slices, pieScale, showLabels, anchorX, anchorY, screenWidth, screenHeight)
 
         if (!isShowing) {
             try {
@@ -105,16 +107,17 @@ class PieMenuOverlay(
     ) : View(context) {
 
         private val density = resources.displayMetrics.density
-        private val deadRadius = 40f * density
-        private val innerRingRadius = 126f * density
-        private val outerRingRadius = 212f * density
-        private val haloRingRadius = 226f * density
-        private val maxDetectRadius = outerRingRadius * 1.4f
+        private var deadRadius = 40f * density
+        private var innerRingRadius = 126f * density
+        private var outerRingRadius = 212f * density
+        private var haloRingRadius = 226f * density
+        private var maxDetectRadius = outerRingRadius * 1.4f
 
         private var centerX = 0f
         private var centerY = 0f
         private var startAngle = 90f
         private var selectedIndex = -1
+        private var showLabels = true
 
         private var slices: List<PieSliceItem> = emptyList()
         private var innerCount = 0
@@ -200,13 +203,23 @@ class PieMenuOverlay(
         fun bind(
             side: EdgeSide,
             newSlices: List<PieSliceItem>,
+            pieScale: Float,
+            newShowLabels: Boolean,
             rawAnchorX: Float,
             rawAnchorY: Float,
             screenWidth: Int,
             screenHeight: Int
         ) {
             slices = newSlices
+            showLabels = newShowLabels
             selectedIndex = -1
+
+            val scale = pieScale.coerceIn(0.75f, 1.35f)
+            deadRadius = 40f * density * scale
+            innerRingRadius = 126f * density * scale
+            outerRingRadius = 212f * density * scale
+            haloRingRadius = 226f * density * scale
+            maxDetectRadius = outerRingRadius * 1.4f
 
             val margin = haloRingRadius + 10f * density
             when (side) {
@@ -254,15 +267,7 @@ class PieMenuOverlay(
             outerSweep = if (outerCount > 0) 180f / outerCount else 0f
 
             labels = Array(total) { i ->
-                val raw = when (newSlices[i].action.type) {
-                    ActionType.LAUNCH_APP -> newSlices[i].action.appLabel ?: "App"
-                    ActionType.QUICK_SETTINGS -> "Settings"
-                    ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
-                    ActionType.NOTIFICATIONS -> "Notify"
-                    ActionType.PREVIOUS_APP -> "Prev App"
-                    ActionType.RECENTS -> "Recents"
-                    else -> newSlices[i].action.type.displayName
-                }
+                val raw = newSlices[i].displayLabel()
                 if (raw.length > 11) raw.take(10) + "…" else raw
             }
             actionTypes = Array(total) { i -> newSlices[i].action.type }
@@ -325,11 +330,9 @@ class PieMenuOverlay(
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backdropPaint)
             if (slices.isEmpty()) return
 
-            // Soft outer halo ring (like Image 2)
             canvas.drawArc(haloRect, startAngle, 180f, true, haloPaint)
             canvas.drawArc(haloRect, startAngle, 180f, true, haloBorderPaint)
 
-            // Outer ring slices
             for (j in 0 until outerCount) {
                 val idx = innerCount + j
                 val angle = startAngle + j * outerSweep
@@ -343,7 +346,6 @@ class PieMenuOverlay(
                 drawSliceContent(canvas, idx, isSelected)
             }
 
-            // Inner ring slices
             for (i in 0 until innerCount) {
                 val angle = startAngle + i * innerSweep
                 val isSelected = i == selectedIndex
@@ -356,7 +358,6 @@ class PieMenuOverlay(
                 drawSliceContent(canvas, i, isSelected)
             }
 
-            // Edge hub
             canvas.drawCircle(centerX, centerY, deadRadius, hubPaint)
             canvas.drawCircle(centerX, centerY, deadRadius, borderPaint)
         }
@@ -367,8 +368,12 @@ class PieMenuOverlay(
             val iPaint = if (isSelected) selectedIconPaint else iconPaint
             val tPaint = if (isSelected) selectedLabelPaint else labelPaint
 
-            drawActionIcon(canvas, actionTypes[idx], cx, cy - 8f * density, iPaint)
-            canvas.drawText(labels[idx], cx, cy + 13f * density, tPaint)
+            if (showLabels) {
+                drawActionIcon(canvas, actionTypes[idx], cx, cy - 8f * density, iPaint)
+                canvas.drawText(labels[idx], cx, cy + 13f * density, tPaint)
+            } else {
+                drawActionIcon(canvas, actionTypes[idx], cx, cy, iPaint)
+            }
         }
 
         private fun drawActionIcon(
