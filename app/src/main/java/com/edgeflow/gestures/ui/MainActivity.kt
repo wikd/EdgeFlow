@@ -903,6 +903,12 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private sealed class PickerRowItem {
+        data class Header(val title: String) : PickerRowItem()
+        data class ActionPair(val left: ActionType, val right: ActionType?) : PickerRowItem()
+        data class AppRow(val app: InstalledApp) : PickerRowItem()
+    }
+
     private inner class PickerAdapter(
         private val ctx: Context,
         private val allActions: List<ActionType>,
@@ -910,13 +916,7 @@ class MainActivity : Activity() {
         private val onPick: (GestureAction) -> Unit
     ) : BaseAdapter() {
 
-        private sealed class RowItem {
-            data class Header(val title: String) : RowItem()
-            data class ActionPair(val left: ActionType, val right: ActionType?) : RowItem()
-            data class AppRow(val app: InstalledApp) : RowItem()
-        }
-
-        private val rows = mutableListOf<RowItem>()
+        private val rows = mutableListOf<PickerRowItem>()
 
         init {
             filter("")
@@ -929,17 +929,17 @@ class MainActivity : Activity() {
                 it.displayName.contains(q, ignoreCase = true)
             }
             if (matchedActions.isNotEmpty()) {
-                rows.add(RowItem.Header("Quick Actions"))
+                rows.add(PickerRowItem.Header("Quick Actions"))
                 matchedActions.chunked(2).forEach { pair ->
-                    rows.add(RowItem.ActionPair(pair[0], pair.getOrNull(1)))
+                    rows.add(PickerRowItem.ActionPair(pair[0], pair.getOrNull(1)))
                 }
             }
             val matchedApps = if (q.isEmpty()) allApps else allApps.filter {
                 it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)
             }
             if (matchedApps.isNotEmpty()) {
-                rows.add(RowItem.Header("Installed Apps"))
-                matchedApps.forEach { rows.add(RowItem.AppRow(it)) }
+                rows.add(PickerRowItem.Header("Installed Apps"))
+                matchedApps.forEach { rows.add(PickerRowItem.AppRow(it)) }
             }
             notifyDataSetChanged()
         }
@@ -950,14 +950,14 @@ class MainActivity : Activity() {
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             return when (val item = rows[position]) {
-                is RowItem.Header -> TextView(ctx).apply {
+                is PickerRowItem.Header -> TextView(ctx).apply {
                     text = item.title
                     textSize = 12f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(colorBlue)
                     setPadding(dp(4), dp(8), dp(4), dp(2))
                 }
-                is RowItem.ActionPair -> LinearLayout(ctx).apply {
+                is PickerRowItem.ActionPair -> LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
                     fun pill(type: ActionType): TextView = TextView(ctx).apply {
                         text = type.displayName
@@ -977,7 +977,7 @@ class MainActivity : Activity() {
                         addView(View(ctx).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
                     }
                 }
-                is RowItem.AppRow -> LinearLayout(ctx).apply {
+                is PickerRowItem.AppRow -> LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(6), dp(6), dp(6), dp(6))
