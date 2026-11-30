@@ -55,6 +55,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private var maxMediaVolume = 15
     private var lastForegroundPackage: String? = null
     private var activePieSide: EdgeSide = EdgeSide.RIGHT
+    private var imeActive: Boolean = false
     private var imeTopPx: Int = -1
     private val imeBounds = Rect()
 
@@ -119,19 +120,27 @@ class EdgeAccessibilityService : AccessibilityService() {
     }
 
     private fun updateImeBounds() {
+        val minImeHeight = dpToPx(80).roundToInt()
         val imeWindow = runCatching {
             windows?.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         }.getOrNull()
 
-        val nextImeTop = if (imeWindow != null) {
+        var nextActive = false
+        var nextImeTop = -1
+        if (imeWindow != null) {
             imeWindow.getBoundsInScreen(imeBounds)
-            if (imeBounds.height() > 0) imeBounds.top else -1
-        } else {
-            -1
+            if (imeBounds.height() >= minImeHeight) {
+                nextActive = true
+                nextImeTop = imeBounds.top
+            }
         }
 
-        if (nextImeTop != imeTopPx) {
+        if (nextActive != imeActive || nextImeTop != imeTopPx) {
+            imeActive = nextActive
             imeTopPx = nextImeTop
+            if (imeActive) {
+                pieMenuOverlay.dismiss()
+            }
             syncOverlays(currentConfig)
         }
     }
@@ -154,8 +163,9 @@ class EdgeAccessibilityService : AccessibilityService() {
         val (screenW, screenH) = getScreenSize()
         val swipeThresholdPx = dpToPx(cfg.swipeThresholdDp)
         val longPressMs = cfg.longPressMs.toLong()
-        val imeActive = imeTopPx > 0
-        val minRemainingHeight = dpToPx(110).roundToInt()
+        val clearancePx = dpToPx(40).roundToInt()
+        val minRemainingHeight = dpToPx(120).roundToInt()
+        val isLandscape = screenW > screenH
 
         listOf(cfg.leftZone, cfg.rightZone, cfg.bottomZone).forEach { zone ->
             if (!zone.enabled) {
@@ -163,18 +173,15 @@ class EdgeAccessibilityService : AccessibilityService() {
                     runCatching { windowManager.removeViewImmediate(view) }
                 }
             } else {
-                // Keep keyboard always above trigger zones:
-                // - Hide Bottom trigger when keyboard is active
-                // - In landscape/sideways or when keyboard covers most of screen, hide side triggers
-                // - Otherwise clamp side triggers to stay strictly above imeTopPx
-                val isLandscape = screenW > screenH
+                val safeTopLimit = if (imeActive && imeTopPx > clearancePx) imeTopPx - clearancePx else -1
                 val hideForKeyboard = imeActive && (
                     zone.side == EdgeSide.BOTTOM ||
                         isLandscape ||
-                        imeTopPx < (screenH * 0.55f).roundToInt() ||
-                        imeTopPx < minRemainingHeight
+                        imeTopPx <= clearancePx ||
+                        safeTopLimit < minRemainingHeight ||
+                        safeTopLimit < (screenH * 0.45f).roundToInt()
                     )
-                val effectiveScreenH = if (imeActive && imeTopPx > 0) (imeTopPx - dpToPx(8).roundToInt()).coerceAtLeast(1) else screenH
+                val effectiveScreenH = if (imeActive && safeTopLimit > 0) safeTopLimit else screenH
                 val layoutParams = buildLayoutParams(zone, screenW, effectiveScreenH)
                 val existing = edgeViews[zone.side]
 
