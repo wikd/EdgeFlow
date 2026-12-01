@@ -1419,8 +1419,10 @@ class MainActivity : Activity() {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         }
-        val items = (existing?.folderItems ?: emptyList()).toMutableList()
+                val items = (existing?.folderItems ?: emptyList()).toMutableList()
         var folderName = existing?.appLabel ?: "Folder"
+        var folderIconKey: String? = existing?.activityName
+        var folderIconPkg: String? = existing?.packageName
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1443,6 +1445,67 @@ class MainActivity : Activity() {
             ).apply { bottomMargin = dp(10) }
         }
         root.addView(nameInput)
+
+        val iconPresets = listOf(
+            "folder" to "📁",
+            "grid" to "⊞",
+            "star" to "★",
+            "media" to "▶",
+            "tools" to "⚙",
+            "chat" to "💬"
+        )
+        val iconBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(10))
+        }
+        val iconChips = mutableListOf<Pair<String, TextView>>()
+        fun refreshIconBar() {
+            iconChips.forEach { (key, tv) ->
+                val sel = folderIconPkg == null && (folderIconKey ?: "folder") == key
+                tv.background = roundedBg(if (sel) colorBlueDim else colorPill, 50, if (sel) colorBlue else colorBorder, 1)
+                tv.setTextColor(if (sel) colorBlue else Color.WHITE)
+            }
+        }
+        iconPresets.forEach { (key, sym) ->
+            val tv = TextView(this).apply {
+                text = sym
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    rightMargin = dp(4)
+                }
+                setOnClickListener {
+                    folderIconPkg = null
+                    folderIconKey = key
+                    refreshIconBar()
+                }
+            }
+            iconChips.add(key to tv)
+            iconBar.addView(tv)
+        }
+        val appIconBtn = TextView(this).apply {
+            text = "App"
+            textSize = 11.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(if (folderIconPkg != null) colorBlue else colorMuted)
+            background = roundedBg(if (folderIconPkg != null) colorBlueDim else colorPill, 50, colorBorder, 1)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener {
+                showActionPickerDialog("Pick App Icon for Folder") { chosen ->
+                    if (!chosen.packageName.isNullOrBlank()) {
+                        folderIconPkg = chosen.packageName
+                        folderIconKey = null
+                        refreshIconBar()
+                    }
+                }
+            }
+        }
+        iconBar.addView(appIconBtn)
+        refreshIconBar()
+        root.addView(iconBar)
 
         val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply {
@@ -1544,7 +1607,9 @@ class MainActivity : Activity() {
                 onSave(
                     GestureAction(
                         type = ActionType.FOLDER,
+                        packageName = folderIconPkg,
                         appLabel = folderName,
+                        activityName = folderIconKey,
                         folderItems = items.toList()
                     )
                 )

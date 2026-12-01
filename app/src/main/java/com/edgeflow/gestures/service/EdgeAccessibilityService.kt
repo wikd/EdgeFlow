@@ -35,9 +35,9 @@ import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.GestureType
 import com.edgeflow.gestures.model.SliderMode
 import com.edgeflow.gestures.overlay.EdgeTriggerView
+import com.edgeflow.gestures.overlay.AppSearchOverlay
 import com.edgeflow.gestures.overlay.FlowRecentsOverlay
 import com.edgeflow.gestures.overlay.PieMenuOverlay
-import com.edgeflow.gestures.ui.AppSearchActivity
 import com.edgeflow.gestures.ui.MainActivity
 import com.edgeflow.gestures.overlay.SliderHudOverlay
 import kotlin.math.abs
@@ -54,6 +54,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private lateinit var sliderHudOverlay: SliderHudOverlay
     private lateinit var pieMenuOverlay: PieMenuOverlay
     private lateinit var flowRecentsOverlay: FlowRecentsOverlay
+    private lateinit var appSearchOverlay: AppSearchOverlay
 
     private val hapticEffect = VibrationEffect.createOneShot(14L, VibrationEffect.DEFAULT_AMPLITUDE)
     private val edgeViews = mutableMapOf<EdgeSide, EdgeTriggerView>()
@@ -105,6 +106,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         configRepository = ConfigRepository.getInstance(this)
         sliderHudOverlay = SliderHudOverlay(this, windowManager)
         flowRecentsOverlay = FlowRecentsOverlay(this, windowManager)
+        appSearchOverlay = AppSearchOverlay(this, windowManager)
         pieMenuOverlay = PieMenuOverlay(this, windowManager) { action, slotIdx, rx, ry ->
             if (currentConfig.zoneFor(activePieSide).hapticEnabled) {
                 vibrator.vibrate(hapticEffect)
@@ -229,6 +231,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         sliderHudOverlay.hide()
         pieMenuOverlay.destroy()
         flowRecentsOverlay.destroy()
+        appSearchOverlay.destroy()
     }
 
     private fun syncOverlays(cfg: AppConfig) {
@@ -476,10 +479,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                 }
             }
             ActionType.APP_SEARCH -> {
-                val intent = Intent(this, AppSearchActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                }
-                runCatching { startActivity(intent) }
+                appSearchOverlay.show(currentConfig.fuzzyAppSearch)
             }
             ActionType.SWITCH_KEYBOARD -> {
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager

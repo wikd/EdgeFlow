@@ -155,6 +155,7 @@ class PieMenuOverlay(
         private var itemX: FloatArray = FloatArray(0)
         private var itemY: FloatArray = FloatArray(0)
         private var actionTypes: Array<ActionType> = emptyArray()
+        private var folderIconKeys: Array<String?> = emptyArray()
         private var appIcons: Array<Bitmap?> = emptyArray()
 
         // Folder vertical column state (Design #3)
@@ -305,6 +306,7 @@ class PieMenuOverlay(
 
             fullLabels = Array(total) { i -> newSlices[i].displayLabel() }
             actionTypes = Array(total) { i -> newSlices[i].action.type }
+            folderIconKeys = Array(total) { i -> newSlices[i].action.activityName }
             val iconSizePx = (badgeRadius * 1.75f).roundToInt().coerceAtLeast(24)
             appIcons = Array(total) { i ->
                 val pkg = newSlices[i].action.packageName
@@ -320,7 +322,7 @@ class PieMenuOverlay(
                 placeArcIcons(innerCount, outerCount, outerArcRadius, 90f - outerHalf, 90f + outerHalf)
             }
 
-            val newKey = "${side.name}|$scale|$iconScale|$gapScale|$spread|$innerCount|$outerCount|${fullLabels.joinToString(",")}|${actionTypes.joinToString(",")}"
+            val newKey = "${side.name}|$scale|$iconScale|$gapScale|$spread|$innerCount|$outerCount|${fullLabels.joinToString(",")}|${actionTypes.joinToString(",")}|${folderIconKeys.joinToString(",")}"
             cacheLeft = centerX - maxRenderRadius
             cacheTop = centerY - maxRenderRadius
             if (newKey != cacheKey || cachedBitmap == null) {
@@ -400,7 +402,7 @@ class PieMenuOverlay(
             c.translate(-cacheLeft, -cacheTop)
 
             for (idx in slices.indices) {
-                drawBadgeAndIcon(c, itemX[idx], itemY[idx], actionTypes[idx], appIcons.getOrNull(idx), 1.0f)
+                drawBadgeAndIcon(c, itemX[idx], itemY[idx], actionTypes[idx], folderIconKeys.getOrNull(idx), appIcons.getOrNull(idx), 1.0f)
             }
             cachedBitmap = bmp
         }
@@ -491,7 +493,7 @@ class PieMenuOverlay(
             if (sel in 0 until slices.size) {
                 val fx = itemX[sel]
                 val fy = itemY[sel]
-                drawBadgeAndIcon(canvas, fx, fy, actionTypes[sel], appIcons.getOrNull(sel), 1.12f)
+                drawBadgeAndIcon(canvas, fx, fy, actionTypes[sel], folderIconKeys.getOrNull(sel), appIcons.getOrNull(sel), 1.12f)
                 canvas.drawCircle(fx, fy, badgeRadius * 1.24f, focusRingPaint)
 
                 if (showLabels) {
@@ -509,7 +511,7 @@ class PieMenuOverlay(
             val bScale = if (folderSelectedIdx == 0) 1.12f else 1.0f
             canvas.drawCircle(bx, by, badgeRadius * 0.92f * bScale, backBadgePaint)
             canvas.drawCircle(bx, by, badgeRadius * 0.92f * bScale, backBorderPaint)
-            drawActionIcon(canvas, ActionType.BACK, bx, by, bScale)
+            drawActionIcon(canvas, ActionType.BACK, bx, by, bScale, null)
             if (folderSelectedIdx == 0) {
                 canvas.drawCircle(bx, by, badgeRadius * 1.15f, focusRingPaint)
             }
@@ -526,6 +528,7 @@ class PieMenuOverlay(
                     fx,
                     fy,
                     activeFolderItems[k].action.type,
+                    activeFolderItems[k].action.activityName,
                     folderAppIcons.getOrNull(k),
                     scale
                 )
@@ -562,6 +565,7 @@ class PieMenuOverlay(
             cx: Float,
             cy: Float,
             type: ActionType,
+            iconKey: String?,
             appBmp: Bitmap?,
             scale: Float
         ) {
@@ -577,7 +581,7 @@ class PieMenuOverlay(
                 canvas.drawLine(cx, cy - pr, cx, cy + pr, iconPaint)
             } else {
                 canvas.drawCircle(cx, cy, r, systemBadgePaint)
-                drawActionIcon(canvas, type, cx, cy, scale)
+                drawActionIcon(canvas, type, cx, cy, scale, iconKey)
             }
         }
 
@@ -586,7 +590,8 @@ class PieMenuOverlay(
             type: ActionType,
             cx: Float,
             cy: Float,
-            scale: Float
+            scale: Float,
+            iconKey: String? = null
         ) {
             val r = 12.4f * density * scale
             iconPath.reset()
@@ -652,14 +657,61 @@ class PieMenuOverlay(
                     canvas.drawPath(iconPath, iconPaint)
                 }
                 ActionType.FOLDER -> {
-                    iconPath.moveTo(cx - r * 0.72f, cy - r * 0.48f)
-                    iconPath.lineTo(cx - r * 0.15f, cy - r * 0.48f)
-                    iconPath.lineTo(cx + r * 0.02f, cy - r * 0.25f)
-                    iconPath.lineTo(cx + r * 0.72f, cy - r * 0.25f)
-                    iconPath.lineTo(cx + r * 0.72f, cy + r * 0.50f)
-                    iconPath.lineTo(cx - r * 0.72f, cy + r * 0.50f)
-                    iconPath.close()
-                    canvas.drawPath(iconPath, iconPaint)
+                    when (iconKey) {
+                        "grid" -> {
+                            val d = r * 0.36f
+                            val box = r * 0.24f
+                            for (sx in listOf(-d, d)) {
+                                for (sy in listOf(-d, d)) {
+                                    iconRect.set(cx + sx - box, cy + sy - box, cx + sx + box, cy + sy + box)
+                                    canvas.drawRoundRect(iconRect, 1.5f * density, 1.5f * density, iconPaint)
+                                }
+                            }
+                        }
+                        "star" -> {
+                            for (p in 0 until 5) {
+                                val outerDeg = -90.0 + p * 72.0
+                                val innerDeg = outerDeg + 36.0
+                                val ox = cx + (kotlin.math.cos(Math.toRadians(outerDeg)) * r * 0.72f).toFloat()
+                                val oy = cy + (kotlin.math.sin(Math.toRadians(outerDeg)) * r * 0.72f).toFloat()
+                                val ix = cx + (kotlin.math.cos(Math.toRadians(innerDeg)) * r * 0.32f).toFloat()
+                                val iy = cy + (kotlin.math.sin(Math.toRadians(innerDeg)) * r * 0.32f).toFloat()
+                                if (p == 0) iconPath.moveTo(ox, oy) else iconPath.lineTo(ox, oy)
+                                iconPath.lineTo(ix, iy)
+                            }
+                            iconPath.close()
+                            canvas.drawPath(iconPath, iconPaint)
+                        }
+                        "media" -> {
+                            iconPath.moveTo(cx - r * 0.35f, cy - r * 0.58f)
+                            iconPath.lineTo(cx + r * 0.55f, cy)
+                            iconPath.lineTo(cx - r * 0.35f, cy + r * 0.58f)
+                            iconPath.close()
+                            canvas.drawPath(iconPath, iconPaint)
+                        }
+                        "tools" -> {
+                            canvas.drawCircle(cx, cy, r * 0.36f, iconPaint)
+                            canvas.drawCircle(cx, cy, r * 0.68f, iconPaint)
+                        }
+                        "chat" -> {
+                            iconRect.set(cx - r * 0.65f, cy - r * 0.52f, cx + r * 0.65f, cy + r * 0.32f)
+                            canvas.drawRoundRect(iconRect, 3f * density, 3f * density, iconPaint)
+                            iconPath.moveTo(cx - r * 0.3f, cy + r * 0.32f)
+                            iconPath.lineTo(cx - r * 0.45f, cy + r * 0.66f)
+                            iconPath.lineTo(cx + r * 0.05f, cy + r * 0.32f)
+                            canvas.drawPath(iconPath, iconPaint)
+                        }
+                        else -> {
+                            iconPath.moveTo(cx - r * 0.72f, cy - r * 0.48f)
+                            iconPath.lineTo(cx - r * 0.15f, cy - r * 0.48f)
+                            iconPath.lineTo(cx + r * 0.02f, cy - r * 0.25f)
+                            iconPath.lineTo(cx + r * 0.72f, cy - r * 0.25f)
+                            iconPath.lineTo(cx + r * 0.72f, cy + r * 0.50f)
+                            iconPath.lineTo(cx - r * 0.72f, cy + r * 0.50f)
+                            iconPath.close()
+                            canvas.drawPath(iconPath, iconPaint)
+                        }
+                    }
                 }
                 ActionType.LOCK_SCREEN -> {
                     iconRect.set(cx - r * 0.55f, cy - r * 0.1f, cx + r * 0.55f, cy + r * 0.7f)
