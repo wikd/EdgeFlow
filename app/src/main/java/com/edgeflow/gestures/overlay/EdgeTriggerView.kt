@@ -245,21 +245,24 @@ class EdgeTriggerView(
                     activeSwipeDirection = detected
                     handler.removeCallbacks(swipeHoldRunnable)
 
-                    val holdGesture = when (detected) {
+                    val isPieAction = zoneConfig.gestures[detected]?.type == ActionType.OPEN_PIE_MENU
+                    val holdGesture = if (isPieAction) null else when (detected) {
                         GestureType.SWIPE_IN -> if (hasSwipeHold) GestureType.SWIPE_HOLD else null
                         GestureType.SWIPE_UP -> if (hasSwipeUpHold) GestureType.SWIPE_UP_HOLD else null
                         GestureType.SWIPE_DOWN -> if (hasSwipeDownHold) GestureType.SWIPE_DOWN_HOLD else null
                         else -> null
                     }
-                    val waitForLTurn = (detected == GestureType.SWIPE_DOWN && hasSwipeDownIn) ||
-                        (detected == GestureType.SWIPE_UP && hasSwipeUpIn)
+                    val waitForLTurn = !isPieAction && (
+                        (detected == GestureType.SWIPE_DOWN && hasSwipeDownIn) ||
+                            (detected == GestureType.SWIPE_UP && hasSwipeUpIn)
+                        )
 
                     if (holdGesture != null) {
                         pendingHoldGesture = holdGesture
-                        handler.postDelayed(swipeHoldRunnable, 240L)
+                        handler.postDelayed(swipeHoldRunnable, maxOf(longPressMs, 340L))
                     } else if (!waitForLTurn) {
                         isSwipeInstantFired = true
-                        if (zoneConfig.gestures[detected]?.type == ActionType.OPEN_PIE_MENU) {
+                        if (isPieAction) {
                             isPieTracking = true
                         }
                         onGestureDetected(zoneConfig.side, detected, rawX, rawY)
