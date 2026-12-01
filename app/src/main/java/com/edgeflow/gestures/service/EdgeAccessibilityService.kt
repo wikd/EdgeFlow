@@ -506,6 +506,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                     arcSpread = currentConfig.pieArcSpread,
                     ringGapScale = currentConfig.pieRingGapScale,
                     touchPaddingDp = currentConfig.pieTouchPaddingDp,
+                    folderOpenDelayMs = currentConfig.folderOpenDelayMs,
                     showLabels = currentConfig.pieShowLabels,
                     anchorX = cx,
                     anchorY = cy,

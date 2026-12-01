@@ -798,6 +798,9 @@ class MainActivity : Activity() {
         addSeekRow(sizeCard, "Icon Touch Padding", 0, 20, cfg.pieTouchPaddingDp, " dp") { pad ->
             repository.updateConfig { it.copy(pieTouchPaddingDp = pad) }
         }
+        addSeekRow(sizeCard, "Folder Open Delay", 50, 600, cfg.folderOpenDelayMs, " ms") { delayMs ->
+            repository.updateConfig { it.copy(folderOpenDelayMs = delayMs) }
+        }
         addSwitchRow(sizeCard, "Show Hover Label Pill", cfg.pieShowLabels) { show ->
             repository.updateConfig { it.copy(pieShowLabels = show) }
         }

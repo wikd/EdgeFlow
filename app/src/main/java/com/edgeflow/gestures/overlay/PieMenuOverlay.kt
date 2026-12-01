@@ -55,6 +55,7 @@ class PieMenuOverlay(
         arcSpread: Float,
         ringGapScale: Float,
         touchPaddingDp: Int,
+        folderOpenDelayMs: Int,
         showLabels: Boolean,
         anchorX: Float,
         anchorY: Float,
@@ -71,7 +72,7 @@ class PieMenuOverlay(
         }.also { pieView = it }
 
         view.bind(
-            side, slices, innerArcCount, pieScale, iconSizeScale, arcSpread, ringGapScale, touchPaddingDp,
+            side, slices, innerArcCount, pieScale, iconSizeScale, arcSpread, ringGapScale, touchPaddingDp, folderOpenDelayMs,
             showLabels, anchorX, anchorY, screenWidth, screenHeight
         )
         view.visibility = View.VISIBLE
@@ -149,6 +150,7 @@ class PieMenuOverlay(
         private var startAngle = 90f
         private var selectedIndex = -1
         private var showLabels = true
+        private var folderOpenDelayMs = 180L
 
         private var slices: List<PieSliceItem> = emptyList()
         private var fullLabels: Array<String> = emptyArray()
@@ -252,6 +254,7 @@ class PieMenuOverlay(
             arcSpread: Float,
             ringGapScale: Float,
             touchPaddingDp: Int,
+            newFolderOpenDelayMs: Int,
             newShowLabels: Boolean,
             rawAnchorX: Float,
             rawAnchorY: Float,
@@ -265,6 +268,7 @@ class PieMenuOverlay(
 
             slices = newSlices
             showLabels = newShowLabels
+            folderOpenDelayMs = newFolderOpenDelayMs.coerceIn(50, 600).toLong()
             viewScreenW = screenWidth
             viewScreenH = screenHeight
             selectedIndex = -1
@@ -472,7 +476,7 @@ class PieMenuOverlay(
                     slices[bestIdx].action.folderItems.isNotEmpty()
                 ) {
                     pendingFolderSlotIndex = bestIdx
-                    handler.postDelayed(openFolderRunnable, 180L)
+                    handler.postDelayed(openFolderRunnable, folderOpenDelayMs)
                 }
                 invalidate()
             }

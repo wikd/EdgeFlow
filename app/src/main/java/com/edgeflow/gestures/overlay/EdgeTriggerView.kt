@@ -233,6 +233,13 @@ class EdgeTriggerView(
                     isSlidingEdge = false
                 }
 
+                val neutralThresh = swipeThresholdPx * 0.55f
+                if (activeSwipeDirection != null && abs(dx) < neutralThresh && abs(dy) < neutralThresh) {
+                    handler.removeCallbacks(swipeHoldRunnable)
+                    pendingHoldGesture = null
+                    activeSwipeDirection = null
+                }
+
                 val detected = classifySwipe(dx, dy)
                 if (detected != null && activeSwipeDirection != detected) {
                     activeSwipeDirection = detected

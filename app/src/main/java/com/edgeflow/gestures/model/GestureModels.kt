@@ -117,7 +117,7 @@ data class EdgeZoneConfig(
     val sliderMode: SliderMode = SliderMode.NONE,
     val gestures: Map<GestureType, GestureAction> = defaultGesturesFor(side),
     val pieSlices: List<PieSliceItem> = defaultPieSlices(),
-    val innerArcCount: Int = 3
+    val innerArcCount: Int = 5
 ) {
     companion object {
         fun defaultPieSlices(): List<PieSliceItem> = listOf(
@@ -128,7 +128,11 @@ data class EdgeZoneConfig(
             PieSliceItem("5", GestureAction(ActionType.QUICK_SETTINGS)),
             PieSliceItem("6", GestureAction(ActionType.TOGGLE_FLASHLIGHT)),
             PieSliceItem("7", GestureAction(ActionType.APP_SEARCH)),
-            PieSliceItem("8", GestureAction(ActionType.KILL_FOREGROUND_APP))
+            PieSliceItem("8", GestureAction(ActionType.TAKE_SCREENSHOT)),
+            PieSliceItem("9", GestureAction(ActionType.SET_MEDIA_VOLUME, intValue = 50)),
+            PieSliceItem("10", GestureAction(ActionType.TOGGLE_WIFI)),
+            PieSliceItem("11", GestureAction(ActionType.PREVIOUS_APP)),
+            PieSliceItem("12", GestureAction(ActionType.KILL_FOREGROUND_APP))
         )
 
         fun defaultGesturesFor(side: EdgeSide): Map<GestureType, GestureAction> = when (side) {
@@ -190,6 +194,7 @@ data class AppConfig(
     val pieArcSpread: Float = 1.0f,
     val pieRingGapScale: Float = 1.0f,
     val pieTouchPaddingDp: Int = 8,
+    val folderOpenDelayMs: Int = 180,
     val pieShowLabels: Boolean = true,
     val hideTriggerZones: Boolean = false,
     val fuzzyAppSearch: Boolean = true,

@@ -75,6 +75,7 @@ class ConfigRepository private constructor(context: Context) {
         put("pieArcSpread", cfg.pieArcSpread.toDouble())
         put("pieRingGapScale", cfg.pieRingGapScale.toDouble())
         put("pieTouchPaddingDp", cfg.pieTouchPaddingDp)
+        put("folderOpenDelayMs", cfg.folderOpenDelayMs)
         put("pieShowLabels", cfg.pieShowLabels)
         put("hideTriggerZones", cfg.hideTriggerZones)
         put("fuzzyAppSearch", cfg.fuzzyAppSearch)
@@ -105,6 +106,7 @@ class ConfigRepository private constructor(context: Context) {
             val pieArcSpread = root.optDouble("pieArcSpread", 1.0).toFloat().coerceIn(0.45f, 1.25f)
             val pieRingGapScale = root.optDouble("pieRingGapScale", 1.0).toFloat().coerceIn(0.50f, 1.60f)
             val pieTouchPaddingDp = root.optInt("pieTouchPaddingDp", 8).coerceIn(0, 24)
+            val folderOpenDelayMs = root.optInt("folderOpenDelayMs", 180).coerceIn(50, 600)
             val pieShowLabels = root.optBoolean("pieShowLabels", true)
             val hideTriggerZones = root.optBoolean("hideTriggerZones", false)
             val fuzzyAppSearch = root.optBoolean("fuzzyAppSearch", true)
@@ -122,6 +124,7 @@ class ConfigRepository private constructor(context: Context) {
                 pieArcSpread = pieArcSpread,
                 pieRingGapScale = pieRingGapScale,
                 pieTouchPaddingDp = pieTouchPaddingDp,
+                folderOpenDelayMs = folderOpenDelayMs,
                 pieShowLabels = pieShowLabels,
                 hideTriggerZones = hideTriggerZones,
                 fuzzyAppSearch = fuzzyAppSearch,
@@ -213,7 +216,7 @@ class ConfigRepository private constructor(context: Context) {
             sliderMode = sliderMode,
             gestures = defaults,
             pieSlices = zoneSlices,
-            innerArcCount = obj.optInt("innerArcCount", if (zoneSlices.size <= 4) zoneSlices.size else 3).coerceIn(1, 10)
+            innerArcCount = obj.optInt("innerArcCount", if (zoneSlices.size <= 4) zoneSlices.size else 5).coerceIn(1, 10)
         )
     }
 
