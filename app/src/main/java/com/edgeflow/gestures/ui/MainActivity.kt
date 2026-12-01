@@ -1797,7 +1797,7 @@ class MainActivity : Activity() {
             if (slices.isEmpty()) return
 
             val (xs, ys) = computeCenters()
-            val badgeR = (26.6f * (height / 520f) * pieScale.coerceIn(0.75f, 1.35f) * iconSizeScale.coerceIn(0.60f, 1.40f)).coerceIn(12f, 48f)
+            val badgeR = (31.4f * (height / 520f) * pieScale.coerceIn(0.75f, 1.35f) * iconSizeScale.coerceIn(0.60f, 1.40f)).coerceIn(12f, 48f)
             for (i in slices.indices) {
                 val isNone = slices[i].action.type == ActionType.NONE
                 val isSel = i == selectedIdx

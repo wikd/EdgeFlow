@@ -132,7 +132,7 @@ class PieMenuOverlay(
         private var outerArcRadius = 186f * density
         private var maxRenderRadius = 225f * density
         private var hitRadiusPx = 34f * density
-        private var badgeRadius = 26.6f * density
+        private var badgeRadius = 31.4f * density
 
         private var centerX = 0f
         private var centerY = 0f
@@ -225,7 +225,7 @@ class PieMenuOverlay(
             val spread = arcSpread.coerceIn(0.45f, 1.25f)
             innerArcRadius = 112f * density * scale
             outerArcRadius = innerArcRadius + (74f * density * scale * gapScale)
-            badgeRadius = 26.6f * density * scale * iconScale
+            badgeRadius = 31.4f * density * scale * iconScale
             hitRadiusPx = 34f * density * scale * iconScale.coerceAtLeast(0.85f)
             maxRenderRadius = outerArcRadius + badgeRadius + 14f * density
 
@@ -409,7 +409,7 @@ class PieMenuOverlay(
             cy: Float,
             scale: Float
         ) {
-            val r = 10.5f * density * scale
+            val r = 12.4f * density * scale
             iconPath.reset()
             when (type) {
                 ActionType.BACK -> {
