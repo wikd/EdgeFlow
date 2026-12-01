@@ -34,6 +34,8 @@ enum class ActionType(val displayName: String) {
     TOGGLE_FLASHLIGHT("Toggle Flashlight"),
     SET_MEDIA_VOLUME("Set Media Volume"),
     KILL_FOREGROUND_APP("Kill Foreground App"),
+    APP_SEARCH("App Search"),
+    OPEN_EDGEFLOW("EdgeFlow Settings"),
     OPEN_PIE_MENU("Open Pie Menu"),
     LAUNCH_APP("Launch App"),
     LAUNCH_ACTIVITY("Launch Activity"),
@@ -76,6 +78,8 @@ data class PieSliceItem(
             ActionType.LAUNCH_ACTIVITY,
             ActionType.LAUNCH_SHORTCUT -> action.appLabel ?: "App"
             ActionType.SET_MEDIA_VOLUME -> "Vol ${action.intValue ?: 50}%"
+            ActionType.APP_SEARCH -> "Search"
+            ActionType.OPEN_EDGEFLOW -> "EdgeFlow"
             ActionType.QUICK_SETTINGS -> "Settings"
             ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
             ActionType.KILL_FOREGROUND_APP -> "Kill App"
@@ -107,7 +111,7 @@ data class EdgeZoneConfig(
             PieSliceItem("4", GestureAction(ActionType.NOTIFICATIONS)),
             PieSliceItem("5", GestureAction(ActionType.QUICK_SETTINGS)),
             PieSliceItem("6", GestureAction(ActionType.TOGGLE_FLASHLIGHT)),
-            PieSliceItem("7", GestureAction(ActionType.PREVIOUS_APP)),
+            PieSliceItem("7", GestureAction(ActionType.APP_SEARCH)),
             PieSliceItem("8", GestureAction(ActionType.KILL_FOREGROUND_APP))
         )
 
@@ -168,6 +172,8 @@ data class AppConfig(
     val pieScale: Float = 1.0f,
     val pieShowLabels: Boolean = true,
     val hideTriggerZones: Boolean = false,
+    val fuzzyAppSearch: Boolean = true,
+    val flowRecentsEnabled: Boolean = false,
     val swipeThresholdDp: Int = 24,
     val longPressMs: Int = 300,
     val sliderSensitivity: Float = 1.0f

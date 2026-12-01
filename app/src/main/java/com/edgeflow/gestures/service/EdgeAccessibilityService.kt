@@ -34,7 +34,10 @@ import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.GestureType
 import com.edgeflow.gestures.model.SliderMode
 import com.edgeflow.gestures.overlay.EdgeTriggerView
+import com.edgeflow.gestures.overlay.FlowRecentsOverlay
 import com.edgeflow.gestures.overlay.PieMenuOverlay
+import com.edgeflow.gestures.ui.AppSearchActivity
+import com.edgeflow.gestures.ui.MainActivity
 import com.edgeflow.gestures.overlay.SliderHudOverlay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -49,6 +52,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private lateinit var configRepository: ConfigRepository
     private lateinit var sliderHudOverlay: SliderHudOverlay
     private lateinit var pieMenuOverlay: PieMenuOverlay
+    private lateinit var flowRecentsOverlay: FlowRecentsOverlay
 
     private val hapticEffect = VibrationEffect.createOneShot(14L, VibrationEffect.DEFAULT_AMPLITUDE)
     private val edgeViews = mutableMapOf<EdgeSide, EdgeTriggerView>()
@@ -58,6 +62,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private var sliderAccumulator = 0f
     private var maxMediaVolume = 15
     private var lastForegroundPackage: String? = null
+    private val recentPackages = ArrayDeque<String>()
     private var pendingForceStopPkg: String? = null
     private var forceStopStage: Int = 0
     private var forceStopExpireAt: Long = 0L
@@ -98,11 +103,12 @@ class EdgeAccessibilityService : AccessibilityService() {
 
         configRepository = ConfigRepository.getInstance(this)
         sliderHudOverlay = SliderHudOverlay(this, windowManager)
-        pieMenuOverlay = PieMenuOverlay(this, windowManager) { action ->
+        flowRecentsOverlay = FlowRecentsOverlay(this, windowManager)
+        pieMenuOverlay = PieMenuOverlay(this, windowManager) { action, rx, ry ->
             if (currentConfig.zoneFor(activePieSide).hapticEnabled) {
                 vibrator.vibrate(hapticEffect)
             }
-            executeAction(activePieSide, action, 0f, 0f)
+            executeAction(activePieSide, action, rx, ry)
         }
 
         configRepository.addListener(configListener)
@@ -114,6 +120,11 @@ class EdgeAccessibilityService : AccessibilityService() {
             val pkg = event.packageName?.toString()
             if (!pkg.isNullOrBlank() && pkg != packageName && pkg != "com.android.systemui" && forceStopStage == 0) {
                 lastForegroundPackage = pkg
+                if (!pkg.contains("launcher", ignoreCase = true) && !pkg.contains("settings", ignoreCase = true)) {
+                    recentPackages.remove(pkg)
+                    recentPackages.addFirst(pkg)
+                    while (recentPackages.size > 10) recentPackages.removeLast()
+                }
             }
         }
         if (forceStopStage > 0 && (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOWS_CHANGED)) {
@@ -207,6 +218,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         removeAllOverlays()
         sliderHudOverlay.hide()
         pieMenuOverlay.destroy()
+        flowRecentsOverlay.destroy()
     }
 
     private fun syncOverlays(cfg: AppConfig) {
@@ -393,7 +405,16 @@ class EdgeAccessibilityService : AccessibilityService() {
             ActionType.NONE -> Unit
             ActionType.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
             ActionType.HOME -> performGlobalAction(GLOBAL_ACTION_HOME)
-            ActionType.RECENTS -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+            ActionType.RECENTS -> {
+                if (currentConfig.flowRecentsEnabled) {
+                    val (w, h) = getScreenSize()
+                    val ax = if (rawX > 0f) rawX else w / 2f
+                    val ay = if (rawY > 0f) rawY else h / 2f
+                    flowRecentsOverlay.show(recentPackages.toList(), ax, ay, w, h)
+                } else {
+                    performGlobalAction(GLOBAL_ACTION_RECENTS)
+                }
+            }
             ActionType.NOTIFICATIONS -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
             ActionType.QUICK_SETTINGS -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
             ActionType.POWER_DIALOG -> performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
@@ -430,6 +451,18 @@ class EdgeAccessibilityService : AccessibilityService() {
                     forceStopStage = 0
                     performGlobalAction(GLOBAL_ACTION_HOME)
                 }
+            }
+            ActionType.APP_SEARCH -> {
+                val intent = Intent(this, AppSearchActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                runCatching { startActivity(intent) }
+            }
+            ActionType.OPEN_EDGEFLOW -> {
+                val intent = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                runCatching { startActivity(intent) }
             }
             ActionType.OPEN_PIE_MENU -> {
                 activePieSide = side

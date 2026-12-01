@@ -61,6 +61,8 @@ class ConfigRepository private constructor(context: Context) {
             put("pieScale", cfg.pieScale.toDouble())
             put("pieShowLabels", cfg.pieShowLabels)
             put("hideTriggerZones", cfg.hideTriggerZones)
+            put("fuzzyAppSearch", cfg.fuzzyAppSearch)
+            put("flowRecentsEnabled", cfg.flowRecentsEnabled)
             put("swipeThresholdDp", cfg.swipeThresholdDp)
             put("longPressMs", cfg.longPressMs)
             put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
@@ -79,6 +81,8 @@ class ConfigRepository private constructor(context: Context) {
             val pieScale = root.optDouble("pieScale", 1.0).toFloat().coerceIn(0.75f, 1.35f)
             val pieShowLabels = root.optBoolean("pieShowLabels", true)
             val hideTriggerZones = root.optBoolean("hideTriggerZones", false)
+            val fuzzyAppSearch = root.optBoolean("fuzzyAppSearch", true)
+            val flowRecentsEnabled = root.optBoolean("flowRecentsEnabled", false)
             val swipeThresholdDp = root.optInt("swipeThresholdDp", 24)
             val longPressMs = root.optInt("longPressMs", 300)
             val sliderSensitivity = root.optDouble("sliderSensitivity", 1.0).toFloat()
@@ -90,6 +94,8 @@ class ConfigRepository private constructor(context: Context) {
                 pieScale = pieScale,
                 pieShowLabels = pieShowLabels,
                 hideTriggerZones = hideTriggerZones,
+                fuzzyAppSearch = fuzzyAppSearch,
+                flowRecentsEnabled = flowRecentsEnabled,
                 swipeThresholdDp = swipeThresholdDp,
                 longPressMs = longPressMs,
                 sliderSensitivity = sliderSensitivity

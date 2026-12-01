@@ -410,6 +410,8 @@ class MainActivity : Activity() {
         ActionType.TOGGLE_FLASHLIGHT -> "⚡"
         ActionType.SET_MEDIA_VOLUME -> "🔊"
         ActionType.KILL_FOREGROUND_APP -> "✕"
+        ActionType.APP_SEARCH -> "🔍"
+        ActionType.OPEN_EDGEFLOW -> "⚙"
         ActionType.OPEN_PIE_MENU -> "◔"
         ActionType.LAUNCH_ACTIVITY -> "▤"
         ActionType.LAUNCH_SHORTCUT -> "★"
@@ -906,6 +908,12 @@ class MainActivity : Activity() {
         val card = buildCard()
         addSwitchRow(card, "Hide Trigger Zones", cfg.hideTriggerZones) { hide ->
             repository.updateConfig { it.copy(hideTriggerZones = hide) }
+        }
+        addSwitchRow(card, "Fuzzy App Search", cfg.fuzzyAppSearch) { fuzzy ->
+            repository.updateConfig { it.copy(fuzzyAppSearch = fuzzy) }
+        }
+        addSwitchRow(card, "Flow Recents (Popup Box)", cfg.flowRecentsEnabled) { flow ->
+            repository.updateConfig { it.copy(flowRecentsEnabled = flow) }
         }
         addSeekRow(card, "Swipe Distance Threshold", 16, 64, cfg.swipeThresholdDp, " dp") { v ->
             repository.updateConfig { it.copy(swipeThresholdDp = v) }

@@ -28,7 +28,7 @@ import kotlin.math.sin
 class PieMenuOverlay(
     private val context: Context,
     private val windowManager: WindowManager,
-    private val onActionSelected: (GestureAction) -> Unit
+    private val onActionSelected: (GestureAction, Float, Float) -> Unit
 ) {
     private var pieView: DualRingPieView? = null
     private var isAdded = false
@@ -58,10 +58,10 @@ class PieMenuOverlay(
     ) {
         if (slices.isEmpty()) return
 
-        val view = pieView ?: DualRingPieView(context) { action ->
+        val view = pieView ?: DualRingPieView(context) { action, rx, ry ->
             dismiss()
             if (action != null) {
-                onActionSelected(action)
+                onActionSelected(action, rx, ry)
             }
         }.also { pieView = it }
 
@@ -86,10 +86,13 @@ class PieMenuOverlay(
 
     fun releasePointer() {
         if (isShowing) {
-            val chosen = pieView?.getSelectedAction()
+            val view = pieView
+            val chosen = view?.getSelectedAction()
+            val rx = view?.lastPointerX() ?: 0f
+            val ry = view?.lastPointerY() ?: 0f
             dismiss()
             if (chosen != null) {
-                onActionSelected(chosen)
+                onActionSelected(chosen, rx, ry)
             }
         }
     }
@@ -115,7 +118,7 @@ class PieMenuOverlay(
     @SuppressLint("ViewConstructor")
     private class DualRingPieView(
         context: Context,
-        private val onSelect: (GestureAction?) -> Unit
+        private val onSelect: (GestureAction?, Float, Float) -> Unit
     ) : View(context) {
 
         private val density = resources.displayMetrics.density
@@ -123,7 +126,7 @@ class PieMenuOverlay(
         private var innerRingRadius = 128f * density
         private var outerRingRadius = 216f * density
         private var haloRingRadius = 230f * density
-        private var maxDetectRadius = outerRingRadius * 1.4f
+        private var maxDetectRadius = outerRingRadius * 1.05f
 
         private var activeSide = EdgeSide.RIGHT
         private var centerX = 0f
@@ -250,7 +253,7 @@ class PieMenuOverlay(
             innerRingRadius = 128f * density * scale
             outerRingRadius = 216f * density * scale
             haloRingRadius = 230f * density * scale
-            maxDetectRadius = outerRingRadius * 1.4f
+            maxDetectRadius = outerRingRadius * 1.05f
 
             val margin = haloRingRadius + 10f * density
             when (side) {
@@ -377,6 +380,9 @@ class PieMenuOverlay(
             cachedBitmap = null
         }
 
+        fun lastPointerX(): Float = pointerX
+        fun lastPointerY(): Float = pointerY
+
         fun updatePointer(rawX: Float, rawY: Float) {
             pointerX = rawX
             pointerY = rawY
@@ -384,21 +390,16 @@ class PieMenuOverlay(
             val dy = rawY - centerY
             val dist = hypot(dx, dy)
 
-            val nextIndex = if (dist < deadRadius || dist > maxDetectRadius || slices.isEmpty()) {
+            val rawDeg = atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI
+            val rel = ((rawDeg - startAngle) + 720.0) % 360.0
+
+            val nextIndex = if (dist < deadRadius || dist > maxDetectRadius || rel > 180.0 || slices.isEmpty()) {
                 -1
             } else {
-                val rawDeg = atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI
-                val rel = ((rawDeg - startAngle) + 720.0) % 360.0
-                val clampedRel = when {
-                    rel <= 180.0 -> rel
-                    rel < 270.0 -> 179.9
-                    else -> 0.0
-                }
-
                 if (dist <= innerRingRadius || outerCount == 0) {
-                    (clampedRel / innerSweep).toInt().coerceIn(0, innerCount - 1)
+                    (rel / innerSweep).toInt().coerceIn(0, innerCount - 1)
                 } else {
-                    val outerIdx = (clampedRel / outerSweep).toInt().coerceIn(0, outerCount - 1)
+                    val outerIdx = (rel / outerSweep).toInt().coerceIn(0, outerCount - 1)
                     innerCount + outerIdx
                 }
             }
@@ -575,6 +576,14 @@ class PieMenuOverlay(
                     canvas.drawRoundRect(iconRect, 2f * density, 2f * density, paint)
                     canvas.drawLine(cx - r * 0.65f, cy, cx + r * 0.65f, cy, paint)
                 }
+                ActionType.APP_SEARCH -> {
+                    canvas.drawCircle(cx - r * 0.15f, cy - r * 0.15f, r * 0.48f, paint)
+                    canvas.drawLine(cx + r * 0.2f, cy + r * 0.2f, cx + r * 0.65f, cy + r * 0.65f, paint)
+                }
+                ActionType.OPEN_EDGEFLOW -> {
+                    canvas.drawCircle(cx, cy, r * 0.35f, paint)
+                    canvas.drawCircle(cx, cy, r * 0.72f, paint)
+                }
                 ActionType.OPEN_PIE_MENU -> {
                     canvas.drawCircle(cx, cy, r * 0.72f, paint)
                     canvas.drawCircle(cx, cy, r * 0.24f, paint)
@@ -603,7 +612,7 @@ class PieMenuOverlay(
                 MotionEvent.ACTION_DOWN -> {
                     val dist = hypot(event.x - centerX, event.y - centerY)
                     if (dist < deadRadius || dist > outerRingRadius * 1.15f) {
-                        onSelect(null)
+                        onSelect(null, pointerX, pointerY)
                         return true
                     }
                     updatePointer(event.x, event.y)
@@ -614,11 +623,11 @@ class PieMenuOverlay(
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
-                    onSelect(getSelectedAction())
+                    onSelect(getSelectedAction(), pointerX, pointerY)
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    onSelect(null)
+                    onSelect(null, pointerX, pointerY)
                     return true
                 }
             }
