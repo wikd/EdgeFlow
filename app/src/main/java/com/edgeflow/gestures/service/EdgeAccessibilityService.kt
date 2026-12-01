@@ -23,6 +23,7 @@ import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import com.edgeflow.gestures.data.ConfigRepository
@@ -457,6 +458,10 @@ class EdgeAccessibilityService : AccessibilityService() {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
                 runCatching { startActivity(intent) }
+            }
+            ActionType.SWITCH_KEYBOARD -> {
+                val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+                runCatching { imm.showInputMethodPicker() }
             }
             ActionType.OPEN_EDGEFLOW -> {
                 val intent = Intent(this, MainActivity::class.java).apply {

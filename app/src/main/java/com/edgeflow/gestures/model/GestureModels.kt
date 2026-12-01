@@ -35,6 +35,7 @@ enum class ActionType(val displayName: String) {
     SET_MEDIA_VOLUME("Set Media Volume"),
     KILL_FOREGROUND_APP("Kill Foreground App"),
     APP_SEARCH("App Search"),
+    SWITCH_KEYBOARD("Switch Keyboard"),
     OPEN_EDGEFLOW("EdgeFlow Settings"),
     OPEN_PIE_MENU("Open Pie Menu"),
     LAUNCH_APP("Launch App"),
@@ -79,6 +80,7 @@ data class PieSliceItem(
             ActionType.LAUNCH_SHORTCUT -> action.appLabel ?: "App"
             ActionType.SET_MEDIA_VOLUME -> "Vol ${action.intValue ?: 50}%"
             ActionType.APP_SEARCH -> "Search"
+            ActionType.SWITCH_KEYBOARD -> "Keyboard"
             ActionType.OPEN_EDGEFLOW -> "EdgeFlow"
             ActionType.QUICK_SETTINGS -> "Settings"
             ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"

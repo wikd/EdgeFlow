@@ -3,13 +3,13 @@ package com.edgeflow.gestures.overlay
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.drawable.Drawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -30,7 +30,7 @@ class PieMenuOverlay(
     private val windowManager: WindowManager,
     private val onActionSelected: (GestureAction, Float, Float) -> Unit
 ) {
-    private var pieView: DualRingPieView? = null
+    private var pieView: FloatingIconPieView? = null
     private var isAdded = false
     private var isShowing = false
 
@@ -58,7 +58,7 @@ class PieMenuOverlay(
     ) {
         if (slices.isEmpty()) return
 
-        val view = pieView ?: DualRingPieView(context) { action, rx, ry ->
+        val view = pieView ?: FloatingIconPieView(context) { action, rx, ry ->
             dismiss()
             if (action != null) {
                 onActionSelected(action, rx, ry)
@@ -116,7 +116,7 @@ class PieMenuOverlay(
     }
 
     @SuppressLint("ViewConstructor")
-    private class DualRingPieView(
+    private class FloatingIconPieView(
         context: Context,
         private val onSelect: (GestureAction?, Float, Float) -> Unit
     ) : View(context) {
@@ -125,10 +125,9 @@ class PieMenuOverlay(
         private var deadRadius = 40f * density
         private var innerRingRadius = 128f * density
         private var outerRingRadius = 216f * density
-        private var haloRingRadius = 230f * density
+        private var haloRingRadius = 236f * density
         private var maxDetectRadius = outerRingRadius * 1.05f
 
-        private var activeSide = EdgeSide.RIGHT
         private var centerX = 0f
         private var centerY = 0f
         private var pointerX = 0f
@@ -155,53 +154,28 @@ class PieMenuOverlay(
         private var cacheTop = 0f
         private var cacheKey = ""
 
-        private val backdropPaint = Paint().apply {
-            color = Color.argb(45, 0, 0, 0)
-        }
-        private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.TRANSPARENT
+        private val focusFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(175, 22, 26, 34)
             style = Paint.Style.FILL
         }
-        private val haloBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.TRANSPARENT
+        private val focusRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
             style = Paint.Style.STROKE
-            strokeWidth = 0f
-        }
-        private val innerSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(198, 34, 40, 50)
-            style = Paint.Style.FILL
-        }
-        private val outerSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(182, 46, 53, 66)
-            style = Paint.Style.FILL
-        }
-        private val selectedSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(238, 174, 224, 255)
-            style = Paint.Style.FILL
-        }
-        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(85, 255, 255, 255)
-            style = Paint.Style.STROKE
-            strokeWidth = 0.9f * density
-        }
-        private val hubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(135, 18, 22, 28)
-            style = Paint.Style.FILL
+            strokeWidth = 2.2f * density
         }
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(235, 255, 255, 255)
+            color = Color.argb(230, 255, 255, 255)
             textAlign = Paint.Align.CENTER
             textSize = 9.5f * resources.displayMetrics.scaledDensity
-        }
-        private val selectedLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(12, 20, 32)
-            textAlign = Paint.Align.CENTER
-            textSize = 9.5f * resources.displayMetrics.scaledDensity
-            isFakeBoldText = true
         }
         private val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(215, 28, 34, 44)
+            color = Color.argb(230, 28, 32, 38)
             style = Paint.Style.FILL
+        }
+        private val pillBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(80, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f * density
         }
         private val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -212,23 +186,11 @@ class PieMenuOverlay(
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
-            strokeWidth = 1.9f * density
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
-        private val selectedIconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(12, 22, 36)
-            style = Paint.Style.STROKE
             strokeWidth = 2.1f * density
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
 
-        private val deadRect = RectF()
-        private val innerRect = RectF()
-        private val slicePath = Path()
-        private val outerRect = RectF()
-        private val haloRect = RectF()
         private val pillRect = RectF()
         private val iconPath = Path()
         private val iconRect = RectF()
@@ -243,7 +205,6 @@ class PieMenuOverlay(
             screenWidth: Int,
             screenHeight: Int
         ) {
-            activeSide = side
             slices = newSlices
             showLabels = newShowLabels
             selectedIndex = -1
@@ -254,7 +215,7 @@ class PieMenuOverlay(
             deadRadius = 40f * density * scale
             innerRingRadius = 128f * density * scale
             outerRingRadius = 216f * density * scale
-            haloRingRadius = 230f * density * scale
+            haloRingRadius = 236f * density * scale
             maxDetectRadius = outerRingRadius * 1.05f
 
             val margin = haloRingRadius + 10f * density
@@ -276,31 +237,6 @@ class PieMenuOverlay(
                 }
             }
 
-            deadRect.set(
-                centerX - deadRadius,
-                centerY - deadRadius,
-                centerX + deadRadius,
-                centerY + deadRadius
-            )
-            innerRect.set(
-                centerX - innerRingRadius,
-                centerY - innerRingRadius,
-                centerX + innerRingRadius,
-                centerY + innerRingRadius
-            )
-            outerRect.set(
-                centerX - outerRingRadius,
-                centerY - outerRingRadius,
-                centerX + outerRingRadius,
-                centerY + outerRingRadius
-            )
-            haloRect.set(
-                centerX - haloRingRadius,
-                centerY - haloRingRadius,
-                centerX + haloRingRadius,
-                centerY + haloRingRadius
-            )
-
             val total = newSlices.size
             innerCount = if (total <= 4) total else (total * 0.42f).roundToInt().coerceIn(3, 7)
             outerCount = (total - innerCount).coerceAtLeast(0)
@@ -314,7 +250,7 @@ class PieMenuOverlay(
                 if (raw.length > 9) raw.take(8) + "…" else raw
             }
             actionTypes = Array(total) { i -> newSlices[i].action.type }
-            val iconSizePx = (20f * density).roundToInt().coerceAtLeast(24)
+            val iconSizePx = (22f * density).roundToInt().coerceAtLeast(24)
             appIcons = Array(total) { i ->
                 val pkg = newSlices[i].action.packageName
                 if (!pkg.isNullOrBlank()) loadAppIconBitmap(pkg, iconSizePx) else null
@@ -360,24 +296,9 @@ class PieMenuOverlay(
             val c = Canvas(bmp)
             c.translate(-cacheLeft, -cacheTop)
 
-            c.drawArc(haloRect, startAngle, 180f, true, haloPaint)
-            c.drawArc(haloRect, startAngle, 180f, true, haloBorderPaint)
-
-            for (j in 0 until outerCount) {
-                val idx = innerCount + j
-                val angle = startAngle + j * outerSweep
-                drawRingSlice(c, innerRect, outerRect, angle, outerSweep, outerSlicePaint, borderPaint)
-                drawSliceContent(c, idx, false)
+            for (idx in slices.indices) {
+                drawSliceContent(c, idx, 1.0f)
             }
-
-            for (i in 0 until innerCount) {
-                val angle = startAngle + i * innerSweep
-                drawRingSlice(c, deadRect, innerRect, angle, innerSweep, innerSlicePaint, borderPaint)
-                drawSliceContent(c, i, false)
-            }
-
-            c.drawCircle(centerX, centerY, deadRadius, hubPaint)
-            c.drawCircle(centerX, centerY, deadRadius, borderPaint)
             cachedBitmap = bmp
         }
 
@@ -421,7 +342,6 @@ class PieMenuOverlay(
         }
 
         override fun onDraw(canvas: Canvas) {
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backdropPaint)
             val bmp = cachedBitmap
             if (bmp != null) {
                 canvas.drawBitmap(bmp, cacheLeft, cacheTop, null)
@@ -429,18 +349,13 @@ class PieMenuOverlay(
 
             val sel = selectedIndex
             if (sel in 0 until slices.size) {
-                if (sel < innerCount) {
-                    val angle = startAngle + sel * innerSweep
-                    drawRingSlice(canvas, deadRect, innerRect, angle, innerSweep, selectedSlicePaint, borderPaint)
-                    drawSliceContent(canvas, sel, true)
-                } else {
-                    val j = sel - innerCount
-                    val angle = startAngle + j * outerSweep
-                    drawRingSlice(canvas, innerRect, outerRect, angle, outerSweep, selectedSlicePaint, borderPaint)
-                    drawSliceContent(canvas, sel, true)
-                }
+                val fx = itemX[sel]
+                val fy = itemY[sel]
+                val focusR = 24f * density
+                canvas.drawCircle(fx, fy, focusR, focusFillPaint)
+                canvas.drawCircle(fx, fy, focusR, focusRingPaint)
+                drawSliceContent(canvas, sel, 1.15f)
 
-                // Dynamic active label pill hovering ~56dp above finger (Mockup #2)
                 val activeText = fullLabels[sel]
                 val textW = pillTextPaint.measureText(activeText)
                 val pillW = textW + 30f * density
@@ -453,44 +368,25 @@ class PieMenuOverlay(
                 val py = (pointerY - 115f * density).coerceAtLeast(pillH / 2f + 32f * density)
                 pillRect.set(px - pillW / 2f, py - pillH / 2f, px + pillW / 2f, py + pillH / 2f)
                 canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBgPaint)
-                canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, borderPaint)
+                canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBorderPaint)
                 canvas.drawText(activeText, px, py + 4.5f * density, pillTextPaint)
             }
         }
 
-        private fun drawRingSlice(
-            canvas: Canvas,
-            innerR: RectF,
-            outerR: RectF,
-            start: Float,
-            sweep: Float,
-            fillPaint: Paint,
-            strokePaint: Paint
-        ) {
-            slicePath.reset()
-            slicePath.arcTo(outerR, start, sweep, true)
-            slicePath.arcTo(innerR, start + sweep, -sweep, false)
-            slicePath.close()
-            canvas.drawPath(slicePath, fillPaint)
-            canvas.drawPath(slicePath, strokePaint)
-        }
-
-        private fun drawSliceContent(canvas: Canvas, idx: Int, isSelected: Boolean) {
+        private fun drawSliceContent(canvas: Canvas, idx: Int, scale: Float) {
             val cx = itemX[idx]
             val cy = itemY[idx]
-            val iPaint = if (isSelected) selectedIconPaint else iconPaint
-            val tPaint = if (isSelected) selectedLabelPaint else labelPaint
             val compactMode = slices.size > 10 || !showLabels
-
             val appBmp = appIcons.getOrNull(idx)
-            val iconY = if (!compactMode) cy - 7f * density else cy
+            val iconY = if (!compactMode && scale == 1.0f) cy - 7f * density else cy
+
             if (appBmp != null) {
                 canvas.drawBitmap(appBmp, cx - appBmp.width / 2f, iconY - appBmp.height / 2f, null)
             } else {
-                drawActionIcon(canvas, actionTypes[idx], cx, iconY, iPaint)
+                drawActionIcon(canvas, actionTypes[idx], cx, iconY, scale)
             }
-            if (!compactMode) {
-                canvas.drawText(labels[idx], cx, cy + 12f * density, tPaint)
+            if (!compactMode && scale == 1.0f) {
+                canvas.drawText(labels[idx], cx, cy + 13f * density, labelPaint)
             }
         }
 
@@ -499,9 +395,9 @@ class PieMenuOverlay(
             type: ActionType,
             cx: Float,
             cy: Float,
-            paint: Paint
+            scale: Float
         ) {
-            val r = 7.5f * density
+            val r = 8.5f * density * scale
             iconPath.reset()
             when (type) {
                 ActionType.BACK -> {
@@ -510,14 +406,14 @@ class PieMenuOverlay(
                     iconPath.moveTo(cx - r * 0.15f, cy - r * 0.55f)
                     iconPath.lineTo(cx - r * 0.7f, cy)
                     iconPath.lineTo(cx - r * 0.15f, cy + r * 0.55f)
-                    canvas.drawPath(iconPath, paint)
+                    canvas.drawPath(iconPath, iconPaint)
                 }
                 ActionType.HOME -> {
-                    canvas.drawCircle(cx, cy, r * 0.72f, paint)
+                    canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
                 }
                 ActionType.RECENTS -> {
                     iconRect.set(cx - r * 0.65f, cy - r * 0.65f, cx + r * 0.65f, cy + r * 0.65f)
-                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, paint)
+                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
                 }
                 ActionType.NOTIFICATIONS -> {
                     iconPath.moveTo(cx - r * 0.6f, cy + r * 0.35f)
@@ -526,28 +422,28 @@ class PieMenuOverlay(
                     iconPath.lineTo(cx - r * 0.35f, cy - r * 0.25f)
                     iconPath.quadTo(cx, cy - r * 0.85f, cx + r * 0.35f, cy - r * 0.25f)
                     iconPath.lineTo(cx + r * 0.45f, cy + r * 0.35f)
-                    canvas.drawPath(iconPath, paint)
+                    canvas.drawPath(iconPath, iconPaint)
                 }
                 ActionType.QUICK_SETTINGS -> {
                     for (row in -1..1) {
                         val y = cy + row * r * 0.48f
-                        canvas.drawLine(cx - r * 0.75f, y, cx + r * 0.75f, y, paint)
+                        canvas.drawLine(cx - r * 0.75f, y, cx + r * 0.75f, y, iconPaint)
                     }
                 }
                 ActionType.TOGGLE_FLASHLIGHT -> {
                     iconRect.set(cx - r * 0.32f, cy - r * 0.75f, cx + r * 0.32f, cy - r * 0.25f)
-                    canvas.drawRect(iconRect, paint)
+                    canvas.drawRect(iconRect, iconPaint)
                     iconPath.moveTo(cx - r * 0.2f, cy - r * 0.25f)
                     iconPath.lineTo(cx - r * 0.2f, cy + r * 0.75f)
                     iconPath.lineTo(cx + r * 0.2f, cy + r * 0.75f)
                     iconPath.lineTo(cx + r * 0.2f, cy - r * 0.25f)
-                    canvas.drawPath(iconPath, paint)
+                    canvas.drawPath(iconPath, iconPaint)
                 }
                 ActionType.LOCK_SCREEN -> {
                     iconRect.set(cx - r * 0.55f, cy - r * 0.1f, cx + r * 0.55f, cy + r * 0.7f)
-                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, paint)
+                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
                     iconRect.set(cx - r * 0.35f, cy - r * 0.65f, cx + r * 0.35f, cy + r * 0.1f)
-                    canvas.drawArc(iconRect, 180f, 180f, false, paint)
+                    canvas.drawArc(iconRect, 180f, 180f, false, iconPaint)
                 }
                 ActionType.PREVIOUS_APP -> {
                     iconPath.moveTo(cx - r * 0.6f, cy - r * 0.3f)
@@ -556,14 +452,14 @@ class PieMenuOverlay(
                     iconPath.moveTo(cx + r * 0.6f, cy + r * 0.3f)
                     iconPath.lineTo(cx - r * 0.6f, cy + r * 0.3f)
                     iconPath.lineTo(cx - r * 0.25f, cy + r * 0.65f)
-                    canvas.drawPath(iconPath, paint)
+                    canvas.drawPath(iconPath, iconPaint)
                 }
                 ActionType.KILL_FOREGROUND_APP -> {
                     iconPath.moveTo(cx - r * 0.55f, cy - r * 0.55f)
                     iconPath.lineTo(cx + r * 0.55f, cy + r * 0.55f)
                     iconPath.moveTo(cx + r * 0.55f, cy - r * 0.55f)
                     iconPath.lineTo(cx - r * 0.55f, cy + r * 0.55f)
-                    canvas.drawPath(iconPath, paint)
+                    canvas.drawPath(iconPath, iconPaint)
                 }
                 ActionType.SET_MEDIA_VOLUME -> {
                     iconPath.moveTo(cx - r * 0.65f, cy - r * 0.25f)
@@ -573,35 +469,40 @@ class PieMenuOverlay(
                     iconPath.lineTo(cx - r * 0.25f, cy + r * 0.25f)
                     iconPath.lineTo(cx - r * 0.65f, cy + r * 0.25f)
                     iconPath.close()
-                    canvas.drawPath(iconPath, paint)
+                    canvas.drawPath(iconPath, iconPaint)
                     iconRect.set(cx + r * 0.1f, cy - r * 0.45f, cx + r * 0.75f, cy + r * 0.45f)
-                    canvas.drawArc(iconRect, -55f, 110f, false, paint)
+                    canvas.drawArc(iconRect, -55f, 110f, false, iconPaint)
+                }
+                ActionType.SWITCH_KEYBOARD -> {
+                    iconRect.set(cx - r * 0.78f, cy - r * 0.48f, cx + r * 0.78f, cy + r * 0.48f)
+                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
+                    canvas.drawLine(cx - r * 0.35f, cy + r * 0.2f, cx + r * 0.35f, cy + r * 0.2f, iconPaint)
                 }
                 ActionType.POWER_DIALOG -> {
                     iconRect.set(cx - r * 0.6f, cy - r * 0.6f, cx + r * 0.6f, cy + r * 0.6f)
-                    canvas.drawArc(iconRect, -55f, 290f, false, paint)
-                    canvas.drawLine(cx, cy - r * 0.78f, cx, cy - r * 0.05f, paint)
+                    canvas.drawArc(iconRect, -55f, 290f, false, iconPaint)
+                    canvas.drawLine(cx, cy - r * 0.78f, cx, cy - r * 0.05f, iconPaint)
                 }
                 ActionType.SPLIT_SCREEN -> {
                     iconRect.set(cx - r * 0.65f, cy - r * 0.65f, cx + r * 0.65f, cy + r * 0.65f)
-                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, paint)
-                    canvas.drawLine(cx - r * 0.65f, cy, cx + r * 0.65f, cy, paint)
+                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
+                    canvas.drawLine(cx - r * 0.65f, cy, cx + r * 0.65f, cy, iconPaint)
                 }
                 ActionType.APP_SEARCH -> {
-                    canvas.drawCircle(cx - r * 0.15f, cy - r * 0.15f, r * 0.48f, paint)
-                    canvas.drawLine(cx + r * 0.2f, cy + r * 0.2f, cx + r * 0.65f, cy + r * 0.65f, paint)
+                    canvas.drawCircle(cx - r * 0.15f, cy - r * 0.15f, r * 0.48f, iconPaint)
+                    canvas.drawLine(cx + r * 0.2f, cy + r * 0.2f, cx + r * 0.65f, cy + r * 0.65f, iconPaint)
                 }
                 ActionType.OPEN_EDGEFLOW -> {
-                    canvas.drawCircle(cx, cy, r * 0.35f, paint)
-                    canvas.drawCircle(cx, cy, r * 0.72f, paint)
+                    canvas.drawCircle(cx, cy, r * 0.35f, iconPaint)
+                    canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
                 }
                 ActionType.OPEN_PIE_MENU -> {
-                    canvas.drawCircle(cx, cy, r * 0.72f, paint)
-                    canvas.drawCircle(cx, cy, r * 0.24f, paint)
+                    canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
+                    canvas.drawCircle(cx, cy, r * 0.24f, iconPaint)
                 }
                 else -> {
-                    canvas.drawCircle(cx, cy, r * 0.55f, paint)
-                    canvas.drawPoint(cx, cy, paint)
+                    canvas.drawCircle(cx, cy, r * 0.55f, iconPaint)
+                    canvas.drawPoint(cx, cy, iconPaint)
                 }
             }
         }

@@ -435,6 +435,7 @@ class MainActivity : Activity() {
         ActionType.SET_MEDIA_VOLUME -> "🔊"
         ActionType.KILL_FOREGROUND_APP -> "✕"
         ActionType.APP_SEARCH -> "🔍"
+        ActionType.SWITCH_KEYBOARD -> "⌨"
         ActionType.OPEN_EDGEFLOW -> "⚙"
         ActionType.OPEN_PIE_MENU -> "◔"
         ActionType.LAUNCH_ACTIVITY -> "▤"
