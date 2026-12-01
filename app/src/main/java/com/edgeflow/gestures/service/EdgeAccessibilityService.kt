@@ -412,7 +412,7 @@ class EdgeAccessibilityService : AccessibilityService() {
 
     private fun executeAction(side: EdgeSide, action: GestureAction, rawX: Float, rawY: Float) {
         when (action.type) {
-            ActionType.NONE -> Unit
+            ActionType.NONE, ActionType.FOLDER -> Unit
             ActionType.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
             ActionType.HOME -> performGlobalAction(GLOBAL_ACTION_HOME)
             ActionType.RECENTS -> {
