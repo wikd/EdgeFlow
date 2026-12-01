@@ -37,6 +37,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import com.edgeflow.gestures.data.ConfigRepository
 import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.AppConfig
@@ -70,6 +71,8 @@ class MainActivity : Activity() {
     private var pendingShortcutAppLabel: String? = null
     private var pendingShortcutPkg: String? = null
     private val reqCreateShortcut = 4091
+    private val reqExportBackup = 4092
+    private val reqImportBackup = 4093
     private var navTab = 0
     private var selectedEdge = EdgeSide.RIGHT
 
@@ -136,6 +139,27 @@ class MainActivity : Activity() {
                 )
             }
             pendingShortcutCallback = null
+        } else if (requestCode == reqExportBackup && resultCode == RESULT_OK && data?.data != null) {
+            runCatching {
+                contentResolver.openOutputStream(data.data!!)?.use { out ->
+                    out.write(repository.exportJsonString().toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(this, "Backup saved", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(this, "Failed to save backup", Toast.LENGTH_SHORT).show()
+            }
+        } else if (requestCode == reqImportBackup && resultCode == RESULT_OK && data?.data != null) {
+            val ok = runCatching {
+                val raw = contentResolver.openInputStream(data.data!!)?.bufferedReader()?.use { it.readText() }
+                    ?: return@runCatching false
+                repository.importJsonString(raw)
+            }.getOrDefault(false)
+            if (ok) {
+                renderTab()
+                Toast.makeText(this, "Backup restored", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Invalid backup file", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -922,6 +946,53 @@ class MainActivity : Activity() {
             repository.updateConfig { it.copy(longPressMs = v) }
         }
         body.addView(card)
+
+        val backupCard = buildCard()
+        backupCard.addView(sectionTitle("Backup & Restore"))
+        val backupRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        backupRow.addView(TextView(this).apply {
+            text = "Export Backup"
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(colorBlack)
+            background = roundedBg(colorBlue, 50)
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = dp(6)
+            }
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, "EdgeFlow-backup.json")
+                }
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, reqExportBackup)
+            }
+        })
+        backupRow.addView(TextView(this).apply {
+            text = "Restore Backup"
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(colorBlue)
+            background = roundedBg(colorPill, 50, colorBlue, 1)
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(6)
+            }
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, reqImportBackup)
+            }
+        })
+        backupCard.addView(backupRow)
+        body.addView(backupCard)
 
         val resetBtn = TextView(this).apply {
             text = "Reset All Settings to Defaults"

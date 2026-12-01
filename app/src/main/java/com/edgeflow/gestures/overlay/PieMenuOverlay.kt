@@ -224,7 +224,9 @@ class PieMenuOverlay(
             strokeJoin = Paint.Join.ROUND
         }
 
+        private val deadRect = RectF()
         private val innerRect = RectF()
+        private val slicePath = Path()
         private val outerRect = RectF()
         private val haloRect = RectF()
         private val pillRect = RectF()
@@ -274,6 +276,12 @@ class PieMenuOverlay(
                 }
             }
 
+            deadRect.set(
+                centerX - deadRadius,
+                centerY - deadRadius,
+                centerX + deadRadius,
+                centerY + deadRadius
+            )
             innerRect.set(
                 centerX - innerRingRadius,
                 centerY - innerRingRadius,
@@ -358,15 +366,13 @@ class PieMenuOverlay(
             for (j in 0 until outerCount) {
                 val idx = innerCount + j
                 val angle = startAngle + j * outerSweep
-                c.drawArc(outerRect, angle, outerSweep, true, outerSlicePaint)
-                c.drawArc(outerRect, angle, outerSweep, true, borderPaint)
+                drawRingSlice(c, innerRect, outerRect, angle, outerSweep, outerSlicePaint, borderPaint)
                 drawSliceContent(c, idx, false)
             }
 
             for (i in 0 until innerCount) {
                 val angle = startAngle + i * innerSweep
-                c.drawArc(innerRect, angle, innerSweep, true, innerSlicePaint)
-                c.drawArc(innerRect, angle, innerSweep, true, borderPaint)
+                drawRingSlice(c, deadRect, innerRect, angle, innerSweep, innerSlicePaint, borderPaint)
                 drawSliceContent(c, i, false)
             }
 
@@ -425,25 +431,13 @@ class PieMenuOverlay(
             if (sel in 0 until slices.size) {
                 if (sel < innerCount) {
                     val angle = startAngle + sel * innerSweep
-                    canvas.drawArc(innerRect, angle, innerSweep, true, selectedSlicePaint)
-                    canvas.drawArc(innerRect, angle, innerSweep, true, borderPaint)
+                    drawRingSlice(canvas, deadRect, innerRect, angle, innerSweep, selectedSlicePaint, borderPaint)
                     drawSliceContent(canvas, sel, true)
-                    canvas.drawCircle(centerX, centerY, deadRadius, hubPaint)
-                    canvas.drawCircle(centerX, centerY, deadRadius, borderPaint)
                 } else {
                     val j = sel - innerCount
                     val angle = startAngle + j * outerSweep
-                    canvas.drawArc(outerRect, angle, outerSweep, true, selectedSlicePaint)
-                    canvas.drawArc(outerRect, angle, outerSweep, true, borderPaint)
+                    drawRingSlice(canvas, innerRect, outerRect, angle, outerSweep, selectedSlicePaint, borderPaint)
                     drawSliceContent(canvas, sel, true)
-                    for (i in 0 until innerCount) {
-                        val iAngle = startAngle + i * innerSweep
-                        canvas.drawArc(innerRect, iAngle, innerSweep, true, innerSlicePaint)
-                        canvas.drawArc(innerRect, iAngle, innerSweep, true, borderPaint)
-                        drawSliceContent(canvas, i, false)
-                    }
-                    canvas.drawCircle(centerX, centerY, deadRadius, hubPaint)
-                    canvas.drawCircle(centerX, centerY, deadRadius, borderPaint)
                 }
 
                 // Dynamic active label pill hovering ~56dp above finger (Mockup #2)
@@ -462,6 +456,23 @@ class PieMenuOverlay(
                 canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, borderPaint)
                 canvas.drawText(activeText, px, py + 4.5f * density, pillTextPaint)
             }
+        }
+
+        private fun drawRingSlice(
+            canvas: Canvas,
+            innerR: RectF,
+            outerR: RectF,
+            start: Float,
+            sweep: Float,
+            fillPaint: Paint,
+            strokePaint: Paint
+        ) {
+            slicePath.reset()
+            slicePath.arcTo(outerR, start, sweep, true)
+            slicePath.arcTo(innerR, start + sweep, -sweep, false)
+            slicePath.close()
+            canvas.drawPath(slicePath, fillPaint)
+            canvas.drawPath(slicePath, strokePaint)
         }
 
         private fun drawSliceContent(canvas: Canvas, idx: Int, isSelected: Boolean) {

@@ -53,25 +53,43 @@ class ConfigRepository private constructor(context: Context) {
         }
     }
 
-    private fun saveConfig(cfg: AppConfig) {
-        val root = JSONObject().apply {
-            put("leftZone", zoneToJson(cfg.leftZone))
-            put("rightZone", zoneToJson(cfg.rightZone))
-            put("bottomZone", zoneToJson(cfg.bottomZone))
-            put("pieScale", cfg.pieScale.toDouble())
-            put("pieShowLabels", cfg.pieShowLabels)
-            put("hideTriggerZones", cfg.hideTriggerZones)
-            put("fuzzyAppSearch", cfg.fuzzyAppSearch)
-            put("flowRecentsEnabled", cfg.flowRecentsEnabled)
-            put("swipeThresholdDp", cfg.swipeThresholdDp)
-            put("longPressMs", cfg.longPressMs)
-            put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
+    fun exportJsonString(): String = toJsonObject(currentConfig).toString(2)
+
+    fun importJsonString(raw: String): Boolean {
+        val parsed = parseConfig(raw) ?: return false
+        currentConfig = parsed
+        saveConfig(parsed)
+        for (listener in listeners) {
+            listener(parsed)
         }
-        prefs.edit().putString(KEY_CONFIG_JSON, root.toString()).apply()
+        return true
+    }
+
+    private fun toJsonObject(cfg: AppConfig): JSONObject = JSONObject().apply {
+        put("schemaVersion", 1)
+        put("leftZone", zoneToJson(cfg.leftZone))
+        put("rightZone", zoneToJson(cfg.rightZone))
+        put("bottomZone", zoneToJson(cfg.bottomZone))
+        put("pieScale", cfg.pieScale.toDouble())
+        put("pieShowLabels", cfg.pieShowLabels)
+        put("hideTriggerZones", cfg.hideTriggerZones)
+        put("fuzzyAppSearch", cfg.fuzzyAppSearch)
+        put("flowRecentsEnabled", cfg.flowRecentsEnabled)
+        put("swipeThresholdDp", cfg.swipeThresholdDp)
+        put("longPressMs", cfg.longPressMs)
+        put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
+    }
+
+    private fun saveConfig(cfg: AppConfig) {
+        prefs.edit().putString(KEY_CONFIG_JSON, toJsonObject(cfg).toString()).apply()
     }
 
     private fun loadConfig(): AppConfig {
         val raw = prefs.getString(KEY_CONFIG_JSON, null) ?: return AppConfig()
+        return parseConfig(raw) ?: AppConfig()
+    }
+
+    private fun parseConfig(raw: String): AppConfig? {
         return try {
             val root = JSONObject(raw)
             val legacySlices = parseSlices(root.optJSONArray("pieSlices"))
@@ -101,7 +119,7 @@ class ConfigRepository private constructor(context: Context) {
                 sliderSensitivity = sliderSensitivity
             )
         } catch (_: Exception) {
-            AppConfig()
+            null
         }
     }
 
