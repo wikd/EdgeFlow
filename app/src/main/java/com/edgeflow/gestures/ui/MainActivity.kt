@@ -632,6 +632,20 @@ class MainActivity : Activity() {
         body.addView(gesturesCard)
     }
 
+    private fun resizePieSlices(current: List<PieSliceItem>, targetCount: Int): List<PieSliceItem> {
+        return if (targetCount < current.size) {
+            current.take(targetCount)
+        } else if (targetCount > current.size) {
+            val defaults = EdgeZoneConfig.defaultPieSlices()
+            val extra = (current.size until targetCount).map { idx ->
+                defaults.getOrElse(idx) {
+                    PieSliceItem(UUID.randomUUID().toString(), GestureAction(ActionType.NONE))
+                }.copy(id = UUID.randomUUID().toString())
+            }
+            current + extra
+        } else current
+    }
+
     private fun buildPieTab(body: LinearLayout) {
         val cfg = repository.getConfig()
         val zone = cfg.zoneFor(selectedEdge)
@@ -668,10 +682,12 @@ class MainActivity : Activity() {
 
         val previewCard = buildCard()
         previewCard.addView(sectionTitle("${zone.side.displayName} Pie (Tap a slice)"))
-        val piePreview = InteractivePiePreviewView(this, slices, cfg.pieScale, cfg.pieShowLabels) { idx ->
+        val innerCountInit = zone.innerArcCount.coerceIn(1, slices.size.coerceAtLeast(1))
+        val outerCountInit = (slices.size - innerCountInit).coerceAtLeast(0)
+        val piePreview = InteractivePiePreviewView(this, slices, innerCountInit, cfg.pieScale, cfg.pieShowLabels) { idx ->
             if (idx in slices.indices) {
                 val target = slices[idx]
-                showActionPickerDialog("${zone.side.displayName} • Edit Pie Item") { action ->
+                showActionPickerDialog("${zone.side.displayName} • Edit Icon") { action ->
                     repository.updateConfig { c ->
                         val z = c.zoneFor(selectedEdge)
                         c.withZone(z.copy(pieSlices = z.pieSlices.map {
@@ -691,24 +707,25 @@ class MainActivity : Activity() {
         body.addView(previewCard)
 
         val sizeCard = buildCard()
-        sizeCard.addView(sectionTitle("Pie Size, Count & Labels"))
-        addSeekRow(sizeCard, "Pie Slice Count", 1, 17, slices.size, " slices", onStop = { renderTab() }) { targetCount ->
+        sizeCard.addView(sectionTitle("Arc Counts, Size & Labels"))
+        addSeekRow(sizeCard, "Inner Arc Icons", 1, 10, innerCountInit, " icons", onStop = { renderTab() }) { newInner ->
             repository.updateConfig { c ->
                 val z = c.zoneFor(selectedEdge)
-                val current = z.pieSlices
-                val updated = if (targetCount < current.size) {
-                    current.take(targetCount)
-                } else if (targetCount > current.size) {
-                    val defaults = EdgeZoneConfig.defaultPieSlices()
-                    val extra = (current.size until targetCount).map { idx ->
-                        defaults.getOrElse(idx) {
-                            PieSliceItem(UUID.randomUUID().toString(), GestureAction(ActionType.NONE))
-                        }.copy(id = UUID.randomUUID().toString())
-                    }
-                    current + extra
-                } else current
-                piePreview.updateSlices(updated)
-                c.withZone(z.copy(pieSlices = updated))
+                val curOuter = (z.pieSlices.size - z.innerArcCount.coerceIn(1, z.pieSlices.size.coerceAtLeast(1))).coerceAtLeast(0)
+                val targetTotal = (newInner + curOuter).coerceIn(1, 22)
+                val updated = resizePieSlices(z.pieSlices, targetTotal)
+                piePreview.updateSlices(updated, newInner)
+                c.withZone(z.copy(pieSlices = updated, innerArcCount = newInner))
+            }
+        }
+        addSeekRow(sizeCard, "Outer Arc Icons", 0, 12, outerCountInit, " icons", onStop = { renderTab() }) { newOuter ->
+            repository.updateConfig { c ->
+                val z = c.zoneFor(selectedEdge)
+                val curInner = z.innerArcCount.coerceIn(1, 10)
+                val targetTotal = (curInner + newOuter).coerceIn(1, 22)
+                val updated = resizePieSlices(z.pieSlices, targetTotal)
+                piePreview.updateSlices(updated, curInner)
+                c.withZone(z.copy(pieSlices = updated, innerArcCount = curInner))
             }
         }
         addSeekRow(sizeCard, "Pie Scale", 75, 135, (cfg.pieScale * 100).roundToInt(), "%") { pct ->
@@ -722,10 +739,10 @@ class MainActivity : Activity() {
         }
         body.addView(sizeCard)
 
-        val innerCount = if (slices.size <= 4) slices.size else (slices.size * 0.42f).roundToInt().coerceIn(3, 7)
+        val innerCount = zone.innerArcCount.coerceIn(1, slices.size.coerceAtLeast(1))
         val innerCard = buildCard()
         val innerSlices = slices.take(innerCount)
-        innerCard.addView(sectionTitle("Inner Ring (${innerSlices.size} items)"))
+        innerCard.addView(sectionTitle("Inner Arc (${innerSlices.size} icons)"))
         innerSlices.forEachIndexed { idx, slice ->
             innerCard.addView(buildPiePillRow(slice, idx, slices.size))
         }
@@ -739,7 +756,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         }
         outerHeader.addView(TextView(this).apply {
-            text = "Outer Ring (${outerSlices.size} items)"
+            text = "Outer Arc (${outerSlices.size} icons)"
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -750,16 +767,16 @@ class MainActivity : Activity() {
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(colorBlack)
-            background = roundedBg(if (slices.size < 17) colorBlue else colorBorder, 50)
+            background = roundedBg(if (slices.size < 22) colorBlue else colorBorder, 50)
             setPadding(dp(14), dp(6), dp(14), dp(6))
-            isEnabled = slices.size < 17
+            isEnabled = slices.size < 22
             setOnClickListener {
                 showActionPickerDialog("${zone.side.displayName} • Add Pie Item") { action ->
                     if (action.type != ActionType.NONE) {
                         repository.updateConfig { c ->
                             val z = c.zoneFor(selectedEdge)
                             val next = PieSliceItem(UUID.randomUUID().toString(), action)
-                            c.withZone(z.copy(pieSlices = (z.pieSlices + next).take(17)))
+                            c.withZone(z.copy(pieSlices = (z.pieSlices + next).take(22)))
                         }
                         renderTab()
                     }
@@ -1591,6 +1608,7 @@ class MainActivity : Activity() {
     private class InteractivePiePreviewView(
         context: Context,
         private var slices: List<PieSliceItem>,
+        private var innerArcCount: Int,
         private var pieScale: Float,
         private var showLabels: Boolean,
         private val onSliceTap: (Int) -> Unit
@@ -1626,10 +1644,47 @@ class MainActivity : Activity() {
             invalidate()
         }
 
-        fun updateSlices(newSlices: List<PieSliceItem>) {
+        fun updateSlices(newSlices: List<PieSliceItem>, newInner: Int = innerArcCount) {
             slices = newSlices
+            innerArcCount = newInner
             if (selectedIdx >= slices.size) selectedIdx = slices.lastIndex
             invalidate()
+        }
+
+        private fun computeCenters(): Pair<FloatArray, FloatArray> {
+            val n = slices.size
+            val xs = FloatArray(n)
+            val ys = FloatArray(n)
+            if (n == 0) return xs to ys
+
+            val cx = width - 20f
+            val cy = height / 2f
+            val maxR = height * 0.44f
+            val outerR = (height * 0.38f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f)).coerceAtMost(maxR)
+            val innerR = outerR * 0.60f
+
+            val innerCount = innerArcCount.coerceIn(1, n)
+            val outerCount = (n - innerCount).coerceAtLeast(0)
+
+            fun fillArc(startIdx: Int, count: Int, radius: Float, minDeg: Float, maxDeg: Float) {
+                if (count <= 0) return
+                if (count == 1) {
+                    val rad = Math.toRadians(180.0)
+                    xs[startIdx] = cx + (cos(rad) * radius).toFloat()
+                    ys[startIdx] = cy + (sin(rad) * radius).toFloat()
+                    return
+                }
+                val span = maxDeg - minDeg
+                for (k in 0 until count) {
+                    val deg = 90f + minDeg + (span * k / (count - 1).toFloat())
+                    val rad = Math.toRadians(deg.toDouble())
+                    xs[startIdx + k] = cx + (cos(rad) * radius).toFloat()
+                    ys[startIdx + k] = cy + (sin(rad) * radius).toFloat()
+                }
+            }
+            fillArc(0, innerCount, innerR, 16f, 164f)
+            fillArc(innerCount, outerCount, outerR, 10f, 170f)
+            return xs to ys
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -1637,90 +1692,36 @@ class MainActivity : Activity() {
             canvas.drawRoundRect(rect, 24f, 24f, bgPaint)
             if (slices.isEmpty()) return
 
-            val cx = width - 16f
-            val cy = height / 2f
-            val maxR = height * 0.47f
-            val outerR = (height * 0.40f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f)).coerceAtMost(maxR)
-            val innerR = outerR * 0.59f
-            val deadR = outerR * 0.19f
-
-            val innerCount = if (slices.size <= 4) slices.size else (slices.size * 0.42f).roundToInt().coerceIn(3, 7)
-            val outerCount = (slices.size - innerCount).coerceAtLeast(0)
-
-            if (outerCount > 0) {
-                val sweep = 180f / outerCount
-                rect.set(cx - outerR, cy - outerR, cx + outerR, cy + outerR)
-                for (j in 0 until outerCount) {
-                    val idx = innerCount + j
-                    val start = 90f + j * sweep
-                    val sel = idx == selectedIdx
-                    canvas.drawArc(rect, start, sweep, true, if (sel) selPaint else outerPaint)
-                    canvas.drawArc(rect, start, sweep, true, strokePaint)
-                    if (showLabels) {
-                        val mid = Math.toRadians((start + sweep / 2f).toDouble())
-                        val dist = (innerR + outerR) * 0.52f
-                        canvas.drawText(
-                            slices[idx].displayLabel().take(9),
-                            cx + (cos(mid) * dist).toFloat(),
-                            cy + (sin(mid) * dist).toFloat() + 8f,
-                            if (sel) textDark else textWhite
-                        )
-                    }
+            val (xs, ys) = computeCenters()
+            val badgeR = (height * 0.058f).coerceIn(18f, 34f)
+            for (i in slices.indices) {
+                val isNone = slices[i].action.type == ActionType.NONE
+                val isSel = i == selectedIdx
+                canvas.drawCircle(xs[i], ys[i], badgeR, if (isNone) innerPaint else selPaint)
+                if (isNone || isSel) {
+                    canvas.drawCircle(xs[i], ys[i], badgeR, strokePaint)
                 }
+                val lbl = if (isNone) "+" else slices[i].displayLabel().take(4)
+                canvas.drawText(lbl, xs[i], ys[i] + 8f, if (isNone) textWhite else textDark)
             }
-
-            if (innerCount > 0) {
-                val sweep = 180f / innerCount
-                rect.set(cx - innerR, cy - innerR, cx + innerR, cy + innerR)
-                for (i in 0 until innerCount) {
-                    val start = 90f + i * sweep
-                    val sel = i == selectedIdx
-                    canvas.drawArc(rect, start, sweep, true, if (sel) selPaint else innerPaint)
-                    canvas.drawArc(rect, start, sweep, true, strokePaint)
-                    if (showLabels) {
-                        val mid = Math.toRadians((start + sweep / 2f).toDouble())
-                        val dist = (deadR + innerR) * 0.55f
-                        canvas.drawText(
-                            slices[i].displayLabel().take(8),
-                            cx + (cos(mid) * dist).toFloat(),
-                            cy + (sin(mid) * dist).toFloat() + 8f,
-                            if (sel) textDark else textWhite
-                        )
-                    }
-                }
-            }
-
-            canvas.drawCircle(cx, cy, deadR, hubPaint)
-            canvas.drawCircle(cx, cy, deadR, strokePaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_UP && slices.isNotEmpty()) {
-                val cx = width - 16f
-                val cy = height / 2f
-                val maxR = height * 0.47f
-                val outerR = (height * 0.40f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f)).coerceAtMost(maxR)
-                val innerR = outerR * 0.59f
-                val deadR = outerR * 0.19f
-
-                val dx = event.x - cx
-                val dy = event.y - cy
-                val dist = hypot(dx, dy)
-                if (dist in deadR..(outerR * 1.15f)) {
-                    val rawDeg = atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI
-                    val rel = ((rawDeg - 90.0) + 720.0) % 360.0
-                    if (rel <= 180.0) {
-                        val innerCount = if (slices.size <= 4) slices.size else (slices.size * 0.42f).roundToInt().coerceIn(3, 7)
-                        val outerCount = (slices.size - innerCount).coerceAtLeast(0)
-                        val chosen = if (dist <= innerR || outerCount == 0) {
-                            (rel / (180.0 / innerCount)).toInt().coerceIn(0, innerCount - 1)
-                        } else {
-                            innerCount + (rel / (180.0 / outerCount)).toInt().coerceIn(0, outerCount - 1)
-                        }
-                        selectedIdx = chosen
-                        invalidate()
-                        onSliceTap(chosen)
+                val (xs, ys) = computeCenters()
+                var best = -1
+                var bestD = height * 0.12f
+                for (i in slices.indices) {
+                    val d = hypot(event.x - xs[i], event.y - ys[i])
+                    if (d < bestD) {
+                        bestD = d
+                        best = i
                     }
+                }
+                if (best >= 0) {
+                    selectedIdx = best
+                    invalidate()
+                    onSliceTap(best)
                 }
                 return true
             }

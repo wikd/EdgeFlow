@@ -162,6 +162,7 @@ class ConfigRepository private constructor(context: Context) {
             put("sliderMode", zone.sliderMode.name)
             put("gestures", gesturesObj)
             put("pieSlices", slicesArr)
+            put("innerArcCount", zone.innerArcCount)
         }
     }
 
@@ -199,7 +200,8 @@ class ConfigRepository private constructor(context: Context) {
             hapticEnabled = obj.optBoolean("hapticEnabled", true),
             sliderMode = sliderMode,
             gestures = defaults,
-            pieSlices = zoneSlices
+            pieSlices = zoneSlices,
+            innerArcCount = obj.optInt("innerArcCount", if (zoneSlices.size <= 4) zoneSlices.size else 3).coerceIn(1, 10)
         )
     }
 

@@ -478,6 +478,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                 pieMenuOverlay.show(
                     side = side,
                     slices = currentConfig.zoneFor(side).pieSlices,
+                    innerArcCount = currentConfig.zoneFor(side).innerArcCount,
                     pieScale = currentConfig.pieScale,
                     showLabels = currentConfig.pieShowLabels,
                     anchorX = cx,

@@ -103,7 +103,8 @@ data class EdgeZoneConfig(
     val hapticEnabled: Boolean = true,
     val sliderMode: SliderMode = SliderMode.NONE,
     val gestures: Map<GestureType, GestureAction> = defaultGesturesFor(side),
-    val pieSlices: List<PieSliceItem> = defaultPieSlices()
+    val pieSlices: List<PieSliceItem> = defaultPieSlices(),
+    val innerArcCount: Int = 3
 ) {
     companion object {
         fun defaultPieSlices(): List<PieSliceItem> = listOf(
