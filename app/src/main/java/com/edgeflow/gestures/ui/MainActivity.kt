@@ -480,6 +480,7 @@ class MainActivity : Activity() {
         ActionType.SWITCH_KEYBOARD -> "⌨"
         ActionType.OPEN_EDGEFLOW -> "⚙"
         ActionType.OPEN_PIE_MENU -> "◔"
+        ActionType.FOLDER -> "📁"
         ActionType.LAUNCH_ACTIVITY -> "▤"
         ActionType.LAUNCH_SHORTCUT -> "★"
         ActionType.LAUNCH_APP -> "▶"
@@ -886,14 +887,26 @@ class MainActivity : Activity() {
             setTextColor(colorBlue)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener {
-                showActionPickerDialog("Edit Pie Item") { action ->
-                    repository.updateConfig { c ->
-                        val z = c.zoneFor(selectedEdge)
-                        c.withZone(z.copy(pieSlices = z.pieSlices.map {
-                            if (it.id == slice.id) it.copy(action = action, customLabel = null) else it
-                        }))
+                if (slice.action.type == ActionType.FOLDER) {
+                    showFolderEditorDialog(slice.action) { updated ->
+                        repository.updateConfig { c ->
+                            val z = c.zoneFor(selectedEdge)
+                            c.withZone(z.copy(pieSlices = z.pieSlices.map {
+                                if (it.id == slice.id) it.copy(action = updated, customLabel = null) else it
+                            }))
+                        }
+                        renderTab()
                     }
-                    renderTab()
+                } else {
+                    showActionPickerDialog("Edit Pie Item") { action ->
+                        repository.updateConfig { c ->
+                            val z = c.zoneFor(selectedEdge)
+                            c.withZone(z.copy(pieSlices = z.pieSlices.map {
+                                if (it.id == slice.id) it.copy(action = action, customLabel = null) else it
+                            }))
+                        }
+                        renderTab()
+                    }
                 }
             }
         }
@@ -1344,6 +1357,7 @@ class MainActivity : Activity() {
                         setOnClickListener {
                             when (type) {
                                 ActionType.SET_MEDIA_VOLUME -> showVolumePickerDialog(onPick)
+                                ActionType.FOLDER -> showFolderEditorDialog(null, onPick)
                                 ActionType.LAUNCH_ACTIVITY -> showActivityAppPickerDialog(onPick)
                                 ActionType.LAUNCH_SHORTCUT -> showShortcutPickerDialog(onPick)
                                 else -> onPick(GestureAction(type = type))
@@ -1398,6 +1412,148 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun showFolderEditorDialog(existing: GestureAction?, onSave: (GestureAction) -> Unit) {
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
+        val items = (existing?.folderItems ?: emptyList()).toMutableList()
+        var folderName = existing?.appLabel ?: "Folder"
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(colorCard, 22, colorBorder, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        root.addView(sectionTitle("Pie Folder Items (${items.size}/8)"))
+
+        val nameInput = EditText(this).apply {
+            setText(folderName)
+            hint = "Folder name"
+            setTextColor(Color.WHITE)
+            setHintTextColor(colorMuted)
+            background = roundedBg(colorPill, 14, colorBorder, 1)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        root.addView(nameInput)
+
+        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.36f).roundToInt()
+            )
+            addView(listContainer)
+        }
+        root.addView(scroll)
+
+        fun refreshList() {
+            listContainer.removeAllViews()
+            if (items.isEmpty()) {
+                listContainer.addView(TextView(this).apply {
+                    text = "Tap '+ Add Item' below to add apps or actions."
+                    textSize = 13f
+                    setTextColor(colorMuted)
+                    setPadding(dp(4), dp(12), dp(4), dp(12))
+                })
+            } else {
+                items.forEachIndexed { idx, item ->
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = roundedBg(colorPill, 50, colorBorder, 1)
+                        setPadding(dp(12), dp(8), dp(8), dp(8))
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = dp(6) }
+                    }
+                    getAppIconDrawable(item.action.packageName)?.let { icon ->
+                        row.addView(ImageView(this).apply {
+                            setImageDrawable(icon)
+                            layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(8) }
+                        })
+                    }
+                    row.addView(TextView(this).apply {
+                        text = item.displayLabel()
+                        textSize = 13.5f
+                        setTextColor(Color.WHITE)
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                    row.addView(TextView(this).apply {
+                        text = "✕"
+                        textSize = 14f
+                        setTextColor(colorRed)
+                        setPadding(dp(8), dp(4), dp(8), dp(4))
+                        setOnClickListener {
+                            items.removeAt(idx)
+                            refreshList()
+                        }
+                    })
+                    listContainer.addView(row)
+                }
+            }
+        }
+        refreshList()
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, 0)
+        }
+        btnRow.addView(TextView(this).apply {
+            text = "+ Add Item"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorBlack)
+            background = roundedBg(colorBlue, 50)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setOnClickListener {
+                if (items.size < 8) {
+                    showActionPickerDialog("Add to Folder") { chosen ->
+                        if (chosen.type != ActionType.NONE && chosen.type != ActionType.FOLDER) {
+                            items.add(PieSliceItem(UUID.randomUUID().toString(), chosen))
+                            refreshList()
+                        }
+                    }
+                }
+            }
+        })
+        btnRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        btnRow.addView(TextView(this).apply {
+            text = "Cancel"
+            setTextColor(colorMuted)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setOnClickListener { dialog.dismiss() }
+        })
+        btnRow.addView(TextView(this).apply {
+            text = "Save"
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorBlue)
+            setPadding(dp(10), dp(8), dp(6), dp(8))
+            setOnClickListener {
+                folderName = nameInput.text.toString().trim().ifBlank { "Folder" }
+                dialog.dismiss()
+                onSave(
+                    GestureAction(
+                        type = ActionType.FOLDER,
+                        appLabel = folderName,
+                        folderItems = items.toList()
+                    )
+                )
+            }
+        })
+        root.addView(btnRow)
+        dialog.setContentView(root)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).roundToInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
     }
 
     private fun showVolumePickerDialog(onPick: (GestureAction) -> Unit) {

@@ -224,6 +224,17 @@ class ConfigRepository private constructor(context: Context) {
         if (action.activityName != null) put("activityName", action.activityName)
         if (action.shortcutUri != null) put("shortcutUri", action.shortcutUri)
         if (action.intValue != null) put("intValue", action.intValue)
+        if (action.folderItems.isNotEmpty()) {
+            val arr = JSONArray()
+            action.folderItems.forEach { item ->
+                arr.put(JSONObject().apply {
+                    put("id", item.id)
+                    put("action", actionToJson(item.action))
+                    if (!item.customLabel.isNullOrBlank()) put("customLabel", item.customLabel)
+                })
+            }
+            put("folderItems", arr)
+        }
     }
 
     private fun actionFromJson(obj: JSONObject?): GestureAction {
@@ -235,13 +246,15 @@ class ConfigRepository private constructor(context: Context) {
         val act = obj.optString("activityName", "").ifBlank { null }
         val uri = obj.optString("shortcutUri", "").ifBlank { null }
         val intVal = if (obj.has("intValue")) obj.optInt("intValue") else null
+        val folderItems = parseSlices(obj.optJSONArray("folderItems")) ?: emptyList()
         return GestureAction(
             type = type,
             packageName = pkg,
             appLabel = label,
             activityName = act,
             shortcutUri = uri,
-            intValue = intVal
+            intValue = intVal,
+            folderItems = folderItems
         )
     }
 

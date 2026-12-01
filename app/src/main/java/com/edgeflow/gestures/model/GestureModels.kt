@@ -41,6 +41,7 @@ enum class ActionType(val displayName: String) {
     SWITCH_KEYBOARD("Switch Keyboard"),
     OPEN_EDGEFLOW("EdgeFlow Settings"),
     OPEN_PIE_MENU("Open Pie Menu"),
+    FOLDER("Folder"),
     LAUNCH_APP("Launch App"),
     LAUNCH_ACTIVITY("Launch Activity"),
     LAUNCH_SHORTCUT("App Shortcut")
@@ -58,13 +59,18 @@ data class GestureAction(
     val appLabel: String? = null,
     val activityName: String? = null,
     val shortcutUri: String? = null,
-    val intValue: Int? = null
+    val intValue: Int? = null,
+    val folderItems: List<PieSliceItem> = emptyList()
 ) {
     fun summary(): String = when (type) {
         ActionType.LAUNCH_APP -> appLabel?.let { "Open $it" } ?: "Launch App"
         ActionType.LAUNCH_ACTIVITY -> appLabel?.let { "Activity: $it" } ?: "Launch Activity"
         ActionType.LAUNCH_SHORTCUT -> appLabel?.let { "Shortcut: $it" } ?: "App Shortcut"
         ActionType.SET_MEDIA_VOLUME -> "Media Vol ${intValue ?: 50}%"
+        ActionType.FOLDER -> {
+            val name = appLabel?.takeIf { it.isNotBlank() } ?: "Folder"
+            "$name (${folderItems.size})"
+        }
         else -> type.displayName
     }
 }
@@ -85,6 +91,7 @@ data class PieSliceItem(
             ActionType.APP_SEARCH -> "Search"
             ActionType.SWITCH_KEYBOARD -> "Keyboard"
             ActionType.OPEN_EDGEFLOW -> "EdgeFlow"
+            ActionType.FOLDER -> action.appLabel?.takeIf { it.isNotBlank() } ?: "Folder"
             ActionType.QUICK_SETTINGS -> "Settings"
             ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
             ActionType.TAKE_SCREENSHOT -> "Screenshot"

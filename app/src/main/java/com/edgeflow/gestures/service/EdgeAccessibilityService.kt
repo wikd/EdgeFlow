@@ -109,7 +109,7 @@ class EdgeAccessibilityService : AccessibilityService() {
             if (currentConfig.zoneFor(activePieSide).hapticEnabled) {
                 vibrator.vibrate(hapticEffect)
             }
-            if (action.type == ActionType.NONE && slotIdx >= 0) {
+            if ((action.type == ActionType.NONE || action.type == ActionType.FOLDER) && slotIdx >= 0) {
                 val intent = Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     putExtra("open_pie_edge", activePieSide.name)

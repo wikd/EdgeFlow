@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val buildNum = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+
 android {
     namespace = "com.edgeflow.gestures"
     compileSdk = 35
@@ -11,15 +13,24 @@ android {
         applicationId = "com.edgeflow.gestures"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 10 + buildNum
+        versionName = "1.2.$buildNum"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("edgeflow.keystore")
+            storePassword = "edgeflow123"
+            keyAlias = "edgeflow"
+            keyPassword = "edgeflow123"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

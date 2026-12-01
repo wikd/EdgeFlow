@@ -10,6 +10,8 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -106,6 +108,7 @@ class PieMenuOverlay(
 
     fun dismiss() {
         if (isShowing) {
+            pieView?.cancelTimers()
             pieView?.visibility = View.GONE
             isShowing = false
         }
@@ -118,6 +121,7 @@ class PieMenuOverlay(
         }
         isAdded = false
         isShowing = false
+        pieView?.cancelTimers()
         pieView?.recycleCache()
         pieView = null
     }
@@ -128,15 +132,18 @@ class PieMenuOverlay(
         private val onSelect: (GestureAction?, Int, Float, Float) -> Unit
     ) : View(context) {
 
+        private val handler = Handler(Looper.getMainLooper())
         private val density = resources.displayMetrics.density
         private var innerArcRadius = 112f * density
         private var outerArcRadius = 186f * density
         private var maxRenderRadius = 225f * density
-        private var hitRadiusPx = 34f * density
+        private var hitRadiusPx = 39.4f * density
         private var badgeRadius = 31.4f * density
 
         private var centerX = 0f
         private var centerY = 0f
+        private var viewScreenW = 1080
+        private var viewScreenH = 2200
         private var pointerX = 0f
         private var pointerY = 0f
         private var startAngle = 90f
@@ -150,6 +157,26 @@ class PieMenuOverlay(
         private var actionTypes: Array<ActionType> = emptyArray()
         private var appIcons: Array<Bitmap?> = emptyArray()
 
+        // Folder vertical column state (Design #3)
+        private var activeFolderSlotIndex = -1
+        private var pendingFolderSlotIndex = -1
+        private var activeFolderItems: List<PieSliceItem> = emptyList()
+        private var folderItemX: FloatArray = FloatArray(0)
+        private var folderItemY: FloatArray = FloatArray(0)
+        private var folderAppIcons: Array<Bitmap?> = emptyArray()
+        private var folderSelectedIdx = -1 // 0 = Back arrow, 1..N = folder item
+
+        private val openFolderRunnable = Runnable {
+            if (pendingFolderSlotIndex in slices.indices) {
+                openFolder(pendingFolderSlotIndex)
+            }
+        }
+        private val backToPieRunnable = Runnable {
+            if (activeFolderSlotIndex >= 0 && folderSelectedIdx == 0) {
+                closeFolder()
+            }
+        }
+
         private var cachedBitmap: Bitmap? = null
         private var cacheLeft = 0f
         private var cacheTop = 0f
@@ -158,6 +185,15 @@ class PieMenuOverlay(
         private val systemBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(32, 152, 245)
             style = Paint.Style.FILL
+        }
+        private val backBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(230, 22, 26, 34)
+            style = Paint.Style.FILL
+        }
+        private val backBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(110, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f * density
         }
         private val noneRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -200,6 +236,12 @@ class PieMenuOverlay(
         private val iconPath = Path()
         private val iconRect = RectF()
 
+        fun cancelTimers() {
+            handler.removeCallbacks(openFolderRunnable)
+            handler.removeCallbacks(backToPieRunnable)
+            pendingFolderSlotIndex = -1
+        }
+
         fun bind(
             side: EdgeSide,
             newSlices: List<PieSliceItem>,
@@ -215,8 +257,15 @@ class PieMenuOverlay(
             screenWidth: Int,
             screenHeight: Int
         ) {
+            cancelTimers()
+            activeFolderSlotIndex = -1
+            folderSelectedIdx = -1
+            activeFolderItems = emptyList()
+
             slices = newSlices
             showLabels = newShowLabels
+            viewScreenW = screenWidth
+            viewScreenH = screenHeight
             selectedIndex = -1
             pointerX = rawAnchorX
             pointerY = rawAnchorY
@@ -281,6 +330,45 @@ class PieMenuOverlay(
             invalidate()
         }
 
+        private fun openFolder(slotIdx: Int) {
+            val folderAction = slices.getOrNull(slotIdx)?.action ?: return
+            val items = folderAction.folderItems
+            if (items.isEmpty()) return
+
+            activeFolderSlotIndex = slotIdx
+            pendingFolderSlotIndex = -1
+            activeFolderItems = items
+            folderSelectedIdx = -1
+
+            val colCount = items.size + 1 // +1 for Back arrow at top
+            val spacing = (badgeRadius * 2.28f).coerceAtLeast(52f * density)
+            val totalH = spacing * (colCount - 1)
+            val pad = badgeRadius + 24f * density
+
+            val colX = itemX[slotIdx].coerceIn(pad, (viewScreenW - pad).coerceAtLeast(pad))
+            val desiredCenterY = itemY[slotIdx]
+            val startY = (desiredCenterY - totalH / 2f)
+                .coerceIn(pad, (viewScreenH - pad - totalH).coerceAtLeast(pad))
+
+            folderItemX = FloatArray(colCount) { colX }
+            folderItemY = FloatArray(colCount) { i -> startY + i * spacing }
+
+            val iconSizePx = (badgeRadius * 1.75f).roundToInt().coerceAtLeast(24)
+            folderAppIcons = Array(items.size) { i ->
+                val pkg = items[i].action.packageName
+                if (!pkg.isNullOrBlank()) loadAppIconBitmap(pkg, iconSizePx) else null
+            }
+            invalidate()
+        }
+
+        private fun closeFolder() {
+            handler.removeCallbacks(backToPieRunnable)
+            activeFolderSlotIndex = -1
+            folderSelectedIdx = -1
+            activeFolderItems = emptyList()
+            invalidate()
+        }
+
         private fun placeArcIcons(startIdx: Int, count: Int, radius: Float, minOffsetDeg: Float, maxOffsetDeg: Float) {
             if (count <= 0) return
             if (count == 1) {
@@ -312,7 +400,7 @@ class PieMenuOverlay(
             c.translate(-cacheLeft, -cacheTop)
 
             for (idx in slices.indices) {
-                drawBadgeAndIcon(c, idx, 1.0f)
+                drawBadgeAndIcon(c, itemX[idx], itemY[idx], actionTypes[idx], appIcons.getOrNull(idx), 1.0f)
             }
             cachedBitmap = bmp
         }
@@ -324,10 +412,44 @@ class PieMenuOverlay(
 
         fun lastPointerX(): Float = pointerX
         fun lastPointerY(): Float = pointerY
+        fun getSelectedIndex(): Int = if (activeFolderSlotIndex >= 0) -1 else selectedIndex
+
+        fun getSelectedAction(): GestureAction? {
+            if (activeFolderSlotIndex >= 0) {
+                if (folderSelectedIdx == 0) {
+                    closeFolder()
+                    return null
+                }
+                val itemIdx = folderSelectedIdx - 1
+                return activeFolderItems.getOrNull(itemIdx)?.action
+            }
+            return if (selectedIndex in slices.indices) slices[selectedIndex].action else null
+        }
 
         fun updatePointer(rawX: Float, rawY: Float) {
             pointerX = rawX
             pointerY = rawY
+
+            if (activeFolderSlotIndex >= 0) {
+                var best = -1
+                var bestDist = hitRadiusPx
+                for (i in folderItemX.indices) {
+                    val d = hypot(rawX - folderItemX[i], rawY - folderItemY[i])
+                    if (d < bestDist) {
+                        bestDist = d
+                        best = i
+                    }
+                }
+                if (best != folderSelectedIdx) {
+                    folderSelectedIdx = best
+                    handler.removeCallbacks(backToPieRunnable)
+                    if (best == 0) {
+                        handler.postDelayed(backToPieRunnable, 180L)
+                    }
+                    invalidate()
+                }
+                return
+            }
 
             var bestIdx = -1
             var bestDist = hitRadiusPx
@@ -341,17 +463,25 @@ class PieMenuOverlay(
 
             if (bestIdx != selectedIndex) {
                 selectedIndex = bestIdx
+                handler.removeCallbacks(openFolderRunnable)
+                pendingFolderSlotIndex = -1
+                if (bestIdx in slices.indices &&
+                    slices[bestIdx].action.type == ActionType.FOLDER &&
+                    slices[bestIdx].action.folderItems.isNotEmpty()
+                ) {
+                    pendingFolderSlotIndex = bestIdx
+                    handler.postDelayed(openFolderRunnable, 180L)
+                }
                 invalidate()
             }
         }
 
-        fun getSelectedIndex(): Int = selectedIndex
-
-        fun getSelectedAction(): GestureAction? {
-            return if (selectedIndex in slices.indices) slices[selectedIndex].action else null
-        }
-
         override fun onDraw(canvas: Canvas) {
+            if (activeFolderSlotIndex >= 0) {
+                drawFolderColumn(canvas)
+                return
+            }
+
             val bmp = cachedBitmap
             if (bmp != null) {
                 canvas.drawBitmap(bmp, cacheLeft, cacheTop, null)
@@ -361,33 +491,80 @@ class PieMenuOverlay(
             if (sel in 0 until slices.size) {
                 val fx = itemX[sel]
                 val fy = itemY[sel]
-                drawBadgeAndIcon(canvas, sel, 1.12f)
+                drawBadgeAndIcon(canvas, fx, fy, actionTypes[sel], appIcons.getOrNull(sel), 1.12f)
                 canvas.drawCircle(fx, fy, badgeRadius * 1.24f, focusRingPaint)
 
                 if (showLabels) {
-                    val activeText = fullLabels[sel]
-                    val textW = pillTextPaint.measureText(activeText)
-                    val pillW = textW + 30f * density
-                    val pillH = 34f * density
-                    val sidePad = 12f * density
-                    val px = pointerX.coerceIn(
-                        pillW / 2f + sidePad,
-                        (width - pillW / 2f - sidePad).coerceAtLeast(pillW / 2f + sidePad)
-                    )
-                    val py = (pointerY - 115f * density).coerceAtLeast(pillH / 2f + 32f * density)
-                    pillRect.set(px - pillW / 2f, py - pillH / 2f, px + pillW / 2f, py + pillH / 2f)
-                    canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBgPaint)
-                    canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBorderPaint)
-                    canvas.drawText(activeText, px, py + 4.5f * density, pillTextPaint)
+                    drawHoverPill(canvas, fullLabels[sel])
                 }
             }
         }
 
-        private fun drawBadgeAndIcon(canvas: Canvas, idx: Int, scale: Float) {
-            val cx = itemX[idx]
-            val cy = itemY[idx]
-            val type = actionTypes[idx]
-            val appBmp = appIcons.getOrNull(idx)
+        private fun drawFolderColumn(canvas: Canvas) {
+            if (folderItemX.isEmpty()) return
+
+            // Index 0: Back arrow at top of vertical bar
+            val bx = folderItemX[0]
+            val by = folderItemY[0]
+            val bScale = if (folderSelectedIdx == 0) 1.12f else 1.0f
+            canvas.drawCircle(bx, by, badgeRadius * 0.92f * bScale, backBadgePaint)
+            canvas.drawCircle(bx, by, badgeRadius * 0.92f * bScale, backBorderPaint)
+            drawActionIcon(canvas, ActionType.BACK, bx, by, bScale)
+            if (folderSelectedIdx == 0) {
+                canvas.drawCircle(bx, by, badgeRadius * 1.15f, focusRingPaint)
+            }
+
+            // Indices 1..N: Folder items stacked below
+            for (k in activeFolderItems.indices) {
+                val colIdx = k + 1
+                val fx = folderItemX[colIdx]
+                val fy = folderItemY[colIdx]
+                val isSel = folderSelectedIdx == colIdx
+                val scale = if (isSel) 1.12f else 1.0f
+                drawBadgeAndIcon(
+                    canvas,
+                    fx,
+                    fy,
+                    activeFolderItems[k].action.type,
+                    folderAppIcons.getOrNull(k),
+                    scale
+                )
+                if (isSel) {
+                    canvas.drawCircle(fx, fy, badgeRadius * 1.24f, focusRingPaint)
+                    if (showLabels) {
+                        drawHoverPill(canvas, activeFolderItems[k].displayLabel())
+                    }
+                }
+            }
+            if (folderSelectedIdx == 0 && showLabels) {
+                drawHoverPill(canvas, "Back to Pie")
+            }
+        }
+
+        private fun drawHoverPill(canvas: Canvas, activeText: String) {
+            val textW = pillTextPaint.measureText(activeText)
+            val pillW = textW + 30f * density
+            val pillH = 34f * density
+            val sidePad = 12f * density
+            val px = pointerX.coerceIn(
+                pillW / 2f + sidePad,
+                (width - pillW / 2f - sidePad).coerceAtLeast(pillW / 2f + sidePad)
+            )
+            val py = (pointerY - 115f * density).coerceAtLeast(pillH / 2f + 32f * density)
+            pillRect.set(px - pillW / 2f, py - pillH / 2f, px + pillW / 2f, py + pillH / 2f)
+            canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBgPaint)
+            canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBorderPaint)
+            canvas.drawText(activeText, px, py + 4.5f * density, pillTextPaint)
+        }
+
+        private fun drawBadgeAndIcon(
+            canvas: Canvas,
+            cx: Float,
+            cy: Float,
+            type: ActionType,
+            appBmp: Bitmap?,
+            scale: Float
+        ) {
             val r = badgeRadius * scale
 
             if (appBmp != null) {
@@ -453,6 +630,37 @@ class PieMenuOverlay(
                     iconPath.lineTo(cx + r * 0.2f, cy - r * 0.25f)
                     canvas.drawPath(iconPath, iconPaint)
                 }
+                ActionType.TAKE_SCREENSHOT -> {
+                    iconRect.set(cx - r * 0.72f, cy - r * 0.52f, cx + r * 0.72f, cy + r * 0.52f)
+                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
+                    canvas.drawCircle(cx, cy, r * 0.28f, iconPaint)
+                }
+                ActionType.TOGGLE_WIFI -> {
+                    for (k in 1..3) {
+                        val wr = r * 0.28f * k
+                        iconRect.set(cx - wr, cy - wr + r * 0.25f, cx + wr, cy + wr + r * 0.25f)
+                        canvas.drawArc(iconRect, 225f, 90f, false, iconPaint)
+                    }
+                }
+                ActionType.TOGGLE_BLUETOOTH -> {
+                    iconPath.moveTo(cx - r * 0.35f, cy - r * 0.35f)
+                    iconPath.lineTo(cx + r * 0.35f, cy + r * 0.35f)
+                    iconPath.lineTo(cx, cy + r * 0.7f)
+                    iconPath.lineTo(cx, cy - r * 0.7f)
+                    iconPath.lineTo(cx + r * 0.35f, cy - r * 0.35f)
+                    iconPath.lineTo(cx - r * 0.35f, cy + r * 0.35f)
+                    canvas.drawPath(iconPath, iconPaint)
+                }
+                ActionType.FOLDER -> {
+                    iconPath.moveTo(cx - r * 0.72f, cy - r * 0.48f)
+                    iconPath.lineTo(cx - r * 0.15f, cy - r * 0.48f)
+                    iconPath.lineTo(cx + r * 0.02f, cy - r * 0.25f)
+                    iconPath.lineTo(cx + r * 0.72f, cy - r * 0.25f)
+                    iconPath.lineTo(cx + r * 0.72f, cy + r * 0.50f)
+                    iconPath.lineTo(cx - r * 0.72f, cy + r * 0.50f)
+                    iconPath.close()
+                    canvas.drawPath(iconPath, iconPaint)
+                }
                 ActionType.LOCK_SCREEN -> {
                     iconRect.set(cx - r * 0.55f, cy - r * 0.1f, cx + r * 0.55f, cy + r * 0.7f)
                     canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
@@ -473,27 +681,6 @@ class PieMenuOverlay(
                     iconPath.lineTo(cx + r * 0.55f, cy + r * 0.55f)
                     iconPath.moveTo(cx + r * 0.55f, cy - r * 0.55f)
                     iconPath.lineTo(cx - r * 0.55f, cy + r * 0.55f)
-                    canvas.drawPath(iconPath, iconPaint)
-                }
-                ActionType.TAKE_SCREENSHOT -> {
-                    iconRect.set(cx - r * 0.72f, cy - r * 0.52f, cx + r * 0.72f, cy + r * 0.52f)
-                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
-                    canvas.drawCircle(cx, cy, r * 0.28f, iconPaint)
-                }
-                ActionType.TOGGLE_WIFI -> {
-                    for (k in 1..3) {
-                        val wr = r * 0.28f * k
-                        iconRect.set(cx - wr, cy - wr + r * 0.25f, cx + wr, cy + wr + r * 0.25f)
-                        canvas.drawArc(iconRect, 225f, 90f, false, iconPaint)
-                    }
-                }
-                ActionType.TOGGLE_BLUETOOTH -> {
-                    iconPath.moveTo(cx - r * 0.35f, cy - r * 0.35f)
-                    iconPath.lineTo(cx + r * 0.35f, cy + r * 0.35f)
-                    iconPath.lineTo(cx, cy + r * 0.7f)
-                    iconPath.lineTo(cx, cy - r * 0.7f)
-                    iconPath.lineTo(cx + r * 0.35f, cy - r * 0.35f)
-                    iconPath.lineTo(cx - r * 0.35f, cy + r * 0.35f)
                     canvas.drawPath(iconPath, iconPaint)
                 }
                 ActionType.SET_MEDIA_VOLUME -> {
@@ -558,7 +745,8 @@ class PieMenuOverlay(
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     updatePointer(event.x, event.y)
-                    if (selectedIndex == -1) {
+                    val nothingHit = if (activeFolderSlotIndex >= 0) folderSelectedIdx == -1 else selectedIndex == -1
+                    if (nothingHit) {
                         onSelect(null, -1, pointerX, pointerY)
                     }
                     return true
@@ -568,7 +756,11 @@ class PieMenuOverlay(
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
-                    onSelect(getSelectedAction(), selectedIndex, pointerX, pointerY)
+                    if (activeFolderSlotIndex >= 0 && folderSelectedIdx == 0) {
+                        closeFolder()
+                        return true
+                    }
+                    onSelect(getSelectedAction(), getSelectedIndex(), pointerX, pointerY)
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
