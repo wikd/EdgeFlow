@@ -505,6 +505,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                     iconSizeScale = currentConfig.pieIconSizeScale,
                     arcSpread = currentConfig.pieArcSpread,
                     ringGapScale = currentConfig.pieRingGapScale,
+                    touchPaddingDp = currentConfig.pieTouchPaddingDp,
                     showLabels = currentConfig.pieShowLabels,
                     anchorX = cx,
                     anchorY = cy,

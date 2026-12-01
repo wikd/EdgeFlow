@@ -794,6 +794,9 @@ class MainActivity : Activity() {
             piePreview.updateAppearance(cur.pieScale, cur.pieIconSizeScale, cur.pieArcSpread, gap)
             repository.updateConfig { it.copy(pieRingGapScale = gap) }
         }
+        addSeekRow(sizeCard, "Icon Touch Padding", 0, 20, cfg.pieTouchPaddingDp, " dp") { pad ->
+            repository.updateConfig { it.copy(pieTouchPaddingDp = pad) }
+        }
         addSwitchRow(sizeCard, "Show Hover Label Pill", cfg.pieShowLabels) { show ->
             repository.updateConfig { it.copy(pieShowLabels = show) }
         }

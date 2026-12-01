@@ -52,6 +52,7 @@ class PieMenuOverlay(
         iconSizeScale: Float,
         arcSpread: Float,
         ringGapScale: Float,
+        touchPaddingDp: Int,
         showLabels: Boolean,
         anchorX: Float,
         anchorY: Float,
@@ -68,7 +69,7 @@ class PieMenuOverlay(
         }.also { pieView = it }
 
         view.bind(
-            side, slices, innerArcCount, pieScale, iconSizeScale, arcSpread, ringGapScale,
+            side, slices, innerArcCount, pieScale, iconSizeScale, arcSpread, ringGapScale, touchPaddingDp,
             showLabels, anchorX, anchorY, screenWidth, screenHeight
         )
         view.visibility = View.VISIBLE
@@ -207,6 +208,7 @@ class PieMenuOverlay(
             iconSizeScale: Float,
             arcSpread: Float,
             ringGapScale: Float,
+            touchPaddingDp: Int,
             newShowLabels: Boolean,
             rawAnchorX: Float,
             rawAnchorY: Float,
@@ -226,7 +228,7 @@ class PieMenuOverlay(
             innerArcRadius = 112f * density * scale
             outerArcRadius = innerArcRadius + (74f * density * scale * gapScale)
             badgeRadius = 31.4f * density * scale * iconScale
-            hitRadiusPx = 34f * density * scale * iconScale.coerceAtLeast(0.85f)
+            hitRadiusPx = badgeRadius + (touchPaddingDp.coerceIn(0, 24) * density)
             maxRenderRadius = outerArcRadius + badgeRadius + 14f * density
 
             val margin = maxRenderRadius + 8f * density
