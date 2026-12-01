@@ -15,7 +15,10 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
+import android.view.accessibility.AccessibilityNodeInfo
 import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.View
@@ -55,6 +58,9 @@ class EdgeAccessibilityService : AccessibilityService() {
     private var sliderAccumulator = 0f
     private var maxMediaVolume = 15
     private var lastForegroundPackage: String? = null
+    private var pendingForceStopPkg: String? = null
+    private var forceStopStage: Int = 0
+    private var forceStopExpireAt: Long = 0L
     private var activePieSide: EdgeSide = EdgeSide.RIGHT
     private var imeActive: Boolean = false
     private var imeTopPx: Int = -1
@@ -106,9 +112,12 @@ class EdgeAccessibilityService : AccessibilityService() {
         val type = event?.eventType ?: return
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
-            if (!pkg.isNullOrBlank() && pkg != packageName && pkg != "com.android.systemui") {
+            if (!pkg.isNullOrBlank() && pkg != packageName && pkg != "com.android.systemui" && forceStopStage == 0) {
                 lastForegroundPackage = pkg
             }
+        }
+        if (forceStopStage > 0 && (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOWS_CHANGED)) {
+            handleForceStopAutomation()
         }
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
             type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
@@ -117,6 +126,46 @@ class EdgeAccessibilityService : AccessibilityService() {
             updateImeBounds()
             handler.removeCallbacks(imeRecheckRunnable)
             handler.postDelayed(imeRecheckRunnable, 140L)
+        }
+    }
+
+    private fun handleForceStopAutomation() {
+        if (SystemClock.uptimeMillis() > forceStopExpireAt) {
+            forceStopStage = 0
+            pendingForceStopPkg = null
+            return
+        }
+        val root = rootInActiveWindow ?: return
+        val rootPkg = root.packageName?.toString() ?: return
+        if (!rootPkg.contains("settings", ignoreCase = true)) return
+
+        if (forceStopStage == 1) {
+            val nodes = root.findAccessibilityNodeInfosByText("Force stop")
+            val btn = nodes?.firstOrNull { it.isClickable }
+            if (btn != null) {
+                if (btn.isEnabled) {
+                    forceStopStage = 2
+                    btn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } else {
+                    // Already stopped
+                    forceStopStage = 0
+                    pendingForceStopPkg = null
+                    performGlobalAction(GLOBAL_ACTION_HOME)
+                }
+            }
+        } else if (forceStopStage == 2) {
+            val okBtn = root.findAccessibilityNodeInfosByViewId("android:id/button1")
+                ?.firstOrNull { it.isClickable && it.isEnabled }
+                ?: root.findAccessibilityNodeInfosByText("OK")
+                    ?.firstOrNull { it.isClickable && it.isEnabled }
+                ?: root.findAccessibilityNodeInfosByText("Force stop")
+                    ?.firstOrNull { it.isClickable && it.isEnabled }
+            if (okBtn != null) {
+                okBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                forceStopStage = 0
+                pendingForceStopPkg = null
+                handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 140L)
+            }
         }
     }
 
@@ -364,11 +413,22 @@ class EdgeAccessibilityService : AccessibilityService() {
             }
             ActionType.KILL_FOREGROUND_APP -> {
                 val targetPkg = lastForegroundPackage
-                performGlobalAction(GLOBAL_ACTION_HOME)
-                if (!targetPkg.isNullOrBlank()) {
-                    handler.postDelayed({
-                        runCatching { activityManager.killBackgroundProcesses(targetPkg) }
-                    }, 120L)
+                if (targetPkg.isNullOrBlank() || targetPkg.contains("launcher", ignoreCase = true)) {
+                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    return
+                }
+                pendingForceStopPkg = targetPkg
+                forceStopStage = 1
+                forceStopExpireAt = SystemClock.uptimeMillis() + 3500L
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$targetPkg")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                }
+                runCatching { startActivity(intent) }.onFailure {
+                    forceStopStage = 0
+                    performGlobalAction(GLOBAL_ACTION_HOME)
                 }
             }
             ActionType.OPEN_PIE_MENU -> {
