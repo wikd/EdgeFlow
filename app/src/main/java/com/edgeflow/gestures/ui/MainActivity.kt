@@ -110,7 +110,42 @@ class MainActivity : Activity() {
         repository = ConfigRepository.getInstance(this)
         preloadAppsAsync()
         buildRootLayout()
+        handleDeepLinkIntent(intent)
         renderTab()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) {
+            handleDeepLinkIntent(intent)
+            renderTab()
+        }
+    }
+
+    private fun handleDeepLinkIntent(intent: Intent) {
+        val edgeName = intent.getStringExtra("open_pie_edge") ?: return
+        val editIdx = intent.getIntExtra("edit_pie_index", -1)
+        intent.removeExtra("open_pie_edge")
+        intent.removeExtra("edit_pie_index")
+        runCatching { EdgeSide.valueOf(edgeName) }.getOrNull()?.let { side ->
+            selectedEdge = side
+            navTab = 1
+            if (editIdx >= 0) {
+                mainHandler.post {
+                    val z = repository.getConfig().zoneFor(selectedEdge)
+                    val target = z.pieSlices.getOrNull(editIdx) ?: return@post
+                    showActionPickerDialog("${z.side.displayName} • Choose Action") { action ->
+                        repository.updateConfig { c ->
+                            val curZ = c.zoneFor(selectedEdge)
+                            c.withZone(curZ.copy(pieSlices = curZ.pieSlices.map {
+                                if (it.id == target.id) it.copy(action = action, customLabel = null) else it
+                            }))
+                        }
+                        renderTab()
+                    }
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -684,7 +719,7 @@ class MainActivity : Activity() {
         previewCard.addView(sectionTitle("${zone.side.displayName} Pie (Tap a slice)"))
         val innerCountInit = zone.innerArcCount.coerceIn(1, slices.size.coerceAtLeast(1))
         val outerCountInit = (slices.size - innerCountInit).coerceAtLeast(0)
-        val piePreview = InteractivePiePreviewView(this, slices, innerCountInit, cfg.pieScale, cfg.pieShowLabels) { idx ->
+        val piePreview = InteractivePiePreviewView(this, slices, innerCountInit, cfg.pieScale, cfg.pieIconSizeScale, cfg.pieArcSpread, cfg.pieRingGapScale) { idx ->
             if (idx in slices.indices) {
                 val target = slices[idx]
                 showActionPickerDialog("${zone.side.displayName} • Edit Icon") { action ->
@@ -728,13 +763,31 @@ class MainActivity : Activity() {
                 c.withZone(z.copy(pieSlices = updated, innerArcCount = curInner))
             }
         }
-        addSeekRow(sizeCard, "Pie Scale", 75, 135, (cfg.pieScale * 100).roundToInt(), "%") { pct ->
+        addSeekRow(sizeCard, "Overall Scale", 75, 135, (cfg.pieScale * 100).roundToInt(), "%") { pct ->
             val scale = pct / 100f
-            piePreview.updateAppearance(scale, repository.getConfig().pieShowLabels)
+            val cur = repository.getConfig()
+            piePreview.updateAppearance(scale, cur.pieIconSizeScale, cur.pieArcSpread, cur.pieRingGapScale)
             repository.updateConfig { it.copy(pieScale = scale) }
         }
-        addSwitchRow(sizeCard, "Show Slice Labels", cfg.pieShowLabels) { show ->
-            piePreview.updateAppearance(repository.getConfig().pieScale, show)
+        addSeekRow(sizeCard, "Icon Size", 65, 150, (cfg.pieIconSizeScale * 100).roundToInt(), "%") { pct ->
+            val iconScale = pct / 100f
+            val cur = repository.getConfig()
+            piePreview.updateAppearance(cur.pieScale, iconScale, cur.pieArcSpread, cur.pieRingGapScale)
+            repository.updateConfig { it.copy(pieIconSizeScale = iconScale) }
+        }
+        addSeekRow(sizeCard, "Icon Closeness in Arc", 45, 125, (cfg.pieArcSpread * 100).roundToInt(), "%") { pct ->
+            val spread = pct / 100f
+            val cur = repository.getConfig()
+            piePreview.updateAppearance(cur.pieScale, cur.pieIconSizeScale, spread, cur.pieRingGapScale)
+            repository.updateConfig { it.copy(pieArcSpread = spread) }
+        }
+        addSeekRow(sizeCard, "Arc-to-Arc Distance", 50, 160, (cfg.pieRingGapScale * 100).roundToInt(), "%") { pct ->
+            val gap = pct / 100f
+            val cur = repository.getConfig()
+            piePreview.updateAppearance(cur.pieScale, cur.pieIconSizeScale, cur.pieArcSpread, gap)
+            repository.updateConfig { it.copy(pieRingGapScale = gap) }
+        }
+        addSwitchRow(sizeCard, "Show Hover Label Pill", cfg.pieShowLabels) { show ->
             repository.updateConfig { it.copy(pieShowLabels = show) }
         }
         body.addView(sizeCard)
@@ -1610,7 +1663,9 @@ class MainActivity : Activity() {
         private var slices: List<PieSliceItem>,
         private var innerArcCount: Int,
         private var pieScale: Float,
-        private var showLabels: Boolean,
+        private var iconSizeScale: Float,
+        private var arcSpread: Float,
+        private var ringGapScale: Float,
         private val onSliceTap: (Int) -> Unit
     ) : View(context) {
 
@@ -1638,9 +1693,11 @@ class MainActivity : Activity() {
         private val rect = RectF()
         private var selectedIdx = if (slices.size > 4) 4 else 0
 
-        fun updateAppearance(scale: Float, labels: Boolean) {
+        fun updateAppearance(scale: Float, iconScale: Float, spread: Float, gap: Float) {
             pieScale = scale
-            showLabels = labels
+            iconSizeScale = iconScale
+            arcSpread = spread
+            ringGapScale = gap
             invalidate()
         }
 
@@ -1660,8 +1717,8 @@ class MainActivity : Activity() {
             val cx = width - 20f
             val cy = height / 2f
             val maxR = height * 0.44f
-            val outerR = (height * 0.38f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f)).coerceAtMost(maxR)
-            val innerR = outerR * 0.60f
+            val innerR = (height * 0.23f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f))
+            val outerR = (innerR + (height * 0.16f * ringGapScale.coerceIn(0.50f, 1.60f))).coerceAtMost(maxR)
 
             val innerCount = innerArcCount.coerceIn(1, n)
             val outerCount = (n - innerCount).coerceAtLeast(0)
@@ -1682,8 +1739,10 @@ class MainActivity : Activity() {
                     ys[startIdx + k] = cy + (sin(rad) * radius).toFloat()
                 }
             }
-            fillArc(0, innerCount, innerR, 16f, 164f)
-            fillArc(innerCount, outerCount, outerR, 10f, 170f)
+            val innerHalf = 74f * arcSpread.coerceIn(0.45f, 1.25f)
+            val outerHalf = (80f * arcSpread.coerceIn(0.45f, 1.25f)).coerceAtMost(86f)
+            fillArc(0, innerCount, innerR, 90f - innerHalf, 90f + innerHalf)
+            fillArc(innerCount, outerCount, outerR, 90f - outerHalf, 90f + outerHalf)
             return xs to ys
         }
 
@@ -1693,7 +1752,7 @@ class MainActivity : Activity() {
             if (slices.isEmpty()) return
 
             val (xs, ys) = computeCenters()
-            val badgeR = (height * 0.058f).coerceIn(18f, 34f)
+            val badgeR = (height * 0.055f * iconSizeScale.coerceIn(0.65f, 1.50f)).coerceIn(14f, 44f)
             for (i in slices.indices) {
                 val isNone = slices[i].action.type == ActionType.NONE
                 val isSel = i == selectedIdx

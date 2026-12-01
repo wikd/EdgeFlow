@@ -71,6 +71,9 @@ class ConfigRepository private constructor(context: Context) {
         put("rightZone", zoneToJson(cfg.rightZone))
         put("bottomZone", zoneToJson(cfg.bottomZone))
         put("pieScale", cfg.pieScale.toDouble())
+        put("pieIconSizeScale", cfg.pieIconSizeScale.toDouble())
+        put("pieArcSpread", cfg.pieArcSpread.toDouble())
+        put("pieRingGapScale", cfg.pieRingGapScale.toDouble())
         put("pieShowLabels", cfg.pieShowLabels)
         put("hideTriggerZones", cfg.hideTriggerZones)
         put("fuzzyAppSearch", cfg.fuzzyAppSearch)
@@ -97,6 +100,9 @@ class ConfigRepository private constructor(context: Context) {
             val right = zoneFromJson(root.optJSONObject("rightZone"), EdgeSide.RIGHT, legacySlices)
             val bottom = zoneFromJson(root.optJSONObject("bottomZone"), EdgeSide.BOTTOM, legacySlices)
             val pieScale = root.optDouble("pieScale", 1.0).toFloat().coerceIn(0.75f, 1.35f)
+            val pieIconSizeScale = root.optDouble("pieIconSizeScale", 1.0).toFloat().coerceIn(0.65f, 1.50f)
+            val pieArcSpread = root.optDouble("pieArcSpread", 1.0).toFloat().coerceIn(0.45f, 1.25f)
+            val pieRingGapScale = root.optDouble("pieRingGapScale", 1.0).toFloat().coerceIn(0.50f, 1.60f)
             val pieShowLabels = root.optBoolean("pieShowLabels", true)
             val hideTriggerZones = root.optBoolean("hideTriggerZones", false)
             val fuzzyAppSearch = root.optBoolean("fuzzyAppSearch", true)
@@ -110,6 +116,9 @@ class ConfigRepository private constructor(context: Context) {
                 rightZone = right,
                 bottomZone = bottom,
                 pieScale = pieScale,
+                pieIconSizeScale = pieIconSizeScale,
+                pieArcSpread = pieArcSpread,
+                pieRingGapScale = pieRingGapScale,
                 pieShowLabels = pieShowLabels,
                 hideTriggerZones = hideTriggerZones,
                 fuzzyAppSearch = fuzzyAppSearch,

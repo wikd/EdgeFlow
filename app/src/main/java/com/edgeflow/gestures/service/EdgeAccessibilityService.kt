@@ -105,11 +105,20 @@ class EdgeAccessibilityService : AccessibilityService() {
         configRepository = ConfigRepository.getInstance(this)
         sliderHudOverlay = SliderHudOverlay(this, windowManager)
         flowRecentsOverlay = FlowRecentsOverlay(this, windowManager)
-        pieMenuOverlay = PieMenuOverlay(this, windowManager) { action, rx, ry ->
+        pieMenuOverlay = PieMenuOverlay(this, windowManager) { action, slotIdx, rx, ry ->
             if (currentConfig.zoneFor(activePieSide).hapticEnabled) {
                 vibrator.vibrate(hapticEffect)
             }
-            executeAction(activePieSide, action, rx, ry)
+            if (action.type == ActionType.NONE && slotIdx >= 0) {
+                val intent = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    putExtra("open_pie_edge", activePieSide.name)
+                    putExtra("edit_pie_index", slotIdx)
+                }
+                runCatching { startActivity(intent) }
+            } else {
+                executeAction(activePieSide, action, rx, ry)
+            }
         }
 
         configRepository.addListener(configListener)
@@ -480,6 +489,9 @@ class EdgeAccessibilityService : AccessibilityService() {
                     slices = currentConfig.zoneFor(side).pieSlices,
                     innerArcCount = currentConfig.zoneFor(side).innerArcCount,
                     pieScale = currentConfig.pieScale,
+                    iconSizeScale = currentConfig.pieIconSizeScale,
+                    arcSpread = currentConfig.pieArcSpread,
+                    ringGapScale = currentConfig.pieRingGapScale,
                     showLabels = currentConfig.pieShowLabels,
                     anchorX = cx,
                     anchorY = cy,

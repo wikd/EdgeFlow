@@ -26,7 +26,7 @@ import kotlin.math.sin
 class PieMenuOverlay(
     private val context: Context,
     private val windowManager: WindowManager,
-    private val onActionSelected: (GestureAction, Float, Float) -> Unit
+    private val onActionSelected: (GestureAction, Int, Float, Float) -> Unit
 ) {
     private var pieView: FloatingArcIconView? = null
     private var isAdded = false
@@ -49,6 +49,9 @@ class PieMenuOverlay(
         slices: List<PieSliceItem>,
         innerArcCount: Int,
         pieScale: Float,
+        iconSizeScale: Float,
+        arcSpread: Float,
+        ringGapScale: Float,
         showLabels: Boolean,
         anchorX: Float,
         anchorY: Float,
@@ -57,14 +60,17 @@ class PieMenuOverlay(
     ) {
         if (slices.isEmpty()) return
 
-        val view = pieView ?: FloatingArcIconView(context) { action, rx, ry ->
+        val view = pieView ?: FloatingArcIconView(context) { action, idx, rx, ry ->
             dismiss()
-            if (action != null && action.type != ActionType.NONE) {
-                onActionSelected(action, rx, ry)
+            if (action != null) {
+                onActionSelected(action, idx, rx, ry)
             }
         }.also { pieView = it }
 
-        view.bind(side, slices, innerArcCount, pieScale, showLabels, anchorX, anchorY, screenWidth, screenHeight)
+        view.bind(
+            side, slices, innerArcCount, pieScale, iconSizeScale, arcSpread, ringGapScale,
+            showLabels, anchorX, anchorY, screenWidth, screenHeight
+        )
         view.visibility = View.VISIBLE
 
         if (!isAdded) {
@@ -87,11 +93,12 @@ class PieMenuOverlay(
         if (isShowing) {
             val view = pieView
             val chosen = view?.getSelectedAction()
+            val idx = view?.getSelectedIndex() ?: -1
             val rx = view?.lastPointerX() ?: 0f
             val ry = view?.lastPointerY() ?: 0f
             dismiss()
-            if (chosen != null && chosen.type != ActionType.NONE) {
-                onActionSelected(chosen, rx, ry)
+            if (chosen != null) {
+                onActionSelected(chosen, idx, rx, ry)
             }
         }
     }
@@ -117,7 +124,7 @@ class PieMenuOverlay(
     @SuppressLint("ViewConstructor")
     private class FloatingArcIconView(
         context: Context,
-        private val onSelect: (GestureAction?, Float, Float) -> Unit
+        private val onSelect: (GestureAction?, Int, Float, Float) -> Unit
     ) : View(context) {
 
         private val density = resources.displayMetrics.density
@@ -197,6 +204,9 @@ class PieMenuOverlay(
             newSlices: List<PieSliceItem>,
             innerArcCount: Int,
             pieScale: Float,
+            iconSizeScale: Float,
+            arcSpread: Float,
+            ringGapScale: Float,
             newShowLabels: Boolean,
             rawAnchorX: Float,
             rawAnchorY: Float,
@@ -210,10 +220,13 @@ class PieMenuOverlay(
             pointerY = rawAnchorY
 
             val scale = pieScale.coerceIn(0.75f, 1.35f)
+            val iconScale = iconSizeScale.coerceIn(0.65f, 1.50f)
+            val gapScale = ringGapScale.coerceIn(0.50f, 1.60f)
+            val spread = arcSpread.coerceIn(0.45f, 1.25f)
             innerArcRadius = 112f * density * scale
-            outerArcRadius = 186f * density * scale
-            badgeRadius = 19f * density * scale
-            hitRadiusPx = 34f * density * scale
+            outerArcRadius = innerArcRadius + (74f * density * scale * gapScale)
+            badgeRadius = 19f * density * scale * iconScale
+            hitRadiusPx = 34f * density * scale * iconScale.coerceAtLeast(0.85f)
             maxRenderRadius = outerArcRadius + badgeRadius + 14f * density
 
             val margin = maxRenderRadius + 8f * density
@@ -249,14 +262,14 @@ class PieMenuOverlay(
             itemX = FloatArray(total)
             itemY = FloatArray(total)
 
-            // Distribute inner arc icons cleanly along C-curve (16deg..164deg)
-            placeArcIcons(0, innerCount, innerArcRadius, 16f, 164f)
-            // Distribute outer arc icons cleanly along wider C-curve (10deg..170deg)
+            val innerHalf = 74f * spread
+            placeArcIcons(0, innerCount, innerArcRadius, 90f - innerHalf, 90f + innerHalf)
             if (outerCount > 0) {
-                placeArcIcons(innerCount, outerCount, outerArcRadius, 10f, 170f)
+                val outerHalf = (80f * spread).coerceAtMost(86f)
+                placeArcIcons(innerCount, outerCount, outerArcRadius, 90f - outerHalf, 90f + outerHalf)
             }
 
-            val newKey = "${side.name}|$scale|$innerCount|$outerCount|${fullLabels.joinToString(",")}|${actionTypes.joinToString(",")}"
+            val newKey = "${side.name}|$scale|$iconScale|$gapScale|$spread|$innerCount|$outerCount|${fullLabels.joinToString(",")}|${actionTypes.joinToString(",")}"
             cacheLeft = centerX - maxRenderRadius
             cacheTop = centerY - maxRenderRadius
             if (newKey != cacheKey || cachedBitmap == null) {
@@ -329,6 +342,8 @@ class PieMenuOverlay(
                 invalidate()
             }
         }
+
+        fun getSelectedIndex(): Int = selectedIndex
 
         fun getSelectedAction(): GestureAction? {
             return if (selectedIndex in slices.indices) slices[selectedIndex].action else null
@@ -521,7 +536,7 @@ class PieMenuOverlay(
                 MotionEvent.ACTION_DOWN -> {
                     updatePointer(event.x, event.y)
                     if (selectedIndex == -1) {
-                        onSelect(null, pointerX, pointerY)
+                        onSelect(null, -1, pointerX, pointerY)
                     }
                     return true
                 }
@@ -530,11 +545,11 @@ class PieMenuOverlay(
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
-                    onSelect(getSelectedAction(), pointerX, pointerY)
+                    onSelect(getSelectedAction(), selectedIndex, pointerX, pointerY)
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    onSelect(null, pointerX, pointerY)
+                    onSelect(null, -1, pointerX, pointerY)
                     return true
                 }
             }

@@ -173,6 +173,9 @@ data class AppConfig(
         offsetPercent = 50
     ),
     val pieScale: Float = 1.0f,
+    val pieIconSizeScale: Float = 1.0f,
+    val pieArcSpread: Float = 1.0f,
+    val pieRingGapScale: Float = 1.0f,
     val pieShowLabels: Boolean = true,
     val hideTriggerZones: Boolean = false,
     val fuzzyAppSearch: Boolean = true,
