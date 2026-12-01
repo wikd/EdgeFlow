@@ -156,55 +156,55 @@ class PieMenuOverlay(
         private var cacheKey = ""
 
         private val backdropPaint = Paint().apply {
-            color = Color.argb(110, 4, 8, 16)
+            color = Color.argb(45, 0, 0, 0)
         }
         private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(42, 180, 210, 245)
+            color = Color.TRANSPARENT
             style = Paint.Style.FILL
         }
         private val haloBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(75, 220, 235, 255)
+            color = Color.TRANSPARENT
             style = Paint.Style.STROKE
-            strokeWidth = 1f * density
+            strokeWidth = 0f
         }
         private val innerSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(232, 27, 33, 44)
+            color = Color.argb(198, 34, 40, 50)
             style = Paint.Style.FILL
         }
         private val outerSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(226, 20, 25, 34)
+            color = Color.argb(182, 46, 53, 66)
             style = Paint.Style.FILL
         }
         private val selectedSlicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(250, 126, 211, 255)
+            color = Color.argb(238, 174, 224, 255)
             style = Paint.Style.FILL
         }
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(95, 210, 225, 245)
+            color = Color.argb(85, 255, 255, 255)
             style = Paint.Style.STROKE
-            strokeWidth = 1.2f * density
+            strokeWidth = 0.9f * density
         }
         private val hubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(242, 16, 20, 28)
+            color = Color.argb(135, 18, 22, 28)
             style = Paint.Style.FILL
         }
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = Color.argb(235, 255, 255, 255)
             textAlign = Paint.Align.CENTER
             textSize = 9.5f * resources.displayMetrics.scaledDensity
         }
         private val selectedLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(12, 22, 36)
+            color = Color.rgb(12, 20, 32)
             textAlign = Paint.Align.CENTER
             textSize = 9.5f * resources.displayMetrics.scaledDensity
             isFakeBoldText = true
         }
         private val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(126, 211, 255)
+            color = Color.argb(215, 28, 34, 44)
             style = Paint.Style.FILL
         }
         private val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(10, 18, 30)
+            color = Color.WHITE
             textAlign = Paint.Align.CENTER
             textSize = 13f * resources.displayMetrics.scaledDensity
             isFakeBoldText = true
