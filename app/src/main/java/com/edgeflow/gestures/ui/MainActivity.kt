@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private val bgExecutor = Executors.newSingleThreadExecutor()
 
     private var cachedApps: List<InstalledApp> = emptyList()
+    private var onAppsLoadedCallback: ((List<InstalledApp>) -> Unit)? = null
     private val appIconCache = mutableMapOf<String, Drawable>()
     private var pendingShortcutCallback: ((GestureAction) -> Unit)? = null
     private var pendingShortcutAppLabel: String? = null
@@ -218,7 +219,10 @@ class MainActivity : Activity() {
                 }
                 .distinctBy { it.packageName }
                 .sortedBy { it.label.lowercase() }
-            mainHandler.post { cachedApps = apps }
+            mainHandler.post {
+                cachedApps = apps
+                onAppsLoadedCallback?.invoke(apps)
+            }
         }
     }
 
@@ -467,6 +471,9 @@ class MainActivity : Activity() {
         ActionType.POWER_DIALOG -> "⏻"
         ActionType.SPLIT_SCREEN -> "◫"
         ActionType.TOGGLE_FLASHLIGHT -> "⚡"
+        ActionType.TAKE_SCREENSHOT -> "📷"
+        ActionType.TOGGLE_WIFI -> "📶"
+        ActionType.TOGGLE_BLUETOOTH -> "ᛒ"
         ActionType.SET_MEDIA_VOLUME -> "🔊"
         ActionType.KILL_FOREGROUND_APP -> "✕"
         ActionType.APP_SEARCH -> "🔍"
@@ -769,7 +776,7 @@ class MainActivity : Activity() {
             piePreview.updateAppearance(scale, cur.pieIconSizeScale, cur.pieArcSpread, cur.pieRingGapScale)
             repository.updateConfig { it.copy(pieScale = scale) }
         }
-        addSeekRow(sizeCard, "Icon Size", 65, 150, (cfg.pieIconSizeScale * 100).roundToInt(), "%") { pct ->
+        addSeekRow(sizeCard, "Icon Size", 60, 140, (cfg.pieIconSizeScale * 100).roundToInt(), "%") { pct ->
             val iconScale = pct / 100f
             val cur = repository.getConfig()
             piePreview.updateAppearance(cur.pieScale, iconScale, cur.pieArcSpread, cur.pieRingGapScale)
@@ -1197,7 +1204,35 @@ class MainActivity : Activity() {
         }
         root.addView(searchInput)
 
-        val quickActions = ActionType.entries.filter { it != ActionType.LAUNCH_APP && it != ActionType.NONE }
+        val modeBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(8))
+        }
+        fun modePill(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+            text = label
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(colorBlue)
+            background = roundedBg(colorBlueDim, 50, colorBlue, 1)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener { onClick() }
+        }
+        modeBar.addView(modePill("Shortcuts") {
+            dialog.dismiss()
+            showShortcutPickerDialog(onSelect)
+        })
+        modeBar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(dp(8), 1) })
+        modeBar.addView(modePill("Activities") {
+            dialog.dismiss()
+            showActivityAppPickerDialog(onSelect)
+        })
+        root.addView(modeBar)
+
+        val quickActions = ActionType.entries.filter {
+            it != ActionType.LAUNCH_APP && it != ActionType.LAUNCH_ACTIVITY && it != ActionType.LAUNCH_SHORTCUT && it != ActionType.NONE
+        }
 
         val listView = ListView(this).apply {
             divider = ColorDrawable(Color.TRANSPARENT)
@@ -1213,6 +1248,8 @@ class MainActivity : Activity() {
             onSelect(action)
         }
         listView.adapter = adapter
+        onAppsLoadedCallback = { apps -> adapter.updateApps(apps) }
+        dialog.setOnDismissListener { onAppsLoadedCallback = null }
 
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -1240,9 +1277,14 @@ class MainActivity : Activity() {
     private inner class PickerAdapter(
         private val ctx: Context,
         private val allActions: List<ActionType>,
-        private val allApps: List<InstalledApp>,
+        private var allApps: List<InstalledApp>,
         private val onPick: (GestureAction) -> Unit
     ) : BaseAdapter() {
+        private var lastQuery = ""
+        fun updateApps(apps: List<InstalledApp>) {
+            allApps = apps
+            filter(lastQuery)
+        }
 
         private val rows = mutableListOf<PickerRowItem>()
 
@@ -1251,6 +1293,7 @@ class MainActivity : Activity() {
         }
 
         fun filter(query: String) {
+            lastQuery = query
             rows.clear()
             val q = query.trim()
             val matchedActions = if (q.isEmpty()) allActions else allActions.filter {
@@ -1714,11 +1757,13 @@ class MainActivity : Activity() {
             val ys = FloatArray(n)
             if (n == 0) return xs to ys
 
-            val cx = width - 20f
+            val cx = width - 24f
             val cy = height / 2f
-            val maxR = height * 0.44f
-            val innerR = (height * 0.23f * (pieScale.coerceIn(0.75f, 1.35f) / 1.15f))
-            val outerR = (innerR + (height * 0.16f * ringGapScale.coerceIn(0.50f, 1.60f))).coerceAtMost(maxR)
+            val scale = pieScale.coerceIn(0.75f, 1.35f)
+            val gap = ringGapScale.coerceIn(0.50f, 1.60f)
+            val unit = height / 520f
+            val innerR = 112f * unit * scale
+            val outerR = (innerR + 74f * unit * scale * gap).coerceAtMost(height * 0.44f)
 
             val innerCount = innerArcCount.coerceIn(1, n)
             val outerCount = (n - innerCount).coerceAtLeast(0)
@@ -1752,7 +1797,7 @@ class MainActivity : Activity() {
             if (slices.isEmpty()) return
 
             val (xs, ys) = computeCenters()
-            val badgeR = (height * 0.055f * iconSizeScale.coerceIn(0.65f, 1.50f)).coerceIn(14f, 44f)
+            val badgeR = (26.6f * (height / 520f) * pieScale.coerceIn(0.75f, 1.35f) * iconSizeScale.coerceIn(0.60f, 1.40f)).coerceIn(12f, 48f)
             for (i in slices.indices) {
                 val isNone = slices[i].action.type == ActionType.NONE
                 val isSel = i == selectedIdx

@@ -32,6 +32,9 @@ enum class ActionType(val displayName: String) {
     POWER_DIALOG("Power Menu"),
     SPLIT_SCREEN("Split Screen"),
     TOGGLE_FLASHLIGHT("Toggle Flashlight"),
+    TAKE_SCREENSHOT("Screenshot"),
+    TOGGLE_WIFI("Toggle Wi-Fi"),
+    TOGGLE_BLUETOOTH("Toggle Bluetooth"),
     SET_MEDIA_VOLUME("Set Media Volume"),
     KILL_FOREGROUND_APP("Kill Foreground App"),
     APP_SEARCH("App Search"),
@@ -84,6 +87,9 @@ data class PieSliceItem(
             ActionType.OPEN_EDGEFLOW -> "EdgeFlow"
             ActionType.QUICK_SETTINGS -> "Settings"
             ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
+            ActionType.TAKE_SCREENSHOT -> "Screenshot"
+            ActionType.TOGGLE_WIFI -> "Wi-Fi"
+            ActionType.TOGGLE_BLUETOOTH -> "Bluetooth"
             ActionType.KILL_FOREGROUND_APP -> "Kill App"
             ActionType.NOTIFICATIONS -> "Notify"
             ActionType.PREVIOUS_APP -> "Prev App"

@@ -435,6 +435,19 @@ class EdgeAccessibilityService : AccessibilityService() {
                 handler.removeCallbacks(secondRecentsRunnable)
                 handler.postDelayed(secondRecentsRunnable, 110L)
             }
+            ActionType.TAKE_SCREENSHOT -> performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+            ActionType.TOGGLE_WIFI -> {
+                val intent = Intent(Settings.Panel.ACTION_WIFI).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { startActivity(intent) }
+            }
+            ActionType.TOGGLE_BLUETOOTH -> {
+                val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { startActivity(intent) }
+            }
             ActionType.TOGGLE_FLASHLIGHT -> {
                 val id = torchCameraId ?: return
                 runCatching {

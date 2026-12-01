@@ -132,7 +132,7 @@ class PieMenuOverlay(
         private var outerArcRadius = 186f * density
         private var maxRenderRadius = 225f * density
         private var hitRadiusPx = 34f * density
-        private var badgeRadius = 19f * density
+        private var badgeRadius = 26.6f * density
 
         private var centerX = 0f
         private var centerY = 0f
@@ -220,12 +220,12 @@ class PieMenuOverlay(
             pointerY = rawAnchorY
 
             val scale = pieScale.coerceIn(0.75f, 1.35f)
-            val iconScale = iconSizeScale.coerceIn(0.65f, 1.50f)
+            val iconScale = iconSizeScale.coerceIn(0.60f, 1.40f)
             val gapScale = ringGapScale.coerceIn(0.50f, 1.60f)
             val spread = arcSpread.coerceIn(0.45f, 1.25f)
             innerArcRadius = 112f * density * scale
             outerArcRadius = innerArcRadius + (74f * density * scale * gapScale)
-            badgeRadius = 19f * density * scale * iconScale
+            badgeRadius = 26.6f * density * scale * iconScale
             hitRadiusPx = 34f * density * scale * iconScale.coerceAtLeast(0.85f)
             maxRenderRadius = outerArcRadius + badgeRadius + 14f * density
 
@@ -409,7 +409,7 @@ class PieMenuOverlay(
             cy: Float,
             scale: Float
         ) {
-            val r = 8.5f * density * scale
+            val r = 10.5f * density * scale
             iconPath.reset()
             when (type) {
                 ActionType.BACK -> {
@@ -471,6 +471,27 @@ class PieMenuOverlay(
                     iconPath.lineTo(cx + r * 0.55f, cy + r * 0.55f)
                     iconPath.moveTo(cx + r * 0.55f, cy - r * 0.55f)
                     iconPath.lineTo(cx - r * 0.55f, cy + r * 0.55f)
+                    canvas.drawPath(iconPath, iconPaint)
+                }
+                ActionType.TAKE_SCREENSHOT -> {
+                    iconRect.set(cx - r * 0.72f, cy - r * 0.52f, cx + r * 0.72f, cy + r * 0.52f)
+                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
+                    canvas.drawCircle(cx, cy, r * 0.28f, iconPaint)
+                }
+                ActionType.TOGGLE_WIFI -> {
+                    for (k in 1..3) {
+                        val wr = r * 0.28f * k
+                        iconRect.set(cx - wr, cy - wr + r * 0.25f, cx + wr, cy + wr + r * 0.25f)
+                        canvas.drawArc(iconRect, 225f, 90f, false, iconPaint)
+                    }
+                }
+                ActionType.TOGGLE_BLUETOOTH -> {
+                    iconPath.moveTo(cx - r * 0.35f, cy - r * 0.35f)
+                    iconPath.lineTo(cx + r * 0.35f, cy + r * 0.35f)
+                    iconPath.lineTo(cx, cy + r * 0.7f)
+                    iconPath.lineTo(cx, cy - r * 0.7f)
+                    iconPath.lineTo(cx + r * 0.35f, cy - r * 0.35f)
+                    iconPath.lineTo(cx - r * 0.35f, cy + r * 0.35f)
                     canvas.drawPath(iconPath, iconPaint)
                 }
                 ActionType.SET_MEDIA_VOLUME -> {
