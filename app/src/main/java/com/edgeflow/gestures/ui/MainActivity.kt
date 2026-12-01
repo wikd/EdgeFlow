@@ -5,6 +5,9 @@ import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -27,6 +30,7 @@ import android.view.Window
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
@@ -61,6 +65,11 @@ class MainActivity : Activity() {
     private val bgExecutor = Executors.newSingleThreadExecutor()
 
     private var cachedApps: List<InstalledApp> = emptyList()
+    private val appIconCache = mutableMapOf<String, Drawable>()
+    private var pendingShortcutCallback: ((GestureAction) -> Unit)? = null
+    private var pendingShortcutAppLabel: String? = null
+    private var pendingShortcutPkg: String? = null
+    private val reqCreateShortcut = 4091
     private var navTab = 0
     private var selectedEdge = EdgeSide.RIGHT
 
@@ -104,6 +113,30 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updateStatusPill()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == reqCreateShortcut && resultCode == RESULT_OK && data != null) {
+            @Suppress("DEPRECATION")
+            val shortcutIntent = data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT)
+            @Suppress("DEPRECATION")
+            val shortcutName = data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME)
+                ?.takeIf { it.isNotBlank() } ?: pendingShortcutAppLabel ?: "Shortcut"
+            if (shortcutIntent != null) {
+                val uri = shortcutIntent.toUri(Intent.URI_INTENT_SCHEME)
+                pendingShortcutCallback?.invoke(
+                    GestureAction(
+                        type = ActionType.LAUNCH_SHORTCUT,
+                        packageName = pendingShortcutPkg,
+                        appLabel = shortcutName,
+                        shortcutUri = uri
+                    )
+                )
+            }
+            pendingShortcutCallback = null
+        }
     }
 
     override fun onDestroy() {
@@ -338,13 +371,50 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
+        val thumbColors = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(Color.WHITE, Color.parseColor("#CBD5E1"))
+        )
+        val trackColors = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(colorBlue, Color.parseColor("#334155"))
+        )
         val sw = Switch(this).apply {
             isChecked = checked
+            thumbTintList = thumbColors
+            trackTintList = trackColors
             setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked) }
         }
         row.addView(lbl)
         row.addView(sw)
         parent.addView(row)
+    }
+
+    private fun getAppIconDrawable(pkg: String?): Drawable? {
+        if (pkg.isNullOrBlank()) return null
+        return appIconCache[pkg] ?: runCatching {
+            packageManager.getApplicationIcon(pkg).also { appIconCache[pkg] = it }
+        }.getOrNull()
+    }
+
+    private fun symbolForAction(type: ActionType): String = when (type) {
+        ActionType.BACK -> "←"
+        ActionType.HOME -> "⌂"
+        ActionType.RECENTS -> "▢"
+        ActionType.PREVIOUS_APP -> "⇄"
+        ActionType.NOTIFICATIONS -> "🔔"
+        ActionType.QUICK_SETTINGS -> "⚙"
+        ActionType.LOCK_SCREEN -> "🔒"
+        ActionType.POWER_DIALOG -> "⏻"
+        ActionType.SPLIT_SCREEN -> "◫"
+        ActionType.TOGGLE_FLASHLIGHT -> "⚡"
+        ActionType.SET_MEDIA_VOLUME -> "🔊"
+        ActionType.KILL_FOREGROUND_APP -> "✕"
+        ActionType.OPEN_PIE_MENU -> "◔"
+        ActionType.LAUNCH_ACTIVITY -> "▤"
+        ActionType.LAUNCH_SHORTCUT -> "★"
+        ActionType.LAUNCH_APP -> "▶"
+        ActionType.NONE -> "•"
     }
 
     private fun gestureLabelFor(side: EdgeSide, gesture: GestureType): String {
@@ -507,6 +577,20 @@ class MainActivity : Activity() {
                 textSize = 14f
                 setTextColor(Color.WHITE)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val appIcon = getAppIconDrawable(action.packageName)
+            if (appIcon != null) {
+                pill.addView(ImageView(this).apply {
+                    setImageDrawable(appIcon)
+                    layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(8) }
+                })
+            } else if (action.type != ActionType.NONE) {
+                pill.addView(TextView(this).apply {
+                    text = symbolForAction(action.type)
+                    textSize = 14f
+                    setTextColor(colorBlue)
+                    setPadding(0, 0, dp(8), 0)
+                })
             }
             val aLabel = TextView(this).apply {
                 text = action.summary()
@@ -673,6 +757,20 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(8) }
+        }
+        val pieIcon = getAppIconDrawable(slice.action.packageName)
+        if (pieIcon != null) {
+            row.addView(ImageView(this).apply {
+                setImageDrawable(pieIcon)
+                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(10) }
+            })
+        } else {
+            row.addView(TextView(this).apply {
+                text = symbolForAction(slice.action.type)
+                textSize = 15f
+                setTextColor(colorBlue)
+                setPadding(0, 0, dp(10), 0)
+            })
         }
         val title = TextView(this).apply {
             text = slice.displayLabel()
@@ -1040,14 +1138,21 @@ class MainActivity : Activity() {
                 is PickerRowItem.ActionPair -> LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
                     fun pill(type: ActionType): TextView = TextView(ctx).apply {
-                        text = type.displayName
-                        textSize = 12.5f
+                        text = "${symbolForAction(type)}  ${type.displayName}"
+                        textSize = 12f
                         setTextColor(Color.WHITE)
                         gravity = Gravity.CENTER
                         background = roundedBg(colorPill, 50, colorBlue, 1)
-                        setPadding(dp(10), dp(10), dp(10), dp(10))
+                        setPadding(dp(8), dp(10), dp(8), dp(10))
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                        setOnClickListener { onPick(GestureAction(type = type)) }
+                        setOnClickListener {
+                            when (type) {
+                                ActionType.SET_MEDIA_VOLUME -> showVolumePickerDialog(onPick)
+                                ActionType.LAUNCH_ACTIVITY -> showActivityAppPickerDialog(onPick)
+                                ActionType.LAUNCH_SHORTCUT -> showShortcutPickerDialog(onPick)
+                                else -> onPick(GestureAction(type = type))
+                            }
+                        }
                     }
                     addView(pill(item.left))
                     addView(View(ctx).apply { layoutParams = LinearLayout.LayoutParams(dp(8), 1) })
@@ -1070,13 +1175,9 @@ class MainActivity : Activity() {
                             )
                         )
                     }
-                    val badge = TextView(ctx).apply {
-                        text = item.app.label.take(1).uppercase()
-                        textSize = 13f
-                        typeface = Typeface.DEFAULT_BOLD
-                        gravity = Gravity.CENTER
-                        setTextColor(colorBlue)
-                        background = roundedBg(colorBlueDim, 50)
+                    val iconView = ImageView(ctx).apply {
+                        val icon = getAppIconDrawable(item.app.packageName)
+                        if (icon != null) setImageDrawable(icon)
                         layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
                     }
                     val infoCol = LinearLayout(ctx).apply {
@@ -1096,11 +1197,257 @@ class MainActivity : Activity() {
                         setTextColor(colorMuted)
                         maxLines = 1
                     })
-                    addView(badge)
+                    addView(iconView)
                     addView(infoCol)
                 }
             }
         }
+    }
+
+    private fun showVolumePickerDialog(onPick: (GestureAction) -> Unit) {
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(colorCard, 20, colorBorder, 1)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        card.addView(sectionTitle("Set Media Volume Level"))
+        var selectedPct = 50
+        addSeekRow(card, "Target Volume", 0, 100, 50, "%") { pct -> selectedPct = pct }
+
+        val presets = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, dp(12))
+        }
+        listOf(0, 25, 50, 75, 100).forEachIndexed { idx, p ->
+            presets.addView(TextView(this).apply {
+                text = if (p == 0) "Mute" else "$p%"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(colorBlue)
+                background = roundedBg(colorPill, 50, colorBorder, 1)
+                setPadding(dp(6), dp(8), dp(6), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx > 0) leftMargin = dp(6)
+                }
+                setOnClickListener {
+                    dialog.dismiss()
+                    onPick(GestureAction(type = ActionType.SET_MEDIA_VOLUME, intValue = p))
+                }
+            })
+        }
+        card.addView(presets)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+        actions.addView(TextView(this).apply {
+            text = "Cancel"
+            setTextColor(colorMuted)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { dialog.dismiss() }
+        })
+        actions.addView(TextView(this).apply {
+            text = "Save"
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorBlue)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener {
+                dialog.dismiss()
+                onPick(GestureAction(type = ActionType.SET_MEDIA_VOLUME, intValue = selectedPct))
+            }
+        })
+        card.addView(actions)
+        dialog.setContentView(card)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88f).roundToInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
+    }
+
+    private fun showActivityAppPickerDialog(onPick: (GestureAction) -> Unit) {
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(colorCard, 22, colorBorder, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        root.addView(sectionTitle("Pick App for Activities"))
+        val listView = ListView(this).apply {
+            divider = ColorDrawable(Color.TRANSPARENT)
+            dividerHeight = dp(4)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.52f).roundToInt()
+            )
+        }
+        val apps = cachedApps
+        listView.adapter = object : BaseAdapter() {
+            override fun getCount() = apps.size
+            override fun getItem(p: Int) = apps[p]
+            override fun getItemId(p: Int) = p.toLong()
+            override fun getView(pos: Int, cv: View?, parent: ViewGroup?): View {
+                val app = apps[pos]
+                return LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(6), dp(8), dp(6), dp(8))
+                    setOnClickListener {
+                        dialog.dismiss()
+                        showExportedActivitiesDialog(app, onPick)
+                    }
+                    addView(ImageView(this@MainActivity).apply {
+                        getAppIconDrawable(app.packageName)?.let { setImageDrawable(it) }
+                        layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = app.label
+                        textSize = 14f
+                        setTextColor(Color.WHITE)
+                        setPadding(dp(12), 0, 0, 0)
+                    })
+                }
+            }
+        }
+        root.addView(listView)
+        dialog.setContentView(root)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).roundToInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
+    }
+
+    private fun showExportedActivitiesDialog(app: InstalledApp, onPick: (GestureAction) -> Unit) {
+        val pkgInfo = runCatching {
+            packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES)
+        }.getOrNull()
+        val activities = pkgInfo?.activities?.filter { it.exported } ?: emptyList()
+
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(colorCard, 22, colorBorder, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        root.addView(sectionTitle("${app.label} Activities (${activities.size})"))
+        val listView = ListView(this).apply {
+            divider = ColorDrawable(Color.TRANSPARENT)
+            dividerHeight = dp(4)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.52f).roundToInt()
+            )
+        }
+        listView.adapter = object : BaseAdapter() {
+            override fun getCount() = activities.size
+            override fun getItem(p: Int) = activities[p]
+            override fun getItemId(p: Int) = p.toLong()
+            override fun getView(pos: Int, cv: View?, parent: ViewGroup?): View {
+                val info = activities[pos]
+                val label = info.loadLabel(packageManager).toString().ifBlank { info.name.substringAfterLast('.') }
+                return LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = roundedBg(colorPill, 14, colorBorder, 1)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    setOnClickListener {
+                        dialog.dismiss()
+                        onPick(
+                            GestureAction(
+                                type = ActionType.LAUNCH_ACTIVITY,
+                                packageName = app.packageName,
+                                appLabel = label,
+                                activityName = info.name
+                            )
+                        )
+                    }
+                    addView(TextView(this@MainActivity).apply {
+                        text = label
+                        textSize = 14f
+                        setTextColor(Color.WHITE)
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = info.name.substringAfterLast('.')
+                        textSize = 11f
+                        setTextColor(colorMuted)
+                    })
+                }
+            }
+        }
+        root.addView(listView)
+        dialog.setContentView(root)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).roundToInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
+    }
+
+    private fun showShortcutPickerDialog(onPick: (GestureAction) -> Unit) {
+        val shortcutIntent = Intent(Intent.ACTION_CREATE_SHORTCUT)
+        val resolveList = packageManager.queryIntentActivities(shortcutIntent, PackageManager.MATCH_ALL)
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(colorCard, 22, colorBorder, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        root.addView(sectionTitle("Create App Shortcut (${resolveList.size})"))
+        val listView = ListView(this).apply {
+            divider = ColorDrawable(Color.TRANSPARENT)
+            dividerHeight = dp(4)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.52f).roundToInt()
+            )
+        }
+        listView.adapter = object : BaseAdapter() {
+            override fun getCount() = resolveList.size
+            override fun getItem(p: Int) = resolveList[p]
+            override fun getItemId(p: Int) = p.toLong()
+            override fun getView(pos: Int, cv: View?, parent: ViewGroup?): View {
+                val ri = resolveList[pos]
+                val label = ri.loadLabel(packageManager).toString()
+                val pkg = ri.activityInfo.packageName
+                return LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(6), dp(8), dp(6), dp(8))
+                    setOnClickListener {
+                        dialog.dismiss()
+                        pendingShortcutCallback = onPick
+                        pendingShortcutAppLabel = label
+                        pendingShortcutPkg = pkg
+                        val launch = Intent(Intent.ACTION_CREATE_SHORTCUT).apply {
+                            setClassName(pkg, ri.activityInfo.name)
+                        }
+                        @Suppress("DEPRECATION")
+                        runCatching { startActivityForResult(launch, reqCreateShortcut) }
+                    }
+                    addView(ImageView(this@MainActivity).apply {
+                        getAppIconDrawable(pkg)?.let { setImageDrawable(it) }
+                        layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = label
+                        textSize = 14f
+                        setTextColor(Color.WHITE)
+                        setPadding(dp(12), 0, 0, 0)
+                    })
+                }
+            }
+        }
+        root.addView(listView)
+        dialog.setContentView(root)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).roundToInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
     }
 
     private class EdgeZonePreviewView(

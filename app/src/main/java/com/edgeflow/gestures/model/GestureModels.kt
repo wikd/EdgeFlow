@@ -32,9 +32,12 @@ enum class ActionType(val displayName: String) {
     POWER_DIALOG("Power Menu"),
     SPLIT_SCREEN("Split Screen"),
     TOGGLE_FLASHLIGHT("Toggle Flashlight"),
+    SET_MEDIA_VOLUME("Set Media Volume"),
     KILL_FOREGROUND_APP("Kill Foreground App"),
     OPEN_PIE_MENU("Open Pie Menu"),
-    LAUNCH_APP("Launch App")
+    LAUNCH_APP("Launch App"),
+    LAUNCH_ACTIVITY("Launch Activity"),
+    LAUNCH_SHORTCUT("App Shortcut")
 }
 
 enum class SliderMode(val displayName: String) {
@@ -46,10 +49,16 @@ enum class SliderMode(val displayName: String) {
 data class GestureAction(
     val type: ActionType = ActionType.NONE,
     val packageName: String? = null,
-    val appLabel: String? = null
+    val appLabel: String? = null,
+    val activityName: String? = null,
+    val shortcutUri: String? = null,
+    val intValue: Int? = null
 ) {
     fun summary(): String = when (type) {
         ActionType.LAUNCH_APP -> appLabel?.let { "Open $it" } ?: "Launch App"
+        ActionType.LAUNCH_ACTIVITY -> appLabel?.let { "Activity: $it" } ?: "Launch Activity"
+        ActionType.LAUNCH_SHORTCUT -> appLabel?.let { "Shortcut: $it" } ?: "App Shortcut"
+        ActionType.SET_MEDIA_VOLUME -> "Media Vol ${intValue ?: 50}%"
         else -> type.displayName
     }
 }
@@ -63,7 +72,10 @@ data class PieSliceItem(
         val custom = customLabel?.trim()
         if (!custom.isNullOrEmpty()) return custom
         return when (action.type) {
-            ActionType.LAUNCH_APP -> action.appLabel ?: "App"
+            ActionType.LAUNCH_APP,
+            ActionType.LAUNCH_ACTIVITY,
+            ActionType.LAUNCH_SHORTCUT -> action.appLabel ?: "App"
+            ActionType.SET_MEDIA_VOLUME -> "Vol ${action.intValue ?: 50}%"
             ActionType.QUICK_SETTINGS -> "Settings"
             ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
             ActionType.KILL_FOREGROUND_APP -> "Kill App"

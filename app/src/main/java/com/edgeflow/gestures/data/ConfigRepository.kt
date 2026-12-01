@@ -183,6 +183,9 @@ class ConfigRepository private constructor(context: Context) {
         put("type", action.type.name)
         if (action.packageName != null) put("packageName", action.packageName)
         if (action.appLabel != null) put("appLabel", action.appLabel)
+        if (action.activityName != null) put("activityName", action.activityName)
+        if (action.shortcutUri != null) put("shortcutUri", action.shortcutUri)
+        if (action.intValue != null) put("intValue", action.intValue)
     }
 
     private fun actionFromJson(obj: JSONObject?): GestureAction {
@@ -191,7 +194,17 @@ class ConfigRepository private constructor(context: Context) {
             .getOrDefault(ActionType.NONE)
         val pkg = obj.optString("packageName", "").ifBlank { null }
         val label = obj.optString("appLabel", "").ifBlank { null }
-        return GestureAction(type = type, packageName = pkg, appLabel = label)
+        val act = obj.optString("activityName", "").ifBlank { null }
+        val uri = obj.optString("shortcutUri", "").ifBlank { null }
+        val intVal = if (obj.has("intValue")) obj.optInt("intValue") else null
+        return GestureAction(
+            type = type,
+            packageName = pkg,
+            appLabel = label,
+            activityName = act,
+            shortcutUri = uri,
+            intValue = intVal
+        )
     }
 
     companion object {

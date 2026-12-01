@@ -3,6 +3,7 @@ package com.edgeflow.gestures.overlay
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -144,6 +145,7 @@ class PieMenuOverlay(
         private var itemX: FloatArray = FloatArray(0)
         private var itemY: FloatArray = FloatArray(0)
         private var actionTypes: Array<ActionType> = emptyArray()
+        private var appIcons: Array<Bitmap?> = emptyArray()
 
         private var cachedBitmap: Bitmap? = null
         private var cacheLeft = 0f
@@ -301,6 +303,11 @@ class PieMenuOverlay(
                 if (raw.length > 9) raw.take(8) + "…" else raw
             }
             actionTypes = Array(total) { i -> newSlices[i].action.type }
+            val iconSizePx = (20f * density).roundToInt().coerceAtLeast(24)
+            appIcons = Array(total) { i ->
+                val pkg = newSlices[i].action.packageName
+                if (!pkg.isNullOrBlank()) loadAppIconBitmap(pkg, iconSizePx) else null
+            }
             itemX = FloatArray(total)
             itemY = FloatArray(total)
 
@@ -463,11 +470,15 @@ class PieMenuOverlay(
             val tPaint = if (isSelected) selectedLabelPaint else labelPaint
             val compactMode = slices.size > 10 || !showLabels
 
-            if (!compactMode) {
-                drawActionIcon(canvas, actionTypes[idx], cx, cy - 7f * density, iPaint)
-                canvas.drawText(labels[idx], cx, cy + 12f * density, tPaint)
+            val appBmp = appIcons.getOrNull(idx)
+            val iconY = if (!compactMode) cy - 7f * density else cy
+            if (appBmp != null) {
+                canvas.drawBitmap(appBmp, cx - appBmp.width / 2f, iconY - appBmp.height / 2f, null)
             } else {
-                drawActionIcon(canvas, actionTypes[idx], cx, cy, iPaint)
+                drawActionIcon(canvas, actionTypes[idx], cx, iconY, iPaint)
+            }
+            if (!compactMode) {
+                canvas.drawText(labels[idx], cx, cy + 12f * density, tPaint)
             }
         }
 
@@ -542,11 +553,48 @@ class PieMenuOverlay(
                     iconPath.lineTo(cx - r * 0.55f, cy + r * 0.55f)
                     canvas.drawPath(iconPath, paint)
                 }
+                ActionType.SET_MEDIA_VOLUME -> {
+                    iconPath.moveTo(cx - r * 0.65f, cy - r * 0.25f)
+                    iconPath.lineTo(cx - r * 0.25f, cy - r * 0.25f)
+                    iconPath.lineTo(cx + r * 0.25f, cy - r * 0.65f)
+                    iconPath.lineTo(cx + r * 0.25f, cy + r * 0.65f)
+                    iconPath.lineTo(cx - r * 0.25f, cy + r * 0.25f)
+                    iconPath.lineTo(cx - r * 0.65f, cy + r * 0.25f)
+                    iconPath.close()
+                    canvas.drawPath(iconPath, paint)
+                    iconRect.set(cx + r * 0.1f, cy - r * 0.45f, cx + r * 0.75f, cy + r * 0.45f)
+                    canvas.drawArc(iconRect, -55f, 110f, false, paint)
+                }
+                ActionType.POWER_DIALOG -> {
+                    iconRect.set(cx - r * 0.6f, cy - r * 0.6f, cx + r * 0.6f, cy + r * 0.6f)
+                    canvas.drawArc(iconRect, -55f, 290f, false, paint)
+                    canvas.drawLine(cx, cy - r * 0.78f, cx, cy - r * 0.05f, paint)
+                }
+                ActionType.SPLIT_SCREEN -> {
+                    iconRect.set(cx - r * 0.65f, cy - r * 0.65f, cx + r * 0.65f, cy + r * 0.65f)
+                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, paint)
+                    canvas.drawLine(cx - r * 0.65f, cy, cx + r * 0.65f, cy, paint)
+                }
+                ActionType.OPEN_PIE_MENU -> {
+                    canvas.drawCircle(cx, cy, r * 0.72f, paint)
+                    canvas.drawCircle(cx, cy, r * 0.24f, paint)
+                }
                 else -> {
                     canvas.drawCircle(cx, cy, r * 0.55f, paint)
                     canvas.drawPoint(cx, cy, paint)
                 }
             }
+        }
+
+        private fun loadAppIconBitmap(pkg: String, sizePx: Int): Bitmap? {
+            return runCatching {
+                val drawable: Drawable = context.packageManager.getApplicationIcon(pkg)
+                val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                val c = Canvas(bmp)
+                drawable.setBounds(0, 0, sizePx, sizePx)
+                drawable.draw(c)
+                bmp
+            }.getOrNull()
         }
 
         @SuppressLint("ClickableViewAccessibility")

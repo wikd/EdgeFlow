@@ -2,6 +2,7 @@ package com.edgeflow.gestures.service
 
 import android.accessibilityservice.AccessibilityService
 import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -387,6 +388,12 @@ class EdgeAccessibilityService : AccessibilityService() {
                     screenHeight = usableH
                 )
             }
+            ActionType.SET_MEDIA_VOLUME -> {
+                val pct = (action.intValue ?: 50).coerceIn(0, 100)
+                val targetVol = (maxMediaVolume * (pct / 100f)).roundToInt().coerceIn(0, maxMediaVolume)
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                sliderHudOverlay.showOrUpdate(SliderMode.MEDIA_VOLUME, pct)
+            }
             ActionType.LAUNCH_APP -> {
                 val pkg = action.packageName ?: return
                 val launchIntent = packageManager.getLaunchIntentForPackage(pkg)?.apply {
@@ -394,6 +401,24 @@ class EdgeAccessibilityService : AccessibilityService() {
                 }
                 if (launchIntent != null) {
                     runCatching { startActivity(launchIntent) }
+                }
+            }
+            ActionType.LAUNCH_ACTIVITY -> {
+                val pkg = action.packageName ?: return
+                val act = action.activityName ?: return
+                val intent = Intent().apply {
+                    component = ComponentName(pkg, act)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { startActivity(intent) }
+            }
+            ActionType.LAUNCH_SHORTCUT -> {
+                val uri = action.shortcutUri ?: return
+                runCatching {
+                    val intent = Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
                 }
             }
         }
