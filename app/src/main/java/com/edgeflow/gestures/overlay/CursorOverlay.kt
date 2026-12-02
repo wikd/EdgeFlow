@@ -104,7 +104,12 @@ class CursorOverlay(
         isTouchable = touchable
         val view = cursorView
         if (isAdded && view != null) {
-            runCatching { windowManager.updateViewLayout(view, buildLayoutParams(touchable)) }
+            runCatching {
+                windowManager.removeViewImmediate(view)
+                windowManager.addView(view, buildLayoutParams(touchable))
+            }.onFailure {
+                runCatching { windowManager.updateViewLayout(view, buildLayoutParams(touchable)) }
+            }
         }
     }
 
@@ -135,6 +140,11 @@ class CursorOverlay(
     ) : View(context) {
 
         private val handler = Handler(Looper.getMainLooper())
+
+        init {
+            isClickable = true
+            isFocusable = false
+        }
         private val density = resources.displayMetrics.density
 
         var cursorX = 0f
@@ -320,7 +330,7 @@ class CursorOverlay(
                 MotionEvent.ACTION_MOVE -> {
                     val rx = event.rawX
                     val ry = event.rawY
-                    if (!padMoved && hypot(rx - padDownX, ry - padDownY) > 10f * density) {
+                    if (!padMoved && hypot(rx - padDownX, ry - padDownY) > 4f * density) {
                         padMoved = true
                     }
                     if (padMoved) {
@@ -330,7 +340,7 @@ class CursorOverlay(
                 }
                 MotionEvent.ACTION_UP -> {
                     val elapsed = SystemClock.uptimeMillis() - padDownTime
-                    if (!padMoved && elapsed < 360L) {
+                    if (!padMoved && elapsed < 500L) {
                         val isLong = padMaxPointers >= 2
                         onTriggerTap(cursorX, cursorY, isLong)
                     } else {

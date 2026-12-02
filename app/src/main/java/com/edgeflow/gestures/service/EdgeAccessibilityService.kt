@@ -113,7 +113,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         flowRecentsOverlay = FlowRecentsOverlay(this, windowManager)
         appSearchOverlay = AppSearchOverlay(this, windowManager)
         cursorOverlay = CursorOverlay(this, windowManager) { tx, ty, isLong ->
-            handler.postDelayed({ dispatchCursorTap(tx, ty, isLong) }, 24L)
+            handler.postDelayed({ dispatchCursorTap(tx, ty, isLong) }, 36L)
         }
         pieMenuOverlay = PieMenuOverlay(
             context = this,
@@ -449,7 +449,8 @@ class EdgeAccessibilityService : AccessibilityService() {
 
     private fun executeAction(side: EdgeSide, action: GestureAction, rawX: Float, rawY: Float) {
         when (action.type) {
-            ActionType.NONE, ActionType.FOLDER, ActionType.POINTER -> Unit
+            ActionType.NONE, ActionType.FOLDER -> Unit
+            ActionType.POINTER -> activateCursorFromPie(side, rawX, rawY)
             ActionType.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
             ActionType.HOME -> performGlobalAction(GLOBAL_ACTION_HOME)
             ActionType.RECENTS -> {

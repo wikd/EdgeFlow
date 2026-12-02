@@ -297,9 +297,14 @@ class EdgeTriggerView(
                 handler.removeCallbacks(longPressRunnable)
                 handler.removeCallbacks(swipeHoldRunnable)
 
+                if (isCursorTracking) {
+                    isCursorTracking = false
+                    onCursorRelease()
+                    return true
+                }
+
                 if (isPieTracking) {
                     isPieTracking = false
-                isCursorTracking = false
                     onPieRelease()
                     return true
                 }
@@ -348,9 +353,13 @@ class EdgeTriggerView(
             MotionEvent.ACTION_CANCEL -> {
                 handler.removeCallbacks(longPressRunnable)
                 handler.removeCallbacks(swipeHoldRunnable)
+                if (isCursorTracking) {
+                    isCursorTracking = false
+                    onCursorCancel()
+                    return true
+                }
                 if (isPieTracking) {
                     isPieTracking = false
-                isCursorTracking = false
                     onPieCancel()
                 }
                 return true
