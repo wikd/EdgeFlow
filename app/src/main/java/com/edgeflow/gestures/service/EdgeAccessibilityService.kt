@@ -610,7 +610,18 @@ class EdgeAccessibilityService : AccessibilityService() {
         val duration = if (isLongPress) 600L else 40L
         val stroke = GestureDescription.StrokeDescription(path, 0L, duration)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        dispatchGesture(gesture, null, null)
+        val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                cursorOverlay.resumeAfterTap()
+            }
+
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                cursorOverlay.resumeAfterTap()
+            }
+        }, handler)
+        if (!dispatched) {
+            cursorOverlay.resumeAfterTap()
+        }
     }
 
     private fun getScreenSize(): Pair<Int, Int> {

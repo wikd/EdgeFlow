@@ -42,6 +42,7 @@ class CursorOverlay(
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
     }
 
@@ -56,12 +57,15 @@ class CursorOverlay(
         mode: CursorMode,
         timeoutMs: Int
     ) {
-        val view = cursorView ?: PixelCursorView(context) { tx, ty, isLong ->
-            dismiss()
-            if (tx > 0f && ty > 0f) {
-                onTapAt(tx, ty, isLong)
+        val view = cursorView ?: PixelCursorView(
+            context = context,
+            onTriggerTap = { tx, ty, isLong ->
+                triggerTapKeepAlive(tx, ty, isLong)
+            },
+            onDismissRequested = {
+                dismiss()
             }
-        }.also { cursorView = it }
+        ).also { cursorView = it }
 
         view.bind(startRawX, startRawY, screenWidth, screenHeight, sizeScale, opacity, speed, mode, timeoutMs)
         view.visibility = View.VISIBLE
@@ -86,17 +90,28 @@ class CursorOverlay(
         if (!isShowing) return
         val view = cursorView ?: return
         if (view.mode == CursorMode.RELEASE_TAP) {
-            val tx = view.cursorX
-            val ty = view.cursorY
-            dismiss()
-            if (tx > 0f && ty > 0f) {
-                onTapAt(tx, ty, secondFingerLongPress)
-            }
+            triggerTapKeepAlive(view.cursorX, view.cursorY, secondFingerLongPress)
         } else {
-            // Mode 2: keep cursor + thumb circle on screen, start circle timer, and accept pad drag/tap
             setTouchable(true)
             view.startPadCountdown()
         }
+    }
+
+    private fun triggerTapKeepAlive(tx: Float, ty: Float, isLong: Boolean) {
+        if (!isShowing) return
+        cursorView?.stopCountdown()
+        setTouchable(false)
+        if (tx > 0f && ty > 0f) {
+            onTapAt(tx, ty, isLong)
+        } else {
+            resumeAfterTap()
+        }
+    }
+
+    fun resumeAfterTap() {
+        if (!isShowing) return
+        setTouchable(true)
+        cursorView?.startPadCountdown()
     }
 
     private fun setTouchable(touchable: Boolean) {
@@ -136,16 +151,17 @@ class CursorOverlay(
     @SuppressLint("ViewConstructor")
     private class PixelCursorView(
         context: Context,
-        private val onTriggerTap: (Float, Float, Boolean) -> Unit
+        private val onTriggerTap: (Float, Float, Boolean) -> Unit,
+        private val onDismissRequested: () -> Unit
     ) : View(context) {
 
         private val handler = Handler(Looper.getMainLooper())
+        private val density = resources.displayMetrics.density
 
         init {
             isClickable = true
             isFocusable = false
         }
-        private val density = resources.displayMetrics.density
 
         var cursorX = 0f
             private set
@@ -171,6 +187,7 @@ class CursorOverlay(
         private var padDownY = 0f
         private var padDownTime = 0L
         private var padMoved = false
+        private var padDismissed = false
         private var padMaxPointers = 1
 
         private val tickRunnable = object : Runnable {
@@ -182,7 +199,7 @@ class CursorOverlay(
                 invalidate()
                 if (remaining == 0L) {
                     countdownActive = false
-                    onTriggerTap(-1f, -1f, false) // dismiss
+                    onDismissRequested()
                 } else {
                     handler.postDelayed(this, 24L)
                 }
@@ -308,10 +325,15 @@ class CursorOverlay(
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (mode != CursorMode.PAD_TAP) return false
-
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    val padHitRadius = 34f * density
+                    if (hypot(event.rawX - lastThumbX, event.rawY - lastThumbY) > padHitRadius) {
+                        padDismissed = true
+                        onDismissRequested()
+                        return true
+                    }
+                    padDismissed = false
                     stopCountdown()
                     padDownX = event.rawX
                     padDownY = event.rawY
@@ -324,10 +346,12 @@ class CursorOverlay(
                     return true
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> {
+                    if (padDismissed) return true
                     padMaxPointers = max(padMaxPointers, event.pointerCount)
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (padDismissed) return true
                     val rx = event.rawX
                     val ry = event.rawY
                     if (!padMoved && hypot(rx - padDownX, ry - padDownY) > 4f * density) {
@@ -339,9 +363,15 @@ class CursorOverlay(
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
+                    if (padDismissed) {
+                        padDismissed = false
+                        return true
+                    }
                     val elapsed = SystemClock.uptimeMillis() - padDownTime
+                    val isLong = padMaxPointers >= 2
                     if (!padMoved && elapsed < 500L) {
-                        val isLong = padMaxPointers >= 2
+                        onTriggerTap(cursorX, cursorY, isLong)
+                    } else if (padMoved && mode == CursorMode.RELEASE_TAP) {
                         onTriggerTap(cursorX, cursorY, isLong)
                     } else {
                         startPadCountdown()
@@ -349,6 +379,10 @@ class CursorOverlay(
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    if (padDismissed) {
+                        padDismissed = false
+                        return true
+                    }
                     startPadCountdown()
                     return true
                 }
@@ -357,7 +391,7 @@ class CursorOverlay(
         }
 
         override fun onDraw(canvas: Canvas) {
-            val padRadius = 26f * density
+            val padRadius = 28f * density
             canvas.drawCircle(lastThumbX, lastThumbY, padRadius, padPaint)
             canvas.drawCircle(lastThumbX, lastThumbY, padRadius, padRingPaint)
 
