@@ -481,6 +481,7 @@ class MainActivity : Activity() {
         ActionType.OPEN_EDGEFLOW -> "⚙"
         ActionType.OPEN_PIE_MENU -> "◔"
         ActionType.FOLDER -> "📁"
+        ActionType.POINTER -> "↖"
         ActionType.LAUNCH_ACTIVITY -> "▤"
         ActionType.LAUNCH_SHORTCUT -> "★"
         ActionType.LAUNCH_APP -> "▶"
@@ -1043,6 +1044,22 @@ class MainActivity : Activity() {
             repository.updateConfig { it.copy(longPressMs = v) }
         }
         body.addView(card)
+
+        val cursorCard = buildCard()
+        cursorCard.addView(sectionTitle("One-Handed Pointer"))
+        addSeekRow(cursorCard, "Cursor Size", 65, 180, (cfg.cursorSizeScale * 100).roundToInt(), "%") { pct ->
+            repository.updateConfig { it.copy(cursorSizeScale = pct / 100f) }
+        }
+        addSeekRow(cursorCard, "Cursor Opacity", 30, 100, (cfg.cursorOpacity * 100).roundToInt(), "%") { pct ->
+            repository.updateConfig { it.copy(cursorOpacity = pct / 100f) }
+        }
+        addSeekRow(cursorCard, "Cursor Speed", 10, 45, (cfg.cursorSpeed * 10).roundToInt(), "x/10") { v ->
+            repository.updateConfig { it.copy(cursorSpeed = v / 10f) }
+        }
+        addSwitchRow(cursorCard, "2nd Finger Tap = Long Press", cfg.cursorSecondFingerLongPress) { enabled ->
+            repository.updateConfig { it.copy(cursorSecondFingerLongPress = enabled) }
+        }
+        body.addView(cursorCard)
 
         val backupCard = buildCard()
         backupCard.addView(sectionTitle("Backup & Restore"))

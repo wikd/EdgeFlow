@@ -28,7 +28,8 @@ import kotlin.math.sin
 class PieMenuOverlay(
     private val context: Context,
     private val windowManager: WindowManager,
-    private val onActionSelected: (GestureAction, Int, Float, Float) -> Unit
+    private val onActionSelected: (GestureAction, Int, Float, Float) -> Unit,
+    private val onPointerActivated: (Float, Float) -> Unit
 ) {
     private var pieView: FloatingArcIconView? = null
     private var isAdded = false
@@ -64,12 +65,19 @@ class PieMenuOverlay(
     ) {
         if (slices.isEmpty()) return
 
-        val view = pieView ?: FloatingArcIconView(context) { action, idx, rx, ry ->
-            dismiss()
-            if (action != null) {
-                onActionSelected(action, idx, rx, ry)
+        val view = pieView ?: FloatingArcIconView(
+            context = context,
+            onSelect = { action, idx, rx, ry ->
+                dismiss()
+                if (action != null) {
+                    onActionSelected(action, idx, rx, ry)
+                }
+            },
+            onPointerActivate = { rx, ry ->
+                dismiss()
+                onPointerActivated(rx, ry)
             }
-        }.also { pieView = it }
+        ).also { pieView = it }
 
         view.bind(
             side, slices, innerArcCount, pieScale, iconSizeScale, arcSpread, ringGapScale, touchPaddingDp, folderOpenDelayMs,
@@ -130,7 +138,8 @@ class PieMenuOverlay(
     @SuppressLint("ViewConstructor")
     private class FloatingArcIconView(
         context: Context,
-        private val onSelect: (GestureAction?, Int, Float, Float) -> Unit
+        private val onSelect: (GestureAction?, Int, Float, Float) -> Unit,
+        private val onPointerActivate: (Float, Float) -> Unit
     ) : View(context) {
 
         private val handler = Handler(Looper.getMainLooper())
@@ -172,6 +181,11 @@ class PieMenuOverlay(
         private val openFolderRunnable = Runnable {
             if (pendingFolderSlotIndex in slices.indices) {
                 openFolder(pendingFolderSlotIndex)
+            }
+        }
+        private val activatePointerRunnable = Runnable {
+            if (selectedIndex in slices.indices && slices[selectedIndex].action.type == ActionType.POINTER) {
+                onPointerActivate(pointerX, pointerY)
             }
         }
         private val backToPieRunnable = Runnable {
@@ -241,6 +255,7 @@ class PieMenuOverlay(
 
         fun cancelTimers() {
             handler.removeCallbacks(openFolderRunnable)
+            handler.removeCallbacks(activatePointerRunnable)
             handler.removeCallbacks(backToPieRunnable)
             pendingFolderSlotIndex = -1
         }
@@ -470,13 +485,16 @@ class PieMenuOverlay(
             if (bestIdx != selectedIndex) {
                 selectedIndex = bestIdx
                 handler.removeCallbacks(openFolderRunnable)
+            handler.removeCallbacks(activatePointerRunnable)
                 pendingFolderSlotIndex = -1
-                if (bestIdx in slices.indices &&
-                    slices[bestIdx].action.type == ActionType.FOLDER &&
-                    slices[bestIdx].action.folderItems.isNotEmpty()
-                ) {
-                    pendingFolderSlotIndex = bestIdx
-                    handler.postDelayed(openFolderRunnable, folderOpenDelayMs)
+                if (bestIdx in slices.indices) {
+                    val actType = slices[bestIdx].action.type
+                    if (actType == ActionType.FOLDER && slices[bestIdx].action.folderItems.isNotEmpty()) {
+                        pendingFolderSlotIndex = bestIdx
+                        handler.postDelayed(openFolderRunnable, folderOpenDelayMs)
+                    } else if (actType == ActionType.POINTER) {
+                        handler.postDelayed(activatePointerRunnable, 160L)
+                    }
                 }
                 invalidate()
             }
@@ -773,6 +791,17 @@ class PieMenuOverlay(
                 ActionType.OPEN_EDGEFLOW -> {
                     canvas.drawCircle(cx, cy, r * 0.35f, iconPaint)
                     canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
+                }
+                ActionType.POINTER -> {
+                    iconPath.moveTo(cx - r * 0.45f, cy - r * 0.65f)
+                    iconPath.lineTo(cx - r * 0.45f, cy + r * 0.55f)
+                    iconPath.lineTo(cx - r * 0.05f, cy + r * 0.20f)
+                    iconPath.lineTo(cx + r * 0.25f, cy + r * 0.65f)
+                    iconPath.lineTo(cx + r * 0.45f, cy + r * 0.52f)
+                    iconPath.lineTo(cx + r * 0.15f, cy + r * 0.08f)
+                    iconPath.lineTo(cx + r * 0.55f, cy + r * 0.05f)
+                    iconPath.close()
+                    canvas.drawPath(iconPath, iconPaint)
                 }
                 ActionType.OPEN_PIE_MENU -> {
                     canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)

@@ -30,7 +30,11 @@ class EdgeTriggerView(
     private val onEdgeSlideDelta: (EdgeSide, SliderMode, Float) -> Unit,
     private val onPieMove: (Float, Float) -> Unit,
     private val onPieRelease: () -> Unit,
-    private val onPieCancel: () -> Unit
+    private val onPieCancel: () -> Unit,
+    private val onCursorMove: (Float, Float) -> Unit,
+    private val onCursorSecondFinger: () -> Unit,
+    private val onCursorRelease: () -> Unit,
+    private val onCursorCancel: () -> Unit
 ) : View(context) {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -60,6 +64,7 @@ class EdgeTriggerView(
     private var isSwipeHoldFired = false
     private var isSwipeInstantFired = false
     private var isPieTracking = false
+    private var isCursorTracking = false
     private var isSlidingEdge = false
     private var activePointerMoved = false
     private var activeSwipeDirection: GestureType? = null
@@ -92,6 +97,11 @@ class EdgeTriggerView(
 
     init {
         refreshCachedFlags()
+    }
+
+    fun enterCursorMode() {
+        isPieTracking = false
+        isCursorTracking = true
     }
 
     fun updateConfig(
@@ -149,6 +159,7 @@ class EdgeTriggerView(
                 isSwipeHoldFired = false
                 isSwipeInstantFired = false
                 isPieTracking = false
+                isCursorTracking = false
                 isSlidingEdge = false
                 activePointerMoved = false
                 activeSwipeDirection = null
@@ -165,6 +176,10 @@ class EdgeTriggerView(
                 val rawX = event.rawX
                 val rawY = event.rawY
 
+                if (isCursorTracking) {
+                    onCursorMove(rawX, rawY)
+                    return true
+                }
                 if (isPieTracking) {
                     onPieMove(rawX, rawY)
                     return true
@@ -271,12 +286,20 @@ class EdgeTriggerView(
                 return true
             }
 
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (isCursorTracking) {
+                    onCursorSecondFinger()
+                    return true
+                }
+            }
+
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(longPressRunnable)
                 handler.removeCallbacks(swipeHoldRunnable)
 
                 if (isPieTracking) {
                     isPieTracking = false
+                isCursorTracking = false
                     onPieRelease()
                     return true
                 }
@@ -327,6 +350,7 @@ class EdgeTriggerView(
                 handler.removeCallbacks(swipeHoldRunnable)
                 if (isPieTracking) {
                     isPieTracking = false
+                isCursorTracking = false
                     onPieCancel()
                 }
                 return true

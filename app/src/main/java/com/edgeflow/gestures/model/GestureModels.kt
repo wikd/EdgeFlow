@@ -42,6 +42,7 @@ enum class ActionType(val displayName: String) {
     OPEN_EDGEFLOW("EdgeFlow Settings"),
     OPEN_PIE_MENU("Open Pie Menu"),
     FOLDER("Folder"),
+    POINTER("One-Handed Pointer"),
     LAUNCH_APP("Launch App"),
     LAUNCH_ACTIVITY("Launch Activity"),
     LAUNCH_SHORTCUT("App Shortcut")
@@ -92,6 +93,7 @@ data class PieSliceItem(
             ActionType.SWITCH_KEYBOARD -> "Keyboard"
             ActionType.OPEN_EDGEFLOW -> "EdgeFlow"
             ActionType.FOLDER -> action.appLabel?.takeIf { it.isNotBlank() } ?: "Folder"
+            ActionType.POINTER -> "Pointer"
             ActionType.QUICK_SETTINGS -> "Settings"
             ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
             ActionType.TAKE_SCREENSHOT -> "Screenshot"
@@ -195,6 +197,10 @@ data class AppConfig(
     val pieRingGapScale: Float = 1.0f,
     val pieTouchPaddingDp: Int = 8,
     val folderOpenDelayMs: Int = 180,
+    val cursorSizeScale: Float = 1.0f,
+    val cursorOpacity: Float = 0.95f,
+    val cursorSpeed: Float = 2.2f,
+    val cursorSecondFingerLongPress: Boolean = true,
     val pieShowLabels: Boolean = true,
     val hideTriggerZones: Boolean = false,
     val fuzzyAppSearch: Boolean = true,

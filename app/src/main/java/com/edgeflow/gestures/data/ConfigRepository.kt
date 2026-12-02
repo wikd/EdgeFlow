@@ -76,6 +76,10 @@ class ConfigRepository private constructor(context: Context) {
         put("pieRingGapScale", cfg.pieRingGapScale.toDouble())
         put("pieTouchPaddingDp", cfg.pieTouchPaddingDp)
         put("folderOpenDelayMs", cfg.folderOpenDelayMs)
+        put("cursorSizeScale", cfg.cursorSizeScale.toDouble())
+        put("cursorOpacity", cfg.cursorOpacity.toDouble())
+        put("cursorSpeed", cfg.cursorSpeed.toDouble())
+        put("cursorSecondFingerLongPress", cfg.cursorSecondFingerLongPress)
         put("pieShowLabels", cfg.pieShowLabels)
         put("hideTriggerZones", cfg.hideTriggerZones)
         put("fuzzyAppSearch", cfg.fuzzyAppSearch)
@@ -107,6 +111,10 @@ class ConfigRepository private constructor(context: Context) {
             val pieRingGapScale = root.optDouble("pieRingGapScale", 1.0).toFloat().coerceIn(0.50f, 1.60f)
             val pieTouchPaddingDp = root.optInt("pieTouchPaddingDp", 8).coerceIn(0, 24)
             val folderOpenDelayMs = root.optInt("folderOpenDelayMs", 180).coerceIn(50, 600)
+            val cursorSizeScale = root.optDouble("cursorSizeScale", 1.0).toFloat().coerceIn(0.65f, 1.80f)
+            val cursorOpacity = root.optDouble("cursorOpacity", 0.95).toFloat().coerceIn(0.30f, 1.0f)
+            val cursorSpeed = root.optDouble("cursorSpeed", 2.2).toFloat().coerceIn(1.0f, 4.5f)
+            val cursorSecondFingerLongPress = root.optBoolean("cursorSecondFingerLongPress", true)
             val pieShowLabels = root.optBoolean("pieShowLabels", true)
             val hideTriggerZones = root.optBoolean("hideTriggerZones", false)
             val fuzzyAppSearch = root.optBoolean("fuzzyAppSearch", true)
@@ -125,6 +133,10 @@ class ConfigRepository private constructor(context: Context) {
                 pieRingGapScale = pieRingGapScale,
                 pieTouchPaddingDp = pieTouchPaddingDp,
                 folderOpenDelayMs = folderOpenDelayMs,
+                cursorSizeScale = cursorSizeScale,
+                cursorOpacity = cursorOpacity,
+                cursorSpeed = cursorSpeed,
+                cursorSecondFingerLongPress = cursorSecondFingerLongPress,
                 pieShowLabels = pieShowLabels,
                 hideTriggerZones = hideTriggerZones,
                 fuzzyAppSearch = fuzzyAppSearch,

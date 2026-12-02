@@ -1,6 +1,8 @@
 package com.edgeflow.gestures.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
 import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Intent
@@ -36,6 +38,7 @@ import com.edgeflow.gestures.model.GestureType
 import com.edgeflow.gestures.model.SliderMode
 import com.edgeflow.gestures.overlay.EdgeTriggerView
 import com.edgeflow.gestures.overlay.AppSearchOverlay
+import com.edgeflow.gestures.overlay.CursorOverlay
 import com.edgeflow.gestures.overlay.FlowRecentsOverlay
 import com.edgeflow.gestures.overlay.PieMenuOverlay
 import com.edgeflow.gestures.ui.MainActivity
@@ -55,6 +58,8 @@ class EdgeAccessibilityService : AccessibilityService() {
     private lateinit var pieMenuOverlay: PieMenuOverlay
     private lateinit var flowRecentsOverlay: FlowRecentsOverlay
     private lateinit var appSearchOverlay: AppSearchOverlay
+    private lateinit var cursorOverlay: CursorOverlay
+    private var cursorLongPressArmed = false
 
     private val hapticEffect = VibrationEffect.createOneShot(14L, VibrationEffect.DEFAULT_AMPLITUDE)
     private val edgeViews = mutableMapOf<EdgeSide, EdgeTriggerView>()
@@ -107,7 +112,13 @@ class EdgeAccessibilityService : AccessibilityService() {
         sliderHudOverlay = SliderHudOverlay(this, windowManager)
         flowRecentsOverlay = FlowRecentsOverlay(this, windowManager)
         appSearchOverlay = AppSearchOverlay(this, windowManager)
-        pieMenuOverlay = PieMenuOverlay(this, windowManager) { action, slotIdx, rx, ry ->
+        cursorOverlay = CursorOverlay(this, windowManager) { tx, ty, isLong ->
+            handler.postDelayed({ dispatchCursorTap(tx, ty, isLong) }, 24L)
+        }
+        pieMenuOverlay = PieMenuOverlay(
+            context = this,
+            windowManager = windowManager,
+            onActionSelected = { action, slotIdx, rx, ry ->
             if (currentConfig.zoneFor(activePieSide).hapticEnabled) {
                 vibrator.vibrate(hapticEffect)
             }
@@ -121,7 +132,11 @@ class EdgeAccessibilityService : AccessibilityService() {
             } else {
                 executeAction(activePieSide, action, rx, ry)
             }
-        }
+        },
+            onPointerActivated = { rx, ry ->
+                activateCursorFromPie(activePieSide, rx, ry)
+            }
+        )
 
         configRepository.addListener(configListener)
     }
@@ -232,6 +247,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         pieMenuOverlay.destroy()
         flowRecentsOverlay.destroy()
         appSearchOverlay.destroy()
+        cursorOverlay.destroy()
     }
 
     private fun syncOverlays(cfg: AppConfig) {
@@ -281,6 +297,24 @@ class EdgeAccessibilityService : AccessibilityService() {
                         },
                         onPieCancel = {
                             pieMenuOverlay.dismiss()
+                        },
+                        onCursorMove = { rawX, rawY ->
+                            cursorOverlay.updateThumb(rawX, rawY)
+                        },
+                        onCursorSecondFinger = {
+                            if (currentConfig.cursorSecondFingerLongPress) {
+                                cursorLongPressArmed = true
+                                vibrator.vibrate(hapticEffect)
+                            }
+                        },
+                        onCursorRelease = {
+                            val isLong = cursorLongPressArmed
+                            cursorLongPressArmed = false
+                            cursorOverlay.releaseAndTap(isLong)
+                        },
+                        onCursorCancel = {
+                            cursorLongPressArmed = false
+                            cursorOverlay.dismiss()
                         }
                     )
                     triggerView.visibility = if (hideForKeyboard) View.GONE else View.VISIBLE
@@ -415,7 +449,7 @@ class EdgeAccessibilityService : AccessibilityService() {
 
     private fun executeAction(side: EdgeSide, action: GestureAction, rawX: Float, rawY: Float) {
         when (action.type) {
-            ActionType.NONE, ActionType.FOLDER -> Unit
+            ActionType.NONE, ActionType.FOLDER, ActionType.POINTER -> Unit
             ActionType.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
             ActionType.HOME -> performGlobalAction(GLOBAL_ACTION_HOME)
             ActionType.RECENTS -> {
@@ -548,6 +582,32 @@ class EdgeAccessibilityService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    private fun activateCursorFromPie(side: EdgeSide, rx: Float, ry: Float) {
+        cursorLongPressArmed = false
+        if (currentConfig.zoneFor(side).hapticEnabled) {
+            vibrator.vibrate(hapticEffect)
+        }
+        val (w, h) = getScreenSize()
+        edgeViews[side]?.enterCursorMode()
+        cursorOverlay.show(
+            startRawX = rx,
+            startRawY = ry,
+            screenWidth = w,
+            screenHeight = h,
+            sizeScale = currentConfig.cursorSizeScale,
+            opacity = currentConfig.cursorOpacity,
+            speed = currentConfig.cursorSpeed
+        )
+    }
+
+    private fun dispatchCursorTap(x: Float, y: Float, isLongPress: Boolean) {
+        val path = Path().apply { moveTo(x, y) }
+        val duration = if (isLongPress) 600L else 40L
+        val stroke = GestureDescription.StrokeDescription(path, 0L, duration)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        dispatchGesture(gesture, null, null)
     }
 
     private fun getScreenSize(): Pair<Int, Int> {
