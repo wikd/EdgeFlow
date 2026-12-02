@@ -310,7 +310,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                         onCursorRelease = {
                             val isLong = cursorLongPressArmed
                             cursorLongPressArmed = false
-                            cursorOverlay.releaseAndTap(isLong)
+                            cursorOverlay.onInitialFingerReleased(isLong)
                         },
                         onCursorCancel = {
                             cursorLongPressArmed = false
@@ -598,7 +598,9 @@ class EdgeAccessibilityService : AccessibilityService() {
             screenHeight = h,
             sizeScale = currentConfig.cursorSizeScale,
             opacity = currentConfig.cursorOpacity,
-            speed = currentConfig.cursorSpeed
+            speed = currentConfig.cursorSpeed,
+            mode = currentConfig.cursorMode,
+            timeoutMs = currentConfig.cursorTimeoutMs
         )
     }
 

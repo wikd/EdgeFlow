@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.AppConfig
+import com.edgeflow.gestures.model.CursorMode
 import com.edgeflow.gestures.model.EdgeSide
 import com.edgeflow.gestures.model.EdgeZoneConfig
 import com.edgeflow.gestures.model.GestureAction
@@ -79,6 +80,8 @@ class ConfigRepository private constructor(context: Context) {
         put("cursorSizeScale", cfg.cursorSizeScale.toDouble())
         put("cursorOpacity", cfg.cursorOpacity.toDouble())
         put("cursorSpeed", cfg.cursorSpeed.toDouble())
+        put("cursorMode", cfg.cursorMode.name)
+        put("cursorTimeoutMs", cfg.cursorTimeoutMs)
         put("cursorSecondFingerLongPress", cfg.cursorSecondFingerLongPress)
         put("pieShowLabels", cfg.pieShowLabels)
         put("hideTriggerZones", cfg.hideTriggerZones)
@@ -114,6 +117,8 @@ class ConfigRepository private constructor(context: Context) {
             val cursorSizeScale = root.optDouble("cursorSizeScale", 1.0).toFloat().coerceIn(0.65f, 1.80f)
             val cursorOpacity = root.optDouble("cursorOpacity", 0.95).toFloat().coerceIn(0.30f, 1.0f)
             val cursorSpeed = root.optDouble("cursorSpeed", 2.2).toFloat().coerceIn(1.0f, 4.5f)
+            val cursorMode = runCatching { CursorMode.valueOf(root.optString("cursorMode")) }.getOrDefault(CursorMode.RELEASE_TAP)
+            val cursorTimeoutMs = root.optInt("cursorTimeoutMs", 3500).coerceIn(1000, 8000)
             val cursorSecondFingerLongPress = root.optBoolean("cursorSecondFingerLongPress", true)
             val pieShowLabels = root.optBoolean("pieShowLabels", true)
             val hideTriggerZones = root.optBoolean("hideTriggerZones", false)
@@ -136,6 +141,8 @@ class ConfigRepository private constructor(context: Context) {
                 cursorSizeScale = cursorSizeScale,
                 cursorOpacity = cursorOpacity,
                 cursorSpeed = cursorSpeed,
+                cursorMode = cursorMode,
+                cursorTimeoutMs = cursorTimeoutMs,
                 cursorSecondFingerLongPress = cursorSecondFingerLongPress,
                 pieShowLabels = pieShowLabels,
                 hideTriggerZones = hideTriggerZones,

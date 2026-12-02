@@ -41,6 +41,7 @@ import android.widget.Toast
 import com.edgeflow.gestures.data.ConfigRepository
 import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.AppConfig
+import com.edgeflow.gestures.model.CursorMode
 import com.edgeflow.gestures.model.EdgeSide
 import com.edgeflow.gestures.model.EdgeZoneConfig
 import com.edgeflow.gestures.model.GestureAction
@@ -1047,6 +1048,32 @@ class MainActivity : Activity() {
 
         val cursorCard = buildCard()
         cursorCard.addView(sectionTitle("One-Handed Pointer"))
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(10))
+        }
+        CursorMode.entries.forEachIndexed { idx, cMode ->
+            val sel = cfg.cursorMode == cMode
+            modeRow.addView(TextView(this).apply {
+                text = cMode.displayName
+                textSize = 11.5f
+                gravity = Gravity.CENTER
+                setTextColor(if (sel) colorBlue else colorMuted)
+                background = roundedBg(if (sel) colorBlueDim else colorPill, 50, if (sel) colorBlue else colorBorder, 1)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx > 0) leftMargin = dp(6)
+                }
+                setOnClickListener {
+                    repository.updateConfig { it.copy(cursorMode = cMode) }
+                    renderTab()
+                }
+            })
+        }
+        cursorCard.addView(modeRow)
+        addSeekRow(cursorCard, "Circle Timer", 10, 80, cfg.cursorTimeoutMs / 100, "00 ms") { tenths ->
+            repository.updateConfig { it.copy(cursorTimeoutMs = tenths * 100) }
+        }
         addSeekRow(cursorCard, "Cursor Size", 65, 180, (cfg.cursorSizeScale * 100).roundToInt(), "%") { pct ->
             repository.updateConfig { it.copy(cursorSizeScale = pct / 100f) }
         }

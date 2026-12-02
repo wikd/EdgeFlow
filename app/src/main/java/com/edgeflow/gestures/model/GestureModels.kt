@@ -48,6 +48,11 @@ enum class ActionType(val displayName: String) {
     LAUNCH_SHORTCUT("App Shortcut")
 }
 
+enum class CursorMode(val displayName: String) {
+    RELEASE_TAP("Mode 1: Release to Tap"),
+    PAD_TAP("Mode 2: Lift & Tap Pad")
+}
+
 enum class SliderMode(val displayName: String) {
     NONE("Disabled"),
     MEDIA_VOLUME("Media Volume"),
@@ -200,6 +205,8 @@ data class AppConfig(
     val cursorSizeScale: Float = 1.0f,
     val cursorOpacity: Float = 0.95f,
     val cursorSpeed: Float = 2.2f,
+    val cursorMode: CursorMode = CursorMode.RELEASE_TAP,
+    val cursorTimeoutMs: Int = 3500,
     val cursorSecondFingerLongPress: Boolean = true,
     val pieShowLabels: Boolean = true,
     val hideTriggerZones: Boolean = false,
