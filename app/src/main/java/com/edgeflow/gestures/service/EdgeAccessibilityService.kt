@@ -4,8 +4,11 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.hardware.camera2.CameraCharacteristics
@@ -61,7 +64,32 @@ class EdgeAccessibilityService : AccessibilityService() {
     private lateinit var cursorOverlay: CursorOverlay
     private var cursorLongPressArmed = false
 
-    private val hapticEffect = VibrationEffect.createOneShot(14L, VibrationEffect.DEFAULT_AMPLITUDE)
+    private val hapticEffectObj: Any? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            VibrationEffect.createOneShot(14L, VibrationEffect.DEFAULT_AMPLITUDE)
+        } else {
+            null
+        }
+    }
+
+    private fun vibrateHaptic() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            (hapticEffectObj as? VibrationEffect)?.let { vibrator.vibrate(it) }
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(14L)
+        }
+    }
+
+    private var screenReceiverRegistered = false
+    private val screenWakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val action = intent?.action ?: return
+            if (action == Intent.ACTION_SCREEN_ON || action == Intent.ACTION_USER_PRESENT) {
+                handler.post { updateImeBounds() }
+            }
+        }
+    }
     private val edgeViews = mutableMapOf<EdgeSide, EdgeTriggerView>()
     private var currentConfig = AppConfig()
     private var torchCameraId: String? = null
@@ -120,7 +148,7 @@ class EdgeAccessibilityService : AccessibilityService() {
             windowManager = windowManager,
             onActionSelected = { action, slotIdx, rx, ry ->
             if (currentConfig.zoneFor(activePieSide).hapticEnabled) {
-                vibrator.vibrate(hapticEffect)
+                vibrateHaptic()
             }
             if ((action.type == ActionType.NONE || action.type == ActionType.FOLDER) && slotIdx >= 0) {
                 val intent = Intent(this, MainActivity::class.java).apply {
@@ -137,6 +165,17 @@ class EdgeAccessibilityService : AccessibilityService() {
                 activateCursorFromPie(activePieSide, rx, ry)
             }
         )
+
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(screenWakeReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(screenWakeReceiver, filter)
+        }
+        screenReceiverRegistered = true
 
         configRepository.addListener(configListener)
     }
@@ -241,6 +280,10 @@ class EdgeAccessibilityService : AccessibilityService() {
         super.onDestroy()
         instance = null
         handler.removeCallbacksAndMessages(null)
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenWakeReceiver) }
+            screenReceiverRegistered = false
+        }
         configRepository.removeListener(configListener)
         removeAllOverlays()
         sliderHudOverlay.hide()
@@ -304,7 +347,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                         onCursorSecondFinger = {
                             if (currentConfig.cursorSecondFingerLongPress) {
                                 cursorLongPressArmed = true
-                                vibrator.vibrate(hapticEffect)
+                                vibrateHaptic()
                             }
                         },
                         onCursorRelease = {
@@ -382,7 +425,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         if (action.type == ActionType.NONE) return
 
         if (zone.hapticEnabled) {
-            vibrator.vibrate(hapticEffect)
+            vibrateHaptic()
         }
         executeAction(side, action, rawX, rawY)
     }
@@ -466,16 +509,25 @@ class EdgeAccessibilityService : AccessibilityService() {
             ActionType.NOTIFICATIONS -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
             ActionType.QUICK_SETTINGS -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
             ActionType.POWER_DIALOG -> performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
-            ActionType.LOCK_SCREEN -> performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            ActionType.LOCK_SCREEN -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            }
             ActionType.SPLIT_SCREEN -> performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
             ActionType.PREVIOUS_APP -> {
                 performGlobalAction(GLOBAL_ACTION_RECENTS)
                 handler.removeCallbacks(secondRecentsRunnable)
                 handler.postDelayed(secondRecentsRunnable, 110L)
             }
-            ActionType.TAKE_SCREENSHOT -> performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+            ActionType.TAKE_SCREENSHOT -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+            }
             ActionType.TOGGLE_WIFI -> {
-                val intent = Intent(Settings.Panel.ACTION_WIFI).apply {
+                val wifiAction = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    Settings.Panel.ACTION_WIFI
+                } else {
+                    Settings.ACTION_WIFI_SETTINGS
+                }
+                val intent = Intent(wifiAction).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 runCatching { startActivity(intent) }
@@ -588,7 +640,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private fun activateCursorFromPie(side: EdgeSide, rx: Float, ry: Float) {
         cursorLongPressArmed = false
         if (currentConfig.zoneFor(side).hapticEnabled) {
-            vibrator.vibrate(hapticEffect)
+            vibrateHaptic()
         }
         val (w, h) = getScreenSize()
         edgeViews[side]?.enterCursorMode()
@@ -601,7 +653,9 @@ class EdgeAccessibilityService : AccessibilityService() {
             opacity = currentConfig.cursorOpacity,
             speed = currentConfig.cursorSpeed,
             mode = currentConfig.cursorMode,
-            timeoutMs = currentConfig.cursorTimeoutMs
+            timeoutMs = currentConfig.cursorTimeoutMs,
+            offsetXdp = currentConfig.cursorOffsetXdp,
+            offsetYdp = currentConfig.cursorOffsetYdp
         )
     }
 

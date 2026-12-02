@@ -208,6 +208,8 @@ data class AppConfig(
     val cursorMode: CursorMode = CursorMode.RELEASE_TAP,
     val cursorTimeoutMs: Int = 3500,
     val cursorSecondFingerLongPress: Boolean = true,
+    val cursorOffsetXdp: Int = -80,
+    val cursorOffsetYdp: Int = 0,
     val pieShowLabels: Boolean = true,
     val hideTriggerZones: Boolean = false,
     val fuzzyAppSearch: Boolean = true,

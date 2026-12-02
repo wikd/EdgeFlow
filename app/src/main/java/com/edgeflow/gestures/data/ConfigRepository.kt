@@ -83,6 +83,8 @@ class ConfigRepository private constructor(context: Context) {
         put("cursorMode", cfg.cursorMode.name)
         put("cursorTimeoutMs", cfg.cursorTimeoutMs)
         put("cursorSecondFingerLongPress", cfg.cursorSecondFingerLongPress)
+        put("cursorOffsetXdp", cfg.cursorOffsetXdp)
+        put("cursorOffsetYdp", cfg.cursorOffsetYdp)
         put("pieShowLabels", cfg.pieShowLabels)
         put("hideTriggerZones", cfg.hideTriggerZones)
         put("fuzzyAppSearch", cfg.fuzzyAppSearch)
@@ -120,6 +122,8 @@ class ConfigRepository private constructor(context: Context) {
             val cursorMode = runCatching { CursorMode.valueOf(root.optString("cursorMode")) }.getOrDefault(CursorMode.RELEASE_TAP)
             val cursorTimeoutMs = root.optInt("cursorTimeoutMs", 3500).coerceIn(1000, 8000)
             val cursorSecondFingerLongPress = root.optBoolean("cursorSecondFingerLongPress", true)
+            val cursorOffsetXdp = root.optInt("cursorOffsetXdp", -80).coerceIn(-180, 180)
+            val cursorOffsetYdp = root.optInt("cursorOffsetYdp", 0).coerceIn(-220, 120)
             val pieShowLabels = root.optBoolean("pieShowLabels", true)
             val hideTriggerZones = root.optBoolean("hideTriggerZones", false)
             val fuzzyAppSearch = root.optBoolean("fuzzyAppSearch", true)
@@ -144,6 +148,8 @@ class ConfigRepository private constructor(context: Context) {
                 cursorMode = cursorMode,
                 cursorTimeoutMs = cursorTimeoutMs,
                 cursorSecondFingerLongPress = cursorSecondFingerLongPress,
+                cursorOffsetXdp = cursorOffsetXdp,
+                cursorOffsetYdp = cursorOffsetYdp,
                 pieShowLabels = pieShowLabels,
                 hideTriggerZones = hideTriggerZones,
                 fuzzyAppSearch = fuzzyAppSearch,

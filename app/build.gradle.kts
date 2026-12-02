@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "com.edgeflow.gestures"
-        minSdk = 29
+        minSdk = 24
         targetSdk = 35
         versionCode = 10 + buildNum
         versionName = "1.2.$buildNum"

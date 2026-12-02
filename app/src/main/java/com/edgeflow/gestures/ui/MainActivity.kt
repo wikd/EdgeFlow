@@ -1,5 +1,6 @@
 package com.edgeflow.gestures.ui
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
@@ -10,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -350,6 +352,336 @@ class MainActivity : Activity() {
         }
         scroll.addView(body)
         contentContainer.addView(scroll)
+    }
+
+
+    private fun buildCursorOffsetCard(cfg: AppConfig): LinearLayout {
+        val card = buildCard()
+        card.addView(sectionTitle("Cursor Spawn Offset"))
+
+        var curX = cfg.cursorOffsetXdp
+        var curY = cfg.cursorOffsetYdp
+
+        lateinit var xValView: TextView
+        lateinit var yValView: TextView
+        lateinit var xSeek: SeekBar
+        lateinit var ySeek: SeekBar
+        lateinit var previewView: CursorOffsetPreviewView
+        val presetViews = mutableListOf<Triple<TextView, Int, Int>>()
+
+        fun updatePresetHighlight() {
+            presetViews.forEach { (tv, px, py) ->
+                val sel = (curX == px && curY == py)
+                tv.setTextColor(if (sel) Color.BLACK else colorMuted)
+                tv.background = roundedBg(
+                    if (sel) Color.rgb(34, 211, 238) else colorPill,
+                    50,
+                    if (sel) Color.rgb(34, 211, 238) else colorBorder,
+                    1
+                )
+            }
+        }
+
+        fun applyOffset(nx: Int, ny: Int, save: Boolean, fromSeek: Boolean = false) {
+            curX = nx.coerceIn(-180, 180)
+            curY = ny.coerceIn(-220, 120)
+            xValView.text = "${curX}dp"
+            yValView.text = "${curY}dp"
+            if (!fromSeek) {
+                xSeek.progress = curX + 180
+                ySeek.progress = curY + 220
+            }
+            previewView.setOffsetDp(curX, curY)
+            updatePresetHighlight()
+            if (save) {
+                repository.updateConfig { it.copy(cursorOffsetXdp = curX, cursorOffsetYdp = curY) }
+            }
+        }
+
+        previewView = CursorOffsetPreviewView(this, curX, curY) { nx, ny, isUp ->
+            applyOffset(nx, ny, save = isUp)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(175)
+            ).apply { bottomMargin = dp(12) }
+        }
+        card.addView(previewView)
+
+        val presetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(12))
+        }
+        val presets = listOf(
+            Triple("Left", -80, 0),
+            Triple("Up-Left", -70, -70),
+            Triple("Above", 0, -110),
+            Triple("Right", 80, 0)
+        )
+        presets.forEachIndexed { idx, (label, px, py) ->
+            val tv = TextView(this).apply {
+                text = label
+                textSize = 11.5f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx > 0) leftMargin = dp(6)
+                }
+                setOnClickListener {
+                    applyOffset(px, py, save = true)
+                }
+            }
+            presetViews.add(Triple(tv, px, py))
+            presetRow.addView(tv)
+        }
+        card.addView(presetRow)
+
+        val xHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        xHeader.addView(TextView(this).apply {
+            text = "Horizontal Offset (Left / Right)"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        xValView = TextView(this).apply {
+            text = "${curX}dp"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorBlue)
+        }
+        xHeader.addView(xValView)
+        card.addView(xHeader)
+
+        xSeek = SeekBar(this).apply {
+            max = 360
+            progress = (curX + 180).coerceIn(0, 360)
+            setPadding(dp(4), dp(6), dp(4), dp(12))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    if (fromUser) applyOffset(p - 180, curY, save = false, fromSeek = true)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {
+                    repository.updateConfig { it.copy(cursorOffsetXdp = curX, cursorOffsetYdp = curY) }
+                }
+            })
+        }
+        card.addView(xSeek)
+
+        val yHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        yHeader.addView(TextView(this).apply {
+            text = "Vertical Offset (Up / Down)"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        yValView = TextView(this).apply {
+            text = "${curY}dp"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorBlue)
+        }
+        yHeader.addView(yValView)
+        card.addView(yHeader)
+
+        ySeek = SeekBar(this).apply {
+            max = 340
+            progress = (curY + 220).coerceIn(0, 340)
+            setPadding(dp(4), dp(6), dp(4), dp(8))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    if (fromUser) applyOffset(curX, p - 220, save = false, fromSeek = true)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {
+                    repository.updateConfig { it.copy(cursorOffsetXdp = curX, cursorOffsetYdp = curY) }
+                }
+            })
+        }
+        card.addView(ySeek)
+
+        val resetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+        resetRow.addView(TextView(this).apply {
+            text = "Reset"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(34, 211, 238))
+            setPadding(dp(10), dp(6), dp(4), dp(2))
+            setOnClickListener { applyOffset(-80, 0, save = true) }
+        })
+        card.addView(resetRow)
+
+        updatePresetHighlight()
+        return card
+    }
+
+    @SuppressLint("ViewConstructor")
+    private class CursorOffsetPreviewView(
+        context: Context,
+        private var offsetXdp: Int,
+        private var offsetYdp: Int,
+        private val onDragOffset: (Int, Int, Boolean) -> Unit
+    ) : View(context) {
+        private val d = resources.displayMetrics.density
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(12, 15, 22)
+            style = Paint.Style.FILL
+        }
+        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(32, 39, 54)
+            style = Paint.Style.STROKE
+            strokeWidth = 1f * d
+        }
+        private val gridPaint = Paint().apply {
+            color = Color.argb(45, 140, 165, 200)
+            strokeWidth = 1f
+        }
+        private val dashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(120, 180, 210, 240)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f * d
+            pathEffect = DashPathEffect(floatArrayOf(5f * d, 5f * d), 0f)
+        }
+        private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(65, 86, 194, 255)
+            style = Paint.Style.FILL
+        }
+        private val thumbRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(160, 86, 194, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.8f * d
+        }
+        private val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(210, 28, 34, 46)
+            style = Paint.Style.FILL
+        }
+        private val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 11f * d
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(145, 165, 178, 200)
+            textSize = 11f * d
+            textAlign = Paint.Align.CENTER
+        }
+        private val outlinePaint = Paint().apply { color = Color.BLACK }
+        private val fillPaint = Paint().apply { color = Color.rgb(34, 211, 238) }
+        private val highlightPaint = Paint().apply { color = Color.WHITE }
+        private val rect = RectF()
+        private val pillRect = RectF()
+
+        private val sprite = arrayOf(
+            intArrayOf(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            intArrayOf(1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            intArrayOf(1, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            intArrayOf(1, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0),
+            intArrayOf(1, 3, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0),
+            intArrayOf(1, 3, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0),
+            intArrayOf(1, 3, 2, 2, 2, 2, 1, 0, 0, 0, 0, 0),
+            intArrayOf(1, 3, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0),
+            intArrayOf(1, 3, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0),
+            intArrayOf(1, 3, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0),
+            intArrayOf(1, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 0),
+            intArrayOf(1, 2, 2, 1, 2, 2, 1, 0, 0, 0, 0, 0),
+            intArrayOf(1, 2, 1, 0, 1, 2, 2, 1, 0, 0, 0, 0),
+            intArrayOf(1, 1, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0),
+            intArrayOf(0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0),
+            intArrayOf(0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0)
+        )
+
+        fun setOffsetDp(nx: Int, ny: Int) {
+            offsetXdp = nx
+            offsetYdp = ny
+            invalidate()
+        }
+
+        private fun thumbCenter(): Pair<Float, Float> = (width * 0.62f) to (height * 0.54f)
+        private fun previewScale(): Float = 0.55f
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            val (tx, ty) = thumbCenter()
+            val scale = previewScale() * d
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    val nx = ((event.x - tx) / scale).roundToInt().coerceIn(-180, 180)
+                    val ny = ((event.y - ty) / scale).roundToInt().coerceIn(-220, 120)
+                    onDragOffset(nx, ny, false)
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    val nx = ((event.x - tx) / scale).roundToInt().coerceIn(-180, 180)
+                    val ny = ((event.y - ty) / scale).roundToInt().coerceIn(-220, 120)
+                    onDragOffset(nx, ny, true)
+                    return true
+                }
+            }
+            return super.onTouchEvent(event)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val r = 14f * d
+            rect.set(1f, 1f, width - 1f, height - 1f)
+            canvas.drawRoundRect(rect, r, r, bgPaint)
+            canvas.drawRoundRect(rect, r, r, borderPaint)
+
+            // Subtle grid
+            for (i in 1..3) {
+                val gx = width * (i / 4f)
+                canvas.drawLine(gx, 8f * d, gx, height - 8f * d, gridPaint)
+            }
+            for (i in 1..2) {
+                val gy = height * (i / 3f)
+                canvas.drawLine(8f * d, gy, width - 8f * d, gy, gridPaint)
+            }
+
+            val (tx, ty) = thumbCenter()
+            val scale = previewScale() * d
+            val cx = (tx + offsetXdp * scale).coerceIn(14f * d, width - 24f * d)
+            val cy = (ty + offsetYdp * scale).coerceIn(14f * d, height - 34f * d)
+
+            canvas.drawLine(tx, ty, cx, cy, dashPaint)
+
+            val thumbR = 22f * d
+            canvas.drawCircle(tx, ty, thumbR, thumbPaint)
+            canvas.drawCircle(tx, ty, thumbR, thumbRingPaint)
+
+            val pxSize = (2.1f * d).coerceAtLeast(2.5f)
+            for (row in sprite.indices) {
+                val cols = sprite[row]
+                val top = cy + row * pxSize
+                for (col in cols.indices) {
+                    val code = cols[col]
+                    if (code == 0) continue
+                    val p = when (code) {
+                        1 -> outlinePaint
+                        2 -> fillPaint
+                        else -> highlightPaint
+                    }
+                    val left = cx + col * pxSize
+                    canvas.drawRect(left, top, left + pxSize + 0.4f, top + pxSize + 0.4f, p)
+                }
+            }
+
+            val label = "${offsetXdp}dp, ${offsetYdp}dp"
+            val pillW = pillTextPaint.measureText(label) + 20f * d
+            val pillH = 22f * d
+            val px = (width / 2f)
+            val py = 12f * d
+            pillRect.set(px - pillW / 2f, py, px + pillW / 2f, py + pillH)
+            canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBgPaint)
+            canvas.drawText(label, px, py + 15f * d, pillTextPaint)
+
+            canvas.drawText("Drag cursor to place", width / 2f, height - 10f * d, hintPaint)
+        }
     }
 
     private fun buildCard(): LinearLayout {
@@ -1087,6 +1419,8 @@ class MainActivity : Activity() {
             repository.updateConfig { it.copy(cursorSecondFingerLongPress = enabled) }
         }
         body.addView(cursorCard)
+
+        body.addView(buildCursorOffsetCard(cfg))
 
         val backupCard = buildCard()
         backupCard.addView(sectionTitle("Backup & Restore"))

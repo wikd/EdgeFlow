@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -42,7 +43,9 @@ class CursorOverlay(
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
     }
 
@@ -55,7 +58,9 @@ class CursorOverlay(
         opacity: Float,
         speed: Float,
         mode: CursorMode,
-        timeoutMs: Int
+        timeoutMs: Int,
+        offsetXdp: Int = -80,
+        offsetYdp: Int = 0
     ) {
         val view = cursorView ?: PixelCursorView(
             context = context,
@@ -67,7 +72,7 @@ class CursorOverlay(
             }
         ).also { cursorView = it }
 
-        view.bind(startRawX, startRawY, screenWidth, screenHeight, sizeScale, opacity, speed, mode, timeoutMs)
+        view.bind(startRawX, startRawY, screenWidth, screenHeight, sizeScale, opacity, speed, mode, timeoutMs, offsetXdp, offsetYdp)
         view.visibility = View.VISIBLE
         setTouchable(false)
 
@@ -263,7 +268,9 @@ class CursorOverlay(
             newOpacity: Float,
             newSpeed: Float,
             newMode: CursorMode,
-            newTimeoutMs: Int
+            newTimeoutMs: Int,
+            offsetXdp: Int,
+            offsetYdp: Int
         ) {
             stopCountdown()
             screenW = w
@@ -279,9 +286,8 @@ class CursorOverlay(
             lastThumbX = startX
             lastThumbY = startY
 
-            val inwardOffset = if (startX > w / 2f) -56f * density else 56f * density
-            cursorX = (startX + inwardOffset).coerceIn(8f, (w - 8f).coerceAtLeast(8f))
-            cursorY = (startY - 135f * density).coerceIn(8f, (h - 8f).coerceAtLeast(8f))
+            cursorX = (startX + offsetXdp * density).coerceIn(8f, (w - 8f).coerceAtLeast(8f))
+            cursorY = (startY + offsetYdp * density).coerceIn(8f, (h - 8f).coerceAtLeast(8f))
 
             val alphaInt = (opacity * 255).roundToInt().coerceIn(40, 255)
             outlinePaint.alpha = alphaInt
