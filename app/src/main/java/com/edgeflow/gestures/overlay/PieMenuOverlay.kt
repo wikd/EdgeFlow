@@ -607,6 +607,49 @@ class PieMenuOverlay(
             }
         }
 
+        private val pixelOutlinePaint = Paint().apply {
+            color = Color.BLACK
+            style = Paint.Style.FILL
+        }
+        private val pixelFillPaint = Paint().apply {
+            color = Color.rgb(34, 211, 238)
+            style = Paint.Style.FILL
+        }
+        private val pixelHighlightPaint = Paint().apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+
+        private fun drawPixelSprite(
+            canvas: Canvas,
+            cx: Float,
+            cy: Float,
+            scale: Float,
+            rows: Array<String>
+        ) {
+            val h = rows.size
+            val w = rows[0].length
+            val targetPx = 22f * density * scale
+            val cell = (targetPx / max(w, h)).coerceAtLeast(1.8f)
+            val startX = cx - (w * cell) / 2f
+            val startY = cy - (h * cell) / 2f
+            for (r in 0 until h) {
+                val row = rows[r]
+                val top = startY + r * cell
+                for (c in 0 until w) {
+                    val ch = row[c]
+                    if (ch == '.') continue
+                    val p = when (ch) {
+                        '#' -> pixelFillPaint
+                        '*' -> pixelHighlightPaint
+                        else -> pixelOutlinePaint
+                    }
+                    val left = startX + c * cell
+                    canvas.drawRect(left, top, left + cell + 0.4f, top + cell + 0.4f, p)
+                }
+            }
+        }
+
         private fun drawActionIcon(
             canvas: Canvas,
             type: ActionType,
@@ -615,203 +658,389 @@ class PieMenuOverlay(
             scale: Float,
             iconKey: String? = null
         ) {
-            val r = 12.4f * density * scale
-            iconPath.reset()
-            when (type) {
-                ActionType.BACK -> {
-                    iconPath.moveTo(cx + r * 0.7f, cy)
-                    iconPath.lineTo(cx - r * 0.7f, cy)
-                    iconPath.moveTo(cx - r * 0.15f, cy - r * 0.55f)
-                    iconPath.lineTo(cx - r * 0.7f, cy)
-                    iconPath.lineTo(cx - r * 0.15f, cy + r * 0.55f)
-                    canvas.drawPath(iconPath, iconPaint)
+            val rows: Array<String> = when (type) {
+                ActionType.BACK -> arrayOf(
+                    ".....oo.....",
+                    "....o*o.....",
+                    "...o*#o.....",
+                    "..o*##oooooo",
+                    ".o*########o",
+                    "o*#########o",
+                    ".o#########o",
+                    "..o###oooooo",
+                    "...o##o.....",
+                    "....o#o.....",
+                    ".....oo.....",
+                    "............"
+                )
+                ActionType.HOME -> arrayOf(
+                    ".....oo.....",
+                    "....o**o....",
+                    "...o*##*o...",
+                    "..o*####*o..",
+                    ".o*######*o.",
+                    "oo########oo",
+                    ".o#oo##oo#o.",
+                    ".o#o#o#oo#o.",
+                    ".o#o#o####o.",
+                    ".o#o#o####o.",
+                    ".oooooooooo.",
+                    "............"
+                )
+                ActionType.RECENTS -> arrayOf(
+                    ".ooooooo....",
+                    ".o****#o....",
+                    ".o*####oooo.",
+                    ".o*##o****o.",
+                    ".o###o*###o.",
+                    ".ooooo*###o.",
+                    "....o#####o.",
+                    "....o#####o.",
+                    "....o#####o.",
+                    "....ooooooo.",
+                    "............",
+                    "............"
+                )
+                ActionType.NOTIFICATIONS -> arrayOf(
+                    ".....oo.....",
+                    "....o##o....",
+                    "...o*###o...",
+                    "..o*#####o..",
+                    "..o*#####o..",
+                    "..o######o..",
+                    "..o######o..",
+                    ".o########o.",
+                    "o##########o",
+                    "oooooooooooo",
+                    "....o##o....",
+                    ".....oo....."
+                )
+                ActionType.QUICK_SETTINGS -> arrayOf(
+                    "....oooo....",
+                    ".oo.o##o.oo.",
+                    "o##oo##oo##o",
+                    ".o*##oo##*o.",
+                    "oo#o....o#oo",
+                    "o##o....o##o",
+                    "oo#o....o#oo",
+                    ".o###oo###o.",
+                    "o##oo##oo##o",
+                    ".oo.o##o.oo.",
+                    "....oooo....",
+                    "............"
+                )
+                ActionType.TOGGLE_FLASHLIGHT -> arrayOf(
+                    ".......oooo.",
+                    "......o***#o",
+                    ".....o*####o",
+                    "....oo####oo",
+                    "...o*##ooo..",
+                    "..o*##o.....",
+                    ".o*##o......",
+                    "o*##o.......",
+                    "o##o........",
+                    ".oo.........",
+                    "............",
+                    "............"
+                )
+                ActionType.TAKE_SCREENSHOT -> arrayOf(
+                    "...oooooo...",
+                    "..o*####*o..",
+                    "ooo######ooo",
+                    "o**######*#o",
+                    "o#oo####oo#o",
+                    "o#o*#oo#*o#o",
+                    "o#o*o..o#o#o",
+                    "o#oo####oo#o",
+                    "o##########o",
+                    "oooooooooooo",
+                    "............",
+                    "............"
+                )
+                ActionType.TOGGLE_WIFI -> arrayOf(
+                    "..oooooooo..",
+                    ".o********o.",
+                    "o##oooooo##o",
+                    ".oo.oooo.oo.",
+                    "...o####o...",
+                    "..o##oo##o..",
+                    "...oo..oo...",
+                    "....oooo....",
+                    "....o*#o....",
+                    ".....oo.....",
+                    "............",
+                    "............"
+                )
+                ActionType.TOGGLE_BLUETOOTH -> arrayOf(
+                    "....ooo.....",
+                    "....o*#o....",
+                    ".oo.o##*o...",
+                    "o*#oo###o...",
+                    ".o*#####o...",
+                    "..oo###o....",
+                    "..oo###o....",
+                    ".o*#####o...",
+                    "o*#oo###o...",
+                    ".oo.o##*o...",
+                    "....o##o....",
+                    "....ooo....."
+                )
+                ActionType.FOLDER -> when (iconKey) {
+                    "grid" -> arrayOf(
+                        ".oooo..oooo.",
+                        "o**#o.o**#o.",
+                        "o###o.o###o.",
+                        "o###o.o###o.",
+                        ".oooo..oooo.",
+                        "............",
+                        ".oooo..oooo.",
+                        "o**#o.o**#o.",
+                        "o###o.o###o.",
+                        "o###o.o###o.",
+                        ".oooo..oooo.",
+                        "............"
+                    )
+                    "star" -> arrayOf(
+                        ".....oo.....",
+                        "....o*#o....",
+                        "....o##o....",
+                        "ooooo##ooooo",
+                        "o***####**#o",
+                        ".o*######*o.",
+                        "..o######o..",
+                        "..o######o..",
+                        ".o###oo###o.",
+                        ".o##o..o##o.",
+                        "..oo....oo..",
+                        "............"
+                    )
+                    "media" -> arrayOf(
+                        "..oo........",
+                        "..o*o.......",
+                        "..o*#o......",
+                        "..o*##o.....",
+                        "..o*###o....",
+                        "..o#####o...",
+                        "..o#####o...",
+                        "..o####o....",
+                        "..o###o.....",
+                        "..o##o......",
+                        "..o#o.......",
+                        "..oo........"
+                    )
+                    "tools" -> arrayOf(
+                        "....oooo....",
+                        ".oo.o##o.oo.",
+                        "o##oo##oo##o",
+                        ".o*##oo##*o.",
+                        "oo#o....o#oo",
+                        "o##o....o##o",
+                        "oo#o....o#oo",
+                        ".o###oo###o.",
+                        "o##oo##oo##o",
+                        ".oo.o##o.oo.",
+                        "....oooo....",
+                        "............"
+                    )
+                    "chat" -> arrayOf(
+                        ".oooooooooo.",
+                        "o*********#o",
+                        "o*########o.",
+                        "o*########o.",
+                        "o#########o.",
+                        "o#########o.",
+                        ".oooooooooo.",
+                        "...o###o....",
+                        "..o##o......",
+                        "..ooo.......",
+                        "............",
+                        "............"
+                    )
+                    else -> arrayOf(
+                        ".ooooo......",
+                        "o*****ooooo.",
+                        "o*#########o",
+                        "o*#########o",
+                        "o##########o",
+                        "o##########o",
+                        "o##########o",
+                        "o##########o",
+                        "o##########o",
+                        ".oooooooooo.",
+                        "............",
+                        "............"
+                    )
                 }
-                ActionType.HOME -> {
-                    canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
-                }
-                ActionType.RECENTS -> {
-                    iconRect.set(cx - r * 0.65f, cy - r * 0.65f, cx + r * 0.65f, cy + r * 0.65f)
-                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
-                }
-                ActionType.NOTIFICATIONS -> {
-                    iconPath.moveTo(cx - r * 0.6f, cy + r * 0.35f)
-                    iconPath.lineTo(cx + r * 0.6f, cy + r * 0.35f)
-                    iconPath.moveTo(cx - r * 0.45f, cy + r * 0.35f)
-                    iconPath.lineTo(cx - r * 0.35f, cy - r * 0.25f)
-                    iconPath.quadTo(cx, cy - r * 0.85f, cx + r * 0.35f, cy - r * 0.25f)
-                    iconPath.lineTo(cx + r * 0.45f, cy + r * 0.35f)
-                    canvas.drawPath(iconPath, iconPaint)
-                }
-                ActionType.QUICK_SETTINGS -> {
-                    for (row in -1..1) {
-                        val y = cy + row * r * 0.48f
-                        canvas.drawLine(cx - r * 0.75f, y, cx + r * 0.75f, y, iconPaint)
-                    }
-                }
-                ActionType.TOGGLE_FLASHLIGHT -> {
-                    iconRect.set(cx - r * 0.32f, cy - r * 0.75f, cx + r * 0.32f, cy - r * 0.25f)
-                    canvas.drawRect(iconRect, iconPaint)
-                    iconPath.moveTo(cx - r * 0.2f, cy - r * 0.25f)
-                    iconPath.lineTo(cx - r * 0.2f, cy + r * 0.75f)
-                    iconPath.lineTo(cx + r * 0.2f, cy + r * 0.75f)
-                    iconPath.lineTo(cx + r * 0.2f, cy - r * 0.25f)
-                    canvas.drawPath(iconPath, iconPaint)
-                }
-                ActionType.TAKE_SCREENSHOT -> {
-                    iconRect.set(cx - r * 0.72f, cy - r * 0.52f, cx + r * 0.72f, cy + r * 0.52f)
-                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
-                    canvas.drawCircle(cx, cy, r * 0.28f, iconPaint)
-                }
-                ActionType.TOGGLE_WIFI -> {
-                    for (k in 1..3) {
-                        val wr = r * 0.28f * k
-                        iconRect.set(cx - wr, cy - wr + r * 0.25f, cx + wr, cy + wr + r * 0.25f)
-                        canvas.drawArc(iconRect, 225f, 90f, false, iconPaint)
-                    }
-                }
-                ActionType.TOGGLE_BLUETOOTH -> {
-                    iconPath.moveTo(cx - r * 0.35f, cy - r * 0.35f)
-                    iconPath.lineTo(cx + r * 0.35f, cy + r * 0.35f)
-                    iconPath.lineTo(cx, cy + r * 0.7f)
-                    iconPath.lineTo(cx, cy - r * 0.7f)
-                    iconPath.lineTo(cx + r * 0.35f, cy - r * 0.35f)
-                    iconPath.lineTo(cx - r * 0.35f, cy + r * 0.35f)
-                    canvas.drawPath(iconPath, iconPaint)
-                }
-                ActionType.FOLDER -> {
-                    when (iconKey) {
-                        "grid" -> {
-                            val d = r * 0.36f
-                            val box = r * 0.24f
-                            for (sx in listOf(-d, d)) {
-                                for (sy in listOf(-d, d)) {
-                                    iconRect.set(cx + sx - box, cy + sy - box, cx + sx + box, cy + sy + box)
-                                    canvas.drawRoundRect(iconRect, 1.5f * density, 1.5f * density, iconPaint)
-                                }
-                            }
-                        }
-                        "star" -> {
-                            for (p in 0 until 5) {
-                                val outerDeg = -90.0 + p * 72.0
-                                val innerDeg = outerDeg + 36.0
-                                val ox = cx + (kotlin.math.cos(Math.toRadians(outerDeg)) * r * 0.72f).toFloat()
-                                val oy = cy + (kotlin.math.sin(Math.toRadians(outerDeg)) * r * 0.72f).toFloat()
-                                val ix = cx + (kotlin.math.cos(Math.toRadians(innerDeg)) * r * 0.32f).toFloat()
-                                val iy = cy + (kotlin.math.sin(Math.toRadians(innerDeg)) * r * 0.32f).toFloat()
-                                if (p == 0) iconPath.moveTo(ox, oy) else iconPath.lineTo(ox, oy)
-                                iconPath.lineTo(ix, iy)
-                            }
-                            iconPath.close()
-                            canvas.drawPath(iconPath, iconPaint)
-                        }
-                        "media" -> {
-                            iconPath.moveTo(cx - r * 0.35f, cy - r * 0.58f)
-                            iconPath.lineTo(cx + r * 0.55f, cy)
-                            iconPath.lineTo(cx - r * 0.35f, cy + r * 0.58f)
-                            iconPath.close()
-                            canvas.drawPath(iconPath, iconPaint)
-                        }
-                        "tools" -> {
-                            canvas.drawCircle(cx, cy, r * 0.36f, iconPaint)
-                            canvas.drawCircle(cx, cy, r * 0.68f, iconPaint)
-                        }
-                        "chat" -> {
-                            iconRect.set(cx - r * 0.65f, cy - r * 0.52f, cx + r * 0.65f, cy + r * 0.32f)
-                            canvas.drawRoundRect(iconRect, 3f * density, 3f * density, iconPaint)
-                            iconPath.moveTo(cx - r * 0.3f, cy + r * 0.32f)
-                            iconPath.lineTo(cx - r * 0.45f, cy + r * 0.66f)
-                            iconPath.lineTo(cx + r * 0.05f, cy + r * 0.32f)
-                            canvas.drawPath(iconPath, iconPaint)
-                        }
-                        else -> {
-                            iconPath.moveTo(cx - r * 0.72f, cy - r * 0.48f)
-                            iconPath.lineTo(cx - r * 0.15f, cy - r * 0.48f)
-                            iconPath.lineTo(cx + r * 0.02f, cy - r * 0.25f)
-                            iconPath.lineTo(cx + r * 0.72f, cy - r * 0.25f)
-                            iconPath.lineTo(cx + r * 0.72f, cy + r * 0.50f)
-                            iconPath.lineTo(cx - r * 0.72f, cy + r * 0.50f)
-                            iconPath.close()
-                            canvas.drawPath(iconPath, iconPaint)
-                        }
-                    }
-                }
-                ActionType.LOCK_SCREEN -> {
-                    iconRect.set(cx - r * 0.55f, cy - r * 0.1f, cx + r * 0.55f, cy + r * 0.7f)
-                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
-                    iconRect.set(cx - r * 0.35f, cy - r * 0.65f, cx + r * 0.35f, cy + r * 0.1f)
-                    canvas.drawArc(iconRect, 180f, 180f, false, iconPaint)
-                }
-                ActionType.PREVIOUS_APP -> {
-                    iconPath.moveTo(cx - r * 0.6f, cy - r * 0.3f)
-                    iconPath.lineTo(cx + r * 0.6f, cy - r * 0.3f)
-                    iconPath.lineTo(cx + r * 0.25f, cy - r * 0.65f)
-                    iconPath.moveTo(cx + r * 0.6f, cy + r * 0.3f)
-                    iconPath.lineTo(cx - r * 0.6f, cy + r * 0.3f)
-                    iconPath.lineTo(cx - r * 0.25f, cy + r * 0.65f)
-                    canvas.drawPath(iconPath, iconPaint)
-                }
-                ActionType.KILL_FOREGROUND_APP -> {
-                    iconPath.moveTo(cx - r * 0.55f, cy - r * 0.55f)
-                    iconPath.lineTo(cx + r * 0.55f, cy + r * 0.55f)
-                    iconPath.moveTo(cx + r * 0.55f, cy - r * 0.55f)
-                    iconPath.lineTo(cx - r * 0.55f, cy + r * 0.55f)
-                    canvas.drawPath(iconPath, iconPaint)
-                }
-                ActionType.SET_MEDIA_VOLUME -> {
-                    iconPath.moveTo(cx - r * 0.65f, cy - r * 0.25f)
-                    iconPath.lineTo(cx - r * 0.25f, cy - r * 0.25f)
-                    iconPath.lineTo(cx + r * 0.25f, cy - r * 0.65f)
-                    iconPath.lineTo(cx + r * 0.25f, cy + r * 0.65f)
-                    iconPath.lineTo(cx - r * 0.25f, cy + r * 0.25f)
-                    iconPath.lineTo(cx - r * 0.65f, cy + r * 0.25f)
-                    iconPath.close()
-                    canvas.drawPath(iconPath, iconPaint)
-                    iconRect.set(cx + r * 0.1f, cy - r * 0.45f, cx + r * 0.75f, cy + r * 0.45f)
-                    canvas.drawArc(iconRect, -55f, 110f, false, iconPaint)
-                }
-                ActionType.SWITCH_KEYBOARD -> {
-                    iconRect.set(cx - r * 0.78f, cy - r * 0.48f, cx + r * 0.78f, cy + r * 0.48f)
-                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
-                    canvas.drawLine(cx - r * 0.35f, cy + r * 0.2f, cx + r * 0.35f, cy + r * 0.2f, iconPaint)
-                }
-                ActionType.POWER_DIALOG -> {
-                    iconRect.set(cx - r * 0.6f, cy - r * 0.6f, cx + r * 0.6f, cy + r * 0.6f)
-                    canvas.drawArc(iconRect, -55f, 290f, false, iconPaint)
-                    canvas.drawLine(cx, cy - r * 0.78f, cx, cy - r * 0.05f, iconPaint)
-                }
-                ActionType.SPLIT_SCREEN -> {
-                    iconRect.set(cx - r * 0.65f, cy - r * 0.65f, cx + r * 0.65f, cy + r * 0.65f)
-                    canvas.drawRoundRect(iconRect, 2f * density, 2f * density, iconPaint)
-                    canvas.drawLine(cx - r * 0.65f, cy, cx + r * 0.65f, cy, iconPaint)
-                }
-                ActionType.APP_SEARCH -> {
-                    canvas.drawCircle(cx - r * 0.15f, cy - r * 0.15f, r * 0.48f, iconPaint)
-                    canvas.drawLine(cx + r * 0.2f, cy + r * 0.2f, cx + r * 0.65f, cy + r * 0.65f, iconPaint)
-                }
-                ActionType.OPEN_EDGEFLOW -> {
-                    canvas.drawCircle(cx, cy, r * 0.35f, iconPaint)
-                    canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
-                }
-                ActionType.POINTER -> {
-                    iconPath.moveTo(cx - r * 0.45f, cy - r * 0.65f)
-                    iconPath.lineTo(cx - r * 0.45f, cy + r * 0.55f)
-                    iconPath.lineTo(cx - r * 0.05f, cy + r * 0.20f)
-                    iconPath.lineTo(cx + r * 0.25f, cy + r * 0.65f)
-                    iconPath.lineTo(cx + r * 0.45f, cy + r * 0.52f)
-                    iconPath.lineTo(cx + r * 0.15f, cy + r * 0.08f)
-                    iconPath.lineTo(cx + r * 0.55f, cy + r * 0.05f)
-                    iconPath.close()
-                    canvas.drawPath(iconPath, iconPaint)
-                }
-                ActionType.OPEN_PIE_MENU -> {
-                    canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
-                    canvas.drawCircle(cx, cy, r * 0.24f, iconPaint)
-                }
-                else -> {
-                    canvas.drawCircle(cx, cy, r * 0.55f, iconPaint)
-                    canvas.drawPoint(cx, cy, iconPaint)
-                }
+                ActionType.LOCK_SCREEN -> arrayOf(
+                    "...oooooo...",
+                    "..o*####*o..",
+                    "..o#oooo#o..",
+                    "..o#o..o#o..",
+                    ".oooooooooo.",
+                    "o***######*o",
+                    "o*###oo###o.",
+                    "o####oo###o.",
+                    "o#########o.",
+                    ".oooooooooo.",
+                    "............",
+                    "............"
+                )
+                ActionType.PREVIOUS_APP -> arrayOf(
+                    "......oo....",
+                    ".....o*#o...",
+                    ".ooooo##*o..",
+                    "o*########o.",
+                    ".ooooo###o..",
+                    "......oo....",
+                    "....oo......",
+                    "...o*#o.....",
+                    "..o*##ooooo.",
+                    ".o########*o",
+                    "..o###ooooo.",
+                    "....oo......"
+                )
+                ActionType.KILL_FOREGROUND_APP -> arrayOf(
+                    ".oo......oo.",
+                    "o*#o....o*#o",
+                    ".o*#o..o*#o.",
+                    "..o*#oo*#o..",
+                    "...o####o...",
+                    "....o##o....",
+                    "...o####o...",
+                    "..o##oo##o..",
+                    ".o##o..o##o.",
+                    "o##o....o##o",
+                    ".oo......oo.",
+                    "............"
+                )
+                ActionType.SET_MEDIA_VOLUME -> arrayOf(
+                    ".....oo.....",
+                    "....o*#o.oo.",
+                    "...o*##o..o#",
+                    "ooo*###o..o#",
+                    "o**####o.oo.",
+                    "o######o.o#o",
+                    "o######o.oo.",
+                    "ooo####o..o#",
+                    "...o###o..o#",
+                    "....o##o.oo.",
+                    ".....oo.....",
+                    "............"
+                )
+                ActionType.SWITCH_KEYBOARD -> arrayOf(
+                    ".oooooooooo.",
+                    "o*#*#*#*#*#o",
+                    "o##########o",
+                    "o#o#o#o#o#oo",
+                    "o##########o",
+                    "o##oooooo##o",
+                    "o##########o",
+                    ".oooooooooo.",
+                    "............",
+                    "............",
+                    "............",
+                    "............"
+                )
+                ActionType.POWER_DIALOG -> arrayOf(
+                    ".....oo.....",
+                    "..oo.o*o.oo.",
+                    ".o*#oo#oo#*o",
+                    "o*#o.o#o.o#o",
+                    "o#o..o#o..#o",
+                    "o#o..ooo..#o",
+                    "o#o.......#o",
+                    ".o#o.....o#o",
+                    "..o##ooo##o.",
+                    "...ooooooo..",
+                    "............",
+                    "............"
+                )
+                ActionType.SPLIT_SCREEN -> arrayOf(
+                    ".oooooooooo.",
+                    "o*********#o",
+                    "o*########o.",
+                    "o#########o.",
+                    "o#########o.",
+                    ".oooooooooo.",
+                    "o#########o.",
+                    "o#########o.",
+                    "o#########o.",
+                    ".oooooooooo.",
+                    "............",
+                    "............"
+                )
+                ActionType.APP_SEARCH -> arrayOf(
+                    "...ooooo....",
+                    "..o****#o...",
+                    ".o*#ooo*#o..",
+                    ".o#o...o#o..",
+                    ".o#o...o#o..",
+                    "..o#ooo#o...",
+                    "...oooo#o...",
+                    "......o##o..",
+                    ".......o##o.",
+                    "........o##o",
+                    ".........oo.",
+                    "............"
+                )
+                ActionType.OPEN_EDGEFLOW -> arrayOf(
+                    "...oooooo...",
+                    "..o*****#o..",
+                    ".o*#oooo*#o.",
+                    ".o#o.oo.o#o.",
+                    ".o#o.o*o.o#o",
+                    ".o#o.ooo.o#o",
+                    ".o#o....o#o.",
+                    ".o##oooo##o.",
+                    "..o######o..",
+                    "...oooooo...",
+                    "............",
+                    "............"
+                )
+                ActionType.POINTER -> arrayOf(
+                    "..oo........",
+                    "..o*o.......",
+                    "..o*#o......",
+                    "..o*##o.....",
+                    "..o*###o....",
+                    "..o*####o...",
+                    "..o*#####o..",
+                    "..o*######o.",
+                    "..o###ooooo.",
+                    "..o#oo##o...",
+                    "..oo..o##o..",
+                    ".......oo..."
+                )
+                ActionType.OPEN_PIE_MENU -> arrayOf(
+                    "....oooo....",
+                    "..oo****oo..",
+                    ".o*#oooo#*o.",
+                    ".o#o.oo.o#o.",
+                    ".o#o.o*o.o#o",
+                    ".o#o.ooo.o#o",
+                    ".o#o....o#o.",
+                    ".o##oooo##o.",
+                    "..oo####oo..",
+                    "....oooo....",
+                    "............",
+                    "............"
+                )
+                else -> arrayOf(
+                    "....oooo....",
+                    "..oo****oo..",
+                    ".o*######*o.",
+                    ".o########o.",
+                    ".o########o.",
+                    ".o########o.",
+                    ".o########o.",
+                    "..oo####oo..",
+                    "....oooo....",
+                    "............",
+                    "............",
+                    "............"
+                )
             }
+            drawPixelSprite(canvas, cx, cy, scale, rows)
         }
 
         private fun loadAppIconBitmap(pkg: String, sizePx: Int): Bitmap? {
