@@ -22,6 +22,7 @@ import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.PieSliceItem
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
