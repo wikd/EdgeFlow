@@ -6,6 +6,12 @@ enum class EdgeSide(val displayName: String) {
     BOTTOM("Bottom Edge")
 }
 
+enum class EdgeSlot(val displayName: String, val shortName: String) {
+    TOP("Top", "Top"),
+    MIDDLE("Middle", "Mid"),
+    BOTTOM("Bottom", "Bot")
+}
+
 enum class GestureType(val displayName: String, val description: String) {
     TAP("Tap", "Single tap on the edge zone"),
     DOUBLE_TAP("Double Tap", "Two quick taps (adds tap delay when enabled)"),
@@ -113,6 +119,18 @@ data class PieSliceItem(
     }
 }
 
+data class EdgeSubZoneConfig(
+    val enabled: Boolean = true,
+    val thicknessDp: Int = 22,
+    val lengthPercent: Int = 30,
+    val offsetPercent: Int = 0,
+    val indicatorOpacity: Float = 0.24f,
+    val hapticEnabled: Boolean = true,
+    val gestures: Map<GestureType, GestureAction> = emptyMap(),
+    val pieSlices: List<PieSliceItem> = emptyList(),
+    val innerArcCount: Int = 5
+)
+
 data class EdgeZoneConfig(
     val side: EdgeSide,
     val enabled: Boolean = true,
@@ -124,8 +142,101 @@ data class EdgeZoneConfig(
     val sliderMode: SliderMode = SliderMode.NONE,
     val gestures: Map<GestureType, GestureAction> = defaultGesturesFor(side),
     val pieSlices: List<PieSliceItem> = defaultPieSlices(),
-    val innerArcCount: Int = 5
+    val innerArcCount: Int = 5,
+    val multiZoneEnabled: Boolean = false,
+    val topSubZone: EdgeSubZoneConfig? = null,
+    val bottomSubZone: EdgeSubZoneConfig? = null
 ) {
+    fun defaultSubZone(slot: EdgeSlot): EdgeSubZoneConfig = when (slot) {
+        EdgeSlot.TOP -> EdgeSubZoneConfig(
+            enabled = true,
+            thicknessDp = thicknessDp,
+            lengthPercent = 30,
+            offsetPercent = 0,
+            indicatorOpacity = indicatorOpacity,
+            hapticEnabled = hapticEnabled,
+            gestures = defaultGesturesFor(side),
+            pieSlices = defaultPieSlices(),
+            innerArcCount = 5
+        )
+        EdgeSlot.MIDDLE -> EdgeSubZoneConfig(
+            enabled = enabled,
+            thicknessDp = thicknessDp,
+            lengthPercent = lengthPercent,
+            offsetPercent = offsetPercent,
+            indicatorOpacity = indicatorOpacity,
+            hapticEnabled = hapticEnabled,
+            gestures = gestures,
+            pieSlices = pieSlices,
+            innerArcCount = innerArcCount
+        )
+        EdgeSlot.BOTTOM -> EdgeSubZoneConfig(
+            enabled = true,
+            thicknessDp = thicknessDp,
+            lengthPercent = 30,
+            offsetPercent = 100,
+            indicatorOpacity = indicatorOpacity,
+            hapticEnabled = hapticEnabled,
+            gestures = defaultGesturesFor(side),
+            pieSlices = defaultPieSlices(),
+            innerArcCount = 5
+        )
+    }
+
+    fun subZoneFor(slot: EdgeSlot): EdgeSubZoneConfig = when (slot) {
+        EdgeSlot.TOP -> (topSubZone ?: defaultSubZone(EdgeSlot.TOP)).let {
+            if (it.pieSlices.isEmpty()) it.copy(pieSlices = defaultPieSlices()) else it
+        }
+        EdgeSlot.MIDDLE -> defaultSubZone(EdgeSlot.MIDDLE)
+        EdgeSlot.BOTTOM -> (bottomSubZone ?: defaultSubZone(EdgeSlot.BOTTOM)).let {
+            if (it.pieSlices.isEmpty()) it.copy(pieSlices = defaultPieSlices()) else it
+        }
+    }
+
+    fun withSubZone(slot: EdgeSlot, sub: EdgeSubZoneConfig): EdgeZoneConfig = when (slot) {
+        EdgeSlot.TOP -> copy(topSubZone = sub)
+        EdgeSlot.MIDDLE -> copy(
+            enabled = sub.enabled,
+            thicknessDp = sub.thicknessDp,
+            lengthPercent = sub.lengthPercent,
+            offsetPercent = sub.offsetPercent,
+            indicatorOpacity = sub.indicatorOpacity,
+            hapticEnabled = sub.hapticEnabled,
+            gestures = sub.gestures,
+            pieSlices = sub.pieSlices.ifEmpty { pieSlices },
+            innerArcCount = sub.innerArcCount.coerceIn(1, 10)
+        )
+        EdgeSlot.BOTTOM -> copy(bottomSubZone = sub)
+    }
+
+    fun effectiveZone(slot: EdgeSlot): EdgeZoneConfig {
+        if (!multiZoneEnabled || side == EdgeSide.BOTTOM || slot == EdgeSlot.MIDDLE) return this
+        val sub = subZoneFor(slot)
+        return copy(
+            enabled = sub.enabled,
+            thicknessDp = sub.thicknessDp,
+            lengthPercent = sub.lengthPercent,
+            offsetPercent = sub.offsetPercent,
+            indicatorOpacity = sub.indicatorOpacity,
+            hapticEnabled = sub.hapticEnabled,
+            gestures = sub.gestures,
+            pieSlices = sub.pieSlices.ifEmpty { defaultPieSlices() },
+            innerArcCount = sub.innerArcCount.coerceIn(1, 10)
+        )
+    }
+
+    fun autoFitThreeZones(): EdgeZoneConfig {
+        val top = subZoneFor(EdgeSlot.TOP).copy(enabled = true, lengthPercent = 30, offsetPercent = 0)
+        val bot = subZoneFor(EdgeSlot.BOTTOM).copy(enabled = true, lengthPercent = 30, offsetPercent = 100)
+        return copy(
+            multiZoneEnabled = true,
+            enabled = true,
+            lengthPercent = 30,
+            offsetPercent = 50,
+            topSubZone = top,
+            bottomSubZone = bot
+        )
+    }
     companion object {
         fun defaultPieSlices(): List<PieSliceItem> = listOf(
             PieSliceItem("1", GestureAction(ActionType.BACK)),
@@ -211,10 +322,12 @@ data class AppConfig(
     val cursorOffsetXdp: Int = -80,
     val cursorOffsetYdp: Int = 0,
     val pieShowLabels: Boolean = true,
-    val pieUse8BitIcons: Boolean = true,
+    val pieUse8BitIcons: Boolean = false,
+    val piePixelateAppIcons: Boolean = true,
     val hideTriggerZones: Boolean = false,
     val fuzzyAppSearch: Boolean = true,
     val flowRecentsEnabled: Boolean = false,
+    val keepAliveNotification: Boolean = false,
     val swipeThresholdDp: Int = 24,
     val longPressMs: Int = 300,
     val sliderSensitivity: Float = 1.0f

@@ -1,5 +1,6 @@
 package com.edgeflow.gestures.ui
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
@@ -18,6 +19,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -45,6 +47,7 @@ import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.AppConfig
 import com.edgeflow.gestures.model.CursorMode
 import com.edgeflow.gestures.model.EdgeSide
+import com.edgeflow.gestures.model.EdgeSlot
 import com.edgeflow.gestures.model.EdgeZoneConfig
 import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.GestureType
@@ -79,9 +82,10 @@ class MainActivity : Activity() {
     private val reqImportBackup = 4093
     private var navTab = 0
     private var selectedEdge = EdgeSide.RIGHT
+    private var selectedSubSlot = EdgeSlot.MIDDLE
     private val expandedGlobalSections = mutableSetOf<String>()
     private val appVersionName: String by lazy {
-        runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "1.50"
+        runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "1.54"
     }
 
     private lateinit var headerTitle: TextView
@@ -132,22 +136,29 @@ class MainActivity : Activity() {
 
     private fun handleDeepLinkIntent(intent: Intent) {
         val edgeName = intent.getStringExtra("open_pie_edge") ?: return
+        val slotName = intent.getStringExtra("open_pie_slot")
         val editIdx = intent.getIntExtra("edit_pie_index", -1)
         intent.removeExtra("open_pie_edge")
+        intent.removeExtra("open_pie_slot")
         intent.removeExtra("edit_pie_index")
+        val slot = slotName?.let { runCatching { EdgeSlot.valueOf(it) }.getOrNull() } ?: EdgeSlot.MIDDLE
         runCatching { EdgeSide.valueOf(edgeName) }.getOrNull()?.let { side ->
             selectedEdge = side
+            selectedSubSlot = slot
             navTab = 1
             if (editIdx >= 0) {
                 mainHandler.post {
                     val z = repository.getConfig().zoneFor(selectedEdge)
-                    val target = z.pieSlices.getOrNull(editIdx) ?: return@post
+                    val sub = z.subZoneFor(selectedSubSlot)
+                    val target = sub.pieSlices.getOrNull(editIdx) ?: return@post
                     showActionPickerDialog("${z.side.displayName} • Choose Action") { action ->
                         repository.updateConfig { c ->
                             val curZ = c.zoneFor(selectedEdge)
-                            c.withZone(curZ.copy(pieSlices = curZ.pieSlices.map {
+                            val curSub = curZ.subZoneFor(selectedSubSlot)
+                            val updatedSlices = curSub.pieSlices.map {
                                 if (it.id == target.id) it.copy(action = action, customLabel = null) else it
-                            }))
+                            }
+                            c.withZone(curZ.withSubZone(selectedSubSlot, curSub.copy(pieSlices = updatedSlices)))
                         }
                         renderTab()
                     }
@@ -159,6 +170,15 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updateStatusPill()
+        if (cachedApps.isEmpty()) preloadAppsAsync()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            appIconCache.clear()
+            cachedApps = emptyList()
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -768,6 +788,13 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
+        val sw = createHighContrastSwitch(checked, onToggle)
+        row.addView(lbl)
+        row.addView(sw)
+        parent.addView(row)
+    }
+
+    private fun createHighContrastSwitch(checked: Boolean, onToggle: (Boolean) -> Unit): Switch {
         val thumbColors = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
             intArrayOf(Color.WHITE, Color.parseColor("#CBD5E1"))
@@ -776,15 +803,12 @@ class MainActivity : Activity() {
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
             intArrayOf(colorBlue, Color.parseColor("#334155"))
         )
-        val sw = Switch(this).apply {
+        return Switch(this).apply {
             isChecked = checked
             thumbTintList = thumbColors
             trackTintList = trackColors
             setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked) }
         }
-        row.addView(lbl)
-        row.addView(sw)
-        parent.addView(row)
     }
 
     private fun getAppIconDrawable(pkg: String?): Drawable? {
@@ -850,7 +874,12 @@ class MainActivity : Activity() {
 
     private fun buildEdgesTab(body: LinearLayout) {
         val cfg = repository.getConfig()
-        val zone = cfg.zoneFor(selectedEdge)
+        val rootZone = cfg.zoneFor(selectedEdge)
+        val isMultiCapable = selectedEdge != EdgeSide.BOTTOM
+        val isMulti = isMultiCapable && rootZone.multiZoneEnabled
+        val activeSlot = if (isMulti) selectedSubSlot else EdgeSlot.MIDDLE
+        val activeSubZone = rootZone.subZoneFor(activeSlot)
+        val slotPrefix = if (isMulti) "${activeSlot.displayName} • " else ""
 
         // Segmented Edge Switcher
         val seg = LinearLayout(this).apply {
@@ -882,59 +911,164 @@ class MainActivity : Activity() {
         }
         body.addView(seg)
 
-        body.addView(buildCollapsibleCard(
-            sectionKey = "edges_zone",
-            title = "${zone.side.displayName} Trigger Zone",
-            summary = "${if (zone.enabled) "On" else "Off"} · ${zone.thicknessDp}dp"
-        ) { zoneCard ->
-            addSwitchRow(zoneCard, "Enable ${zone.side.displayName}", zone.enabled) { enabled ->
-                repository.updateConfig { it.withZone(it.zoneFor(selectedEdge).copy(enabled = enabled)) }
-            }
-            val preview = EdgeZonePreviewView(this, zone).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(115)
-                ).apply {
-                    topMargin = dp(8)
-                    bottomMargin = dp(10)
-                }
-            }
-            zoneCard.addView(preview)
+        // Layout B: 3-Column Zone Cards + Horizontal Edge Track Card
+        val configCard = buildCard()
 
-            addSeekRow(zoneCard, "Thickness", 10, 48, zone.thicknessDp, " dp") { v ->
+        // Top Header: Edge Name + Thickness subtitle on left, 3-Zone Split switch on right
+        val hdrRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(12))
+        }
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleCol.addView(TextView(this).apply {
+            text = rootZone.side.displayName
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        })
+        titleCol.addView(TextView(this).apply {
+            text = "${activeSubZone.thicknessDp}dp · ${if (isMulti) "3-Zone Active" else "Single Zone"}"
+            textSize = 12f
+            setTextColor(colorMuted)
+        })
+        hdrRow.addView(titleCol)
+
+        if (isMultiCapable) {
+            hdrRow.addView(TextView(this).apply {
+                text = "3-Zone Split"
+                textSize = 12.5f
+                setTextColor(Color.WHITE)
+                setPadding(0, 0, dp(8), 0)
+            })
+            hdrRow.addView(createHighContrastSwitch(rootZone.multiZoneEnabled) { multi ->
                 repository.updateConfig { c ->
-                    val updated = c.zoneFor(selectedEdge).copy(thicknessDp = v)
-                    preview.updateZone(updated)
+                    val z = c.zoneFor(selectedEdge)
+                    val updated = if (multi && z.topSubZone == null && z.bottomSubZone == null) {
+                        z.autoFitThreeZones()
+                    } else {
+                        z.copy(multiZoneEnabled = multi)
+                    }
                     c.withZone(updated)
                 }
+                if (!multi) selectedSubSlot = EdgeSlot.MIDDLE
+                renderTab()
+            })
+        }
+        configCard.addView(hdrRow)
+
+        // 3-Column Mini-Cards when 3-Zone Split is ON
+        if (isMulti) {
+            val colRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 0, 0, dp(12))
             }
-            addSeekRow(zoneCard, "Length", 20, 100, zone.lengthPercent, "%") { v ->
-                repository.updateConfig { c ->
-                    val updated = c.zoneFor(selectedEdge).copy(lengthPercent = v)
-                    preview.updateZone(updated)
-                    c.withZone(updated)
+            EdgeSlot.entries.forEachIndexed { idx, slot ->
+                val selected = slot == activeSlot
+                val sub = rootZone.subZoneFor(slot)
+                val cardBg = if (selected) Color.rgb(14, 34, 46) else colorPill
+                val strokeColor = if (selected) Color.rgb(34, 211, 238) else colorBorder
+                val strokeW = if (selected) 2 else 1
+
+                val mini = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    background = roundedBg(cardBg, 14, strokeColor, strokeW)
+                    setPadding(dp(8), dp(10), dp(8), dp(10))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (idx > 0) leftMargin = dp(8)
+                    }
+                    setOnClickListener {
+                        selectedSubSlot = slot
+                        renderTab()
+                    }
                 }
-            }
-            addSeekRow(zoneCard, "Position", 0, 100, zone.offsetPercent, "%") { v ->
-                repository.updateConfig { c ->
-                    val updated = c.zoneFor(selectedEdge).copy(offsetPercent = v)
-                    preview.updateZone(updated)
-                    c.withZone(updated)
+                val dotColor = when {
+                    !sub.enabled -> colorMuted
+                    selected -> Color.rgb(34, 211, 238)
+                    else -> Color.rgb(34, 197, 94)
                 }
+                mini.addView(View(this).apply {
+                    background = roundedBg(dotColor, 50)
+                    layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply { bottomMargin = dp(6) }
+                })
+                mini.addView(TextView(this).apply {
+                    text = slot.displayName
+                    textSize = 13.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                })
+                mini.addView(TextView(this).apply {
+                    text = if (sub.enabled) "${sub.lengthPercent}%" else "Off"
+                    textSize = 12f
+                    setTextColor(if (selected) Color.rgb(34, 211, 238) else colorMuted)
+                    setPadding(0, dp(2), 0, 0)
+                })
+                colRow.addView(mini)
             }
-            addSeekRow(zoneCard, "Handle Opacity", 0, 75, (zone.indicatorOpacity * 100).roundToInt(), "%") { v ->
-                repository.updateConfig { c ->
-                    val updated = c.zoneFor(selectedEdge).copy(indicatorOpacity = v / 100f)
-                    preview.updateZone(updated)
-                    c.withZone(updated)
-                }
+            configCard.addView(colRow)
+        }
+
+        // Edge Track Bar (0% - 100%)
+        configCard.addView(TextView(this).apply {
+            text = "Edge Track"
+            textSize = 12f
+            setTextColor(colorMuted)
+            setPadding(0, 0, 0, dp(4))
+        })
+        val edgeTrack = HorizontalEdgeTrackView(this, rootZone, activeSlot).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(42)
+            ).apply { bottomMargin = dp(10) }
+        }
+        configCard.addView(edgeTrack)
+
+        // Bottom Controls Row: Enable Zone switch + Auto-Space pill
+        val bottomRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        bottomRow.addView(createHighContrastSwitch(activeSubZone.enabled) { en ->
+            repository.updateConfig { c ->
+                val z = c.zoneFor(selectedEdge)
+                val updated = z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(enabled = en))
+                edgeTrack.updateZone(updated, activeSlot)
+                c.withZone(updated)
             }
-            addSwitchRow(zoneCard, "Haptic Feedback", zone.hapticEnabled) { haptic ->
-                repository.updateConfig { it.withZone(it.zoneFor(selectedEdge).copy(hapticEnabled = haptic)) }
+            renderTab()
+        })
+        bottomRow.addView(TextView(this).apply {
+            text = if (isMulti) "Enable ${activeSlot.displayName}" else "Enable Edge"
+            textSize = 13.5f
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(6)
             }
         })
+        if (isMulti) {
+            bottomRow.addView(TextView(this).apply {
+                text = "Auto-Space"
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                background = roundedBg(colorPill, 50, colorBorder, 1)
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                setOnClickListener {
+                    repository.updateConfig { c ->
+                        c.withZone(c.zoneFor(selectedEdge).autoFitThreeZones())
+                    }
+                    renderTab()
+                }
+            })
+        }
+        configCard.addView(bottomRow)
+        body.addView(configCard)
 
-        if (zone.gestures.values.any { it.type == ActionType.OPEN_PIE_MENU }) {
+        if (activeSubZone.gestures.values.any { it.type == ActionType.OPEN_PIE_MENU }) {
             val managePieBtn = TextView(this).apply {
                 text = "Manage Pie Menu Items"
                 textSize = 14f
@@ -955,14 +1089,59 @@ class MainActivity : Activity() {
             body.addView(managePieBtn)
         }
 
-        val activeGesturesCount = zone.gestures.values.count { it.type != ActionType.NONE }
+        body.addView(buildCollapsibleCard(
+            sectionKey = "edges_zone",
+            title = "${slotPrefix}Size & Position",
+            summary = "${activeSubZone.thicknessDp}dp · ${activeSubZone.lengthPercent}%"
+        ) { zoneCard ->
+            addSeekRow(zoneCard, "Thickness", 10, 48, activeSubZone.thicknessDp, " dp") { v ->
+                repository.updateConfig { c ->
+                    val z = c.zoneFor(selectedEdge)
+                    val updated = z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(thicknessDp = v))
+                    edgeTrack.updateZone(updated, activeSlot)
+                    c.withZone(updated)
+                }
+            }
+            addSeekRow(zoneCard, "Length", 15, 100, activeSubZone.lengthPercent, "%") { v ->
+                repository.updateConfig { c ->
+                    val z = c.zoneFor(selectedEdge)
+                    val updated = z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(lengthPercent = v))
+                    edgeTrack.updateZone(updated, activeSlot)
+                    c.withZone(updated)
+                }
+            }
+            addSeekRow(zoneCard, "Position", 0, 100, activeSubZone.offsetPercent, "%") { v ->
+                repository.updateConfig { c ->
+                    val z = c.zoneFor(selectedEdge)
+                    val updated = z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(offsetPercent = v))
+                    edgeTrack.updateZone(updated, activeSlot)
+                    c.withZone(updated)
+                }
+            }
+            addSeekRow(zoneCard, "Handle Opacity", 0, 75, (activeSubZone.indicatorOpacity * 100).roundToInt(), "%") { v ->
+                repository.updateConfig { c ->
+                    val z = c.zoneFor(selectedEdge)
+                    val updated = z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(indicatorOpacity = v / 100f))
+                    edgeTrack.updateZone(updated, activeSlot)
+                    c.withZone(updated)
+                }
+            }
+            addSwitchRow(zoneCard, "Haptic Feedback", activeSubZone.hapticEnabled) { haptic ->
+                repository.updateConfig { c ->
+                    val z = c.zoneFor(selectedEdge)
+                    c.withZone(z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(hapticEnabled = haptic)))
+                }
+            }
+        })
+
+        val activeGesturesCount = activeSubZone.gestures.values.count { it.type != ActionType.NONE }
         body.addView(buildCollapsibleCard(
             sectionKey = "edges_gestures",
-            title = "Swipe & Gesture Actions",
+            title = "${slotPrefix}Swipe & Gestures",
             summary = "$activeGesturesCount active"
         ) { gesturesCard ->
             orderedGestures.forEach { gesture ->
-                val action = zone.gestures[gesture] ?: GestureAction(ActionType.NONE)
+                val action = activeSubZone.gestures[gesture] ?: GestureAction(ActionType.NONE)
                 val pill = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -973,18 +1152,19 @@ class MainActivity : Activity() {
                         ViewGroup.LayoutParams.WRAP_CONTENT
                     ).apply { bottomMargin = dp(8) }
                     setOnClickListener {
-                        showActionPickerDialog("${zone.side.displayName} • ${gestureLabelFor(zone.side, gesture)}") { chosen ->
+                        showActionPickerDialog("${rootZone.side.displayName} ${slotPrefix}• ${gestureLabelFor(rootZone.side, gesture)}") { chosen ->
                             repository.updateConfig { c ->
                                 val z = c.zoneFor(selectedEdge)
-                                val updatedMap = z.gestures.toMutableMap().apply { put(gesture, chosen) }
-                                c.withZone(z.copy(gestures = updatedMap))
+                                val sub = z.subZoneFor(activeSlot)
+                                val updatedMap = sub.gestures.toMutableMap().apply { put(gesture, chosen) }
+                                c.withZone(z.withSubZone(activeSlot, sub.copy(gestures = updatedMap)))
                             }
                             renderTab()
                         }
                     }
                 }
                 val gLabel = TextView(this).apply {
-                    text = gestureLabelFor(zone.side, gesture)
+                    text = gestureLabelFor(rootZone.side, gesture)
                     textSize = 14f
                     setTextColor(Color.WHITE)
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -1032,8 +1212,12 @@ class MainActivity : Activity() {
 
     private fun buildPieTab(body: LinearLayout) {
         val cfg = repository.getConfig()
-        val zone = cfg.zoneFor(selectedEdge)
-        val slices = zone.pieSlices
+        val rootZone = cfg.zoneFor(selectedEdge)
+        val isMulti = selectedEdge != EdgeSide.BOTTOM && rootZone.multiZoneEnabled
+        val activeSlot = if (isMulti) selectedSubSlot else EdgeSlot.MIDDLE
+        val activeSubZone = rootZone.subZoneFor(activeSlot)
+        val slices = activeSubZone.pieSlices.ifEmpty { EdgeZoneConfig.defaultPieSlices() }
+        val slotPrefix = if (isMulti) "${activeSlot.displayName} • " else ""
 
         val seg = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1042,7 +1226,7 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
+            ).apply { bottomMargin = dp(10) }
         }
         listOf(EdgeSide.RIGHT, EdgeSide.LEFT, EdgeSide.BOTTOM).forEach { side ->
             val active = side == selectedEdge
@@ -1064,9 +1248,39 @@ class MainActivity : Activity() {
         }
         body.addView(seg)
 
+        if (isMulti) {
+            val slotRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = roundedBg(colorPill, 50, colorBorder, 1)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(12) }
+            }
+            EdgeSlot.entries.forEach { slot ->
+                val active = slot == activeSlot
+                slotRow.addView(TextView(this).apply {
+                    text = "${slot.displayName} Pie"
+                    textSize = 12.5f
+                    gravity = Gravity.CENTER
+                    setTextColor(if (active) Color.BLACK else Color.WHITE)
+                    typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                    background = if (active) roundedBg(Color.rgb(34, 211, 238), 50) else null
+                    setPadding(0, dp(8), 0, dp(8))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    setOnClickListener {
+                        selectedSubSlot = slot
+                        renderTab()
+                    }
+                })
+            }
+            body.addView(slotRow)
+        }
+
         val previewCard = buildCard()
-        previewCard.addView(sectionTitle("${zone.side.displayName} Pie (Tap a slice)"))
-        val innerCountInit = zone.innerArcCount.coerceIn(1, slices.size.coerceAtLeast(1))
+        previewCard.addView(sectionTitle("${rootZone.side.displayName} ${slotPrefix}Pie (Tap a slice)"))
+        val innerCountInit = activeSubZone.innerArcCount.coerceIn(1, slices.size.coerceAtLeast(1))
         val outerCountInit = (slices.size - innerCountInit).coerceAtLeast(0)
 
         var expandArcCountsNow: (() -> Unit)? = null
@@ -1076,12 +1290,15 @@ class MainActivity : Activity() {
             expandArcCountsNow?.invoke()
             if (idx in slices.indices) {
                 val target = slices[idx]
-                showActionPickerDialog("${zone.side.displayName} • Edit Icon") { action ->
+                showActionPickerDialog("${rootZone.side.displayName} ${slotPrefix}• Edit Icon") { action ->
                     repository.updateConfig { c ->
                         val z = c.zoneFor(selectedEdge)
-                        c.withZone(z.copy(pieSlices = z.pieSlices.map {
+                        val sub = z.subZoneFor(activeSlot)
+                        val curSlices = sub.pieSlices.ifEmpty { EdgeZoneConfig.defaultPieSlices() }
+                        val updatedSlices = curSlices.map {
                             if (it.id == target.id) it.copy(action = action, customLabel = null) else it
-                        }))
+                        }
+                        c.withZone(z.withSubZone(activeSlot, sub.copy(pieSlices = updatedSlices)))
                     }
                     renderTab()
                 }
@@ -1103,21 +1320,25 @@ class MainActivity : Activity() {
             addSeekRow(sizeCard, "Inner Arc Icons", 1, 10, innerCountInit, " icons", onStop = { renderTab() }) { newInner ->
                 repository.updateConfig { c ->
                     val z = c.zoneFor(selectedEdge)
-                    val curOuter = (z.pieSlices.size - z.innerArcCount.coerceIn(1, z.pieSlices.size.coerceAtLeast(1))).coerceAtLeast(0)
+                    val sub = z.subZoneFor(activeSlot)
+                    val curSlices = sub.pieSlices.ifEmpty { EdgeZoneConfig.defaultPieSlices() }
+                    val curOuter = (curSlices.size - sub.innerArcCount.coerceIn(1, curSlices.size.coerceAtLeast(1))).coerceAtLeast(0)
                     val targetTotal = (newInner + curOuter).coerceIn(1, 22)
-                    val updated = resizePieSlices(z.pieSlices, targetTotal)
+                    val updated = resizePieSlices(curSlices, targetTotal)
                     piePreview.updateSlices(updated, newInner)
-                    c.withZone(z.copy(pieSlices = updated, innerArcCount = newInner))
+                    c.withZone(z.withSubZone(activeSlot, sub.copy(pieSlices = updated, innerArcCount = newInner)))
                 }
             }
             addSeekRow(sizeCard, "Outer Arc Icons", 0, 12, outerCountInit, " icons", onStop = { renderTab() }) { newOuter ->
                 repository.updateConfig { c ->
                     val z = c.zoneFor(selectedEdge)
-                    val curInner = z.innerArcCount.coerceIn(1, 10)
+                    val sub = z.subZoneFor(activeSlot)
+                    val curSlices = sub.pieSlices.ifEmpty { EdgeZoneConfig.defaultPieSlices() }
+                    val curInner = sub.innerArcCount.coerceIn(1, 10)
                     val targetTotal = (curInner + newOuter).coerceIn(1, 22)
-                    val updated = resizePieSlices(z.pieSlices, targetTotal)
+                    val updated = resizePieSlices(curSlices, targetTotal)
                     piePreview.updateSlices(updated, curInner)
-                    c.withZone(z.copy(pieSlices = updated, innerArcCount = curInner))
+                    c.withZone(z.withSubZone(activeSlot, sub.copy(pieSlices = updated, innerArcCount = curInner)))
                 }
             }
             addSeekRow(sizeCard, "Overall Scale", 75, 135, (cfg.pieScale * 100).roundToInt(), "%") { pct ->
@@ -1163,7 +1384,7 @@ class MainActivity : Activity() {
         }
         body.addView(sizeCollapsible)
 
-        val innerCount = zone.innerArcCount.coerceIn(1, slices.size.coerceAtLeast(1))
+        val innerCount = activeSubZone.innerArcCount.coerceIn(1, slices.size.coerceAtLeast(1))
         val innerSlices = slices.take(innerCount)
         body.addView(buildCollapsibleCard(
             sectionKey = "pie_inner",
@@ -1171,7 +1392,7 @@ class MainActivity : Activity() {
             summary = "${innerSlices.size} icons"
         ) { innerCard ->
             innerSlices.forEachIndexed { idx, slice ->
-                innerCard.addView(buildPiePillRow(slice, idx, slices.size))
+                innerCard.addView(buildPiePillRow(slice, idx, slices.size, activeSlot))
             }
         })
 
@@ -1195,12 +1416,14 @@ class MainActivity : Activity() {
                 setPadding(dp(14), dp(6), dp(14), dp(6))
                 isEnabled = slices.size < 22
                 setOnClickListener {
-                    showActionPickerDialog("${zone.side.displayName} • Add Pie Item") { action ->
+                    showActionPickerDialog("${rootZone.side.displayName} ${slotPrefix}• Add Pie Item") { action ->
                         if (action.type != ActionType.NONE) {
                             repository.updateConfig { c ->
                                 val z = c.zoneFor(selectedEdge)
+                                val sub = z.subZoneFor(activeSlot)
+                                val curSlices = sub.pieSlices.ifEmpty { EdgeZoneConfig.defaultPieSlices() }
                                 val next = PieSliceItem(UUID.randomUUID().toString(), action)
-                                c.withZone(z.copy(pieSlices = (z.pieSlices + next).take(22)))
+                                c.withZone(z.withSubZone(activeSlot, sub.copy(pieSlices = (curSlices + next).take(22))))
                             }
                             renderTab()
                         }
@@ -1209,12 +1432,12 @@ class MainActivity : Activity() {
             })
             outerCard.addView(addRow)
             outerSlices.forEachIndexed { offsetIdx, slice ->
-                outerCard.addView(buildPiePillRow(slice, innerCount + offsetIdx, slices.size))
+                outerCard.addView(buildPiePillRow(slice, innerCount + offsetIdx, slices.size, activeSlot))
             }
         })
     }
 
-    private fun buildPiePillRow(slice: PieSliceItem, index: Int, total: Int): View {
+    private fun buildPiePillRow(slice: PieSliceItem, index: Int, total: Int, slot: EdgeSlot = EdgeSlot.MIDDLE): View {
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1251,14 +1474,16 @@ class MainActivity : Activity() {
                     showFolderEditorDialog(slice.action) { updatedFolder ->
                         repository.updateConfig { c ->
                             val z = c.zoneFor(selectedEdge)
-                            c.withZone(z.copy(pieSlices = z.pieSlices.map {
+                            val sub = z.subZoneFor(slot)
+                            val updatedSlices = sub.pieSlices.map {
                                 if (it.id == slice.id) it.copy(action = updatedFolder) else it
-                            }))
+                            }
+                            c.withZone(z.withSubZone(slot, sub.copy(pieSlices = updatedSlices)))
                         }
                         renderTab()
                     }
                 } else {
-                    showRenameDialog(slice)
+                    showRenameDialog(slice, slot)
                 }
             }
         }
@@ -1273,13 +1498,14 @@ class MainActivity : Activity() {
             setOnClickListener {
                 repository.updateConfig { c ->
                     val z = c.zoneFor(selectedEdge)
-                    val list = z.pieSlices.toMutableList()
-                    if (index > 0) {
+                    val sub = z.subZoneFor(slot)
+                    val list = sub.pieSlices.toMutableList()
+                    if (index > 0 && index < list.size) {
                         val tmp = list[index - 1]
                         list[index - 1] = list[index]
                         list[index] = tmp
                     }
-                    c.withZone(z.copy(pieSlices = list))
+                    c.withZone(z.withSubZone(slot, sub.copy(pieSlices = list)))
                 }
                 renderTab()
             }
@@ -1295,9 +1521,11 @@ class MainActivity : Activity() {
                 showActionPickerDialog("Replace Pie Icon #${index + 1}") { chosen ->
                     repository.updateConfig { c ->
                         val z = c.zoneFor(selectedEdge)
-                        c.withZone(z.copy(pieSlices = z.pieSlices.map {
+                        val sub = z.subZoneFor(slot)
+                        val updatedSlices = sub.pieSlices.map {
                             if (it.id == slice.id) it.copy(action = chosen, customLabel = null) else it
-                        }))
+                        }
+                        c.withZone(z.withSubZone(slot, sub.copy(pieSlices = updatedSlices)))
                     }
                     renderTab()
                 }
@@ -1312,7 +1540,7 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(4), dp(8), dp(4))
             isEnabled = total > 1
             setOnClickListener {
-                showConfirmRemovePieSliceDialog(slice)
+                showConfirmRemovePieSliceDialog(slice, slot)
             }
         }
         pill.addView(delBtn)
@@ -1464,6 +1692,9 @@ class MainActivity : Activity() {
                 repository.updateConfig { it.copy(pieUse8BitIcons = use8Bit) }
                 renderTab()
             }
+            addSwitchRow(c, "8-Bit App Icons (Cyan Duotone)", cfg.piePixelateAppIcons) { pix ->
+                repository.updateConfig { it.copy(piePixelateAppIcons = pix) }
+            }
             addSwitchRow(c, "Hide Trigger Zones", cfg.hideTriggerZones) { hide ->
                 repository.updateConfig { it.copy(hideTriggerZones = hide) }
             }
@@ -1480,6 +1711,14 @@ class MainActivity : Activity() {
             }
             addSwitchRow(c, "Flow Recents (Popup Box)", cfg.flowRecentsEnabled) { flow ->
                 repository.updateConfig { it.copy(flowRecentsEnabled = flow) }
+            }
+            addSwitchRow(c, "Keep Alive Notification", cfg.keepAliveNotification) { keepAlive ->
+                if (keepAlive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 102)
+                }
+                repository.updateConfig { it.copy(keepAliveNotification = keepAlive) }
             }
             addSeekRow(c, "Swipe Distance Threshold", 16, 64, cfg.swipeThresholdDp, " dp") { v ->
                 repository.updateConfig { it.copy(swipeThresholdDp = v) }
@@ -1607,7 +1846,7 @@ class MainActivity : Activity() {
         body.addView(resetBtn)
     }
 
-    private fun showConfirmRemovePieSliceDialog(slice: PieSliceItem) {
+    private fun showConfirmRemovePieSliceDialog(slice: PieSliceItem, slot: EdgeSlot = EdgeSlot.MIDDLE) {
         val dialog = Dialog(this).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -1657,9 +1896,10 @@ class MainActivity : Activity() {
             setOnClickListener {
                 repository.updateConfig { c ->
                     val z = c.zoneFor(selectedEdge)
-                    val nextList = z.pieSlices.filterNot { it.id == slice.id }
-                    val nextInner = z.innerArcCount.coerceIn(1, nextList.size.coerceAtLeast(1))
-                    c.withZone(z.copy(pieSlices = nextList, innerArcCount = nextInner))
+                    val sub = z.subZoneFor(slot)
+                    val nextList = sub.pieSlices.filterNot { it.id == slice.id }
+                    val nextInner = sub.innerArcCount.coerceIn(1, nextList.size.coerceAtLeast(1))
+                    c.withZone(z.withSubZone(slot, sub.copy(pieSlices = nextList, innerArcCount = nextInner)))
                 }
                 dialog.dismiss()
                 renderTab()
@@ -1671,7 +1911,7 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    private fun showRenameDialog(slice: PieSliceItem) {
+    private fun showRenameDialog(slice: PieSliceItem, slot: EdgeSlot = EdgeSlot.MIDDLE) {
         val dialog = Dialog(this).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -1713,9 +1953,11 @@ class MainActivity : Activity() {
                 val label = input.text.toString().trim().take(14).ifBlank { null }
                 repository.updateConfig { c ->
                     val z = c.zoneFor(selectedEdge)
-                    c.withZone(z.copy(pieSlices = z.pieSlices.map {
+                    val sub = z.subZoneFor(slot)
+                    val updatedSlices = sub.pieSlices.map {
                         if (it.id == slice.id) it.copy(customLabel = label) else it
-                    }))
+                    }
+                    c.withZone(z.withSubZone(slot, sub.copy(pieSlices = updatedSlices)))
                 }
                 dialog.dismiss()
                 renderTab()
@@ -2434,61 +2676,75 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    private class EdgeZonePreviewView(
+    private class HorizontalEdgeTrackView(
         context: Context,
-        private var zone: EdgeZoneConfig
+        private var zone: EdgeZoneConfig,
+        private var activeSlot: EdgeSlot = EdgeSlot.MIDDLE
     ) : View(context) {
-        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#090C11") }
-        private val phonePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1E2634")
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
+        private val d = resources.displayMetrics.density
+        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(22, 27, 38)
+            style = Paint.Style.FILL
         }
-        private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(34, 211, 238)
+            style = Paint.Style.FILL
+        }
+        private val otherPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(34, 197, 94)
+            style = Paint.Style.FILL
+        }
+        private val offPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(80, 100, 116, 139)
+            style = Paint.Style.FILL
+        }
+        private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(138, 148, 166)
+            textSize = 10.5f * d
+        }
         private val rect = RectF()
-        private val phoneRect = RectF()
+        private val seg = RectF()
 
-        fun updateZone(newZone: EdgeZoneConfig) {
+        fun updateZone(newZone: EdgeZoneConfig, slot: EdgeSlot = activeSlot) {
             zone = newZone
+            activeSlot = slot
             invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
-            rect.set(0f, 0f, width.toFloat(), height.toFloat())
-            canvas.drawRoundRect(rect, 24f, 24f, bgPaint)
+            val w = width.toFloat().coerceAtLeast(40f)
+            val barH = 12f * d
+            val barTop = 4f * d
+            rect.set(0f, barTop, w, barTop + barH)
+            canvas.drawRoundRect(rect, barH / 2f, barH / 2f, trackPaint)
 
-            val pw = height * 0.65f
-            val ph = height * 0.82f
-            val pl = (width - pw) / 2f
-            val pt = (height - ph) / 2f
-            phoneRect.set(pl, pt, pl + pw, pt + ph)
-            canvas.drawRoundRect(phoneRect, 18f, 18f, phonePaint)
-
-            if (!zone.enabled) return
-            val alpha = ((zone.indicatorOpacity + 0.35f).coerceIn(0.35f, 1f) * 255).roundToInt()
-            barPaint.color = Color.argb(alpha, 86, 194, 255)
-            val thick = (zone.thicknessDp / 48f) * 14f + 5f
-
-            when (zone.side) {
-                EdgeSide.RIGHT -> {
-                    val h = ph * (zone.lengthPercent / 100f)
-                    val y = pt + (ph - h) * (zone.offsetPercent / 100f)
-                    rect.set(pl + pw - thick, y, pl + pw, y + h)
-                    canvas.drawRoundRect(rect, 6f, 6f, barPaint)
-                }
-                EdgeSide.LEFT -> {
-                    val h = ph * (zone.lengthPercent / 100f)
-                    val y = pt + (ph - h) * (zone.offsetPercent / 100f)
-                    rect.set(pl, y, pl + thick, y + h)
-                    canvas.drawRoundRect(rect, 6f, 6f, barPaint)
-                }
-                EdgeSide.BOTTOM -> {
-                    val w = pw * (zone.lengthPercent / 100f)
-                    val x = pl + (pw - w) * (zone.offsetPercent / 100f)
-                    rect.set(x, pt + ph - thick, x + w, pt + ph)
-                    canvas.drawRoundRect(rect, 6f, 6f, barPaint)
-                }
+            val slots = if (zone.side != EdgeSide.BOTTOM && zone.multiZoneEnabled) {
+                EdgeSlot.entries
+            } else {
+                listOf(EdgeSlot.MIDDLE)
             }
+
+            slots.forEach { slot ->
+                val sub = zone.subZoneFor(slot)
+                val segW = (w * (sub.lengthPercent / 100f)).coerceAtLeast(10f * d)
+                val maxStart = (w - segW).coerceAtLeast(0f)
+                val left = maxStart * (sub.offsetPercent / 100f)
+                val paint = when {
+                    !sub.enabled -> offPaint
+                    slot == activeSlot -> activePaint
+                    else -> otherPaint
+                }
+                seg.set(left, barTop, left + segW, barTop + barH)
+                canvas.drawRoundRect(seg, barH / 2f, barH / 2f, paint)
+            }
+
+            val ty = barTop + barH + 16f * d
+            tickPaint.textAlign = Paint.Align.LEFT
+            canvas.drawText("0%", 0f, ty, tickPaint)
+            tickPaint.textAlign = Paint.Align.CENTER
+            canvas.drawText("50%", w / 2f, ty, tickPaint)
+            tickPaint.textAlign = Paint.Align.RIGHT
+            canvas.drawText("100%", w, ty, tickPaint)
         }
     }
 

@@ -13,8 +13,8 @@ android {
         applicationId = "com.edgeflow.gestures"
         minSdk = 24
         targetSdk = 35
-        versionCode = 150 + buildNum
-        versionName = if (buildNum > 0) "1.50.$buildNum" else "1.50"
+        versionCode = 154 + buildNum
+        versionName = if (buildNum > 0) "1.54.$buildNum" else "1.54"
     }
 
     signingConfigs {

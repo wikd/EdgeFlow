@@ -9,7 +9,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -60,6 +62,7 @@ class PieMenuOverlay(
         folderOpenDelayMs: Int,
         showLabels: Boolean,
         use8BitIcons: Boolean = true,
+        pixelateAppIcons: Boolean = true,
         anchorX: Float,
         anchorY: Float,
         screenWidth: Int,
@@ -83,7 +86,7 @@ class PieMenuOverlay(
 
         view.bind(
             side, slices, innerArcCount, pieScale, iconSizeScale, arcSpread, ringGapScale, touchPaddingDp, folderOpenDelayMs,
-            showLabels, use8BitIcons, anchorX, anchorY, screenWidth, screenHeight
+            showLabels, use8BitIcons, pixelateAppIcons, anchorX, anchorY, screenWidth, screenHeight
         )
         view.visibility = View.VISIBLE
 
@@ -162,6 +165,7 @@ class PieMenuOverlay(
         private var selectedIndex = -1
         private var showLabels = true
         private var use8BitIcons = true
+        private var pixelateAppIcons = true
         private var folderOpenDelayMs = 180L
 
         private var slices: List<PieSliceItem> = emptyList()
@@ -275,6 +279,7 @@ class PieMenuOverlay(
             newFolderOpenDelayMs: Int,
             newShowLabels: Boolean,
             newUse8BitIcons: Boolean,
+            newPixelateAppIcons: Boolean,
             rawAnchorX: Float,
             rawAnchorY: Float,
             screenWidth: Int,
@@ -288,6 +293,7 @@ class PieMenuOverlay(
             slices = newSlices
             showLabels = newShowLabels
             use8BitIcons = newUse8BitIcons
+            pixelateAppIcons = newPixelateAppIcons
             folderOpenDelayMs = newFolderOpenDelayMs.coerceIn(50, 600).toLong()
             viewScreenW = screenWidth
             viewScreenH = screenHeight
@@ -346,7 +352,7 @@ class PieMenuOverlay(
                 placeArcIcons(innerCount, outerCount, outerArcRadius, 90f - outerHalf, 90f + outerHalf)
             }
 
-            val newKey = "${side.name}|$scale|$iconScale|$gapScale|$spread|$innerCount|$outerCount|$use8BitIcons|${fullLabels.joinToString(",")}|${actionTypes.joinToString(",")}|${folderIconKeys.joinToString(",")}"
+            val newKey = "${side.name}|$scale|$iconScale|$gapScale|$spread|$innerCount|$outerCount|$use8BitIcons|$pixelateAppIcons|${fullLabels.joinToString(",")}|${actionTypes.joinToString(",")}|${folderIconKeys.joinToString(",")}"
             cacheLeft = centerX - maxRenderRadius
             cacheTop = centerY - maxRenderRadius
             if (newKey != cacheKey || cachedBitmap == null) {
@@ -599,6 +605,9 @@ class PieMenuOverlay(
             val r = badgeRadius * scale
 
             if (appBmp != null) {
+                if (use8BitIcons && pixelateAppIcons) {
+                    drawPixelOctagonTile(canvas, cx, cy, r, dimmed = false)
+                }
                 canvas.drawBitmap(appBmp, cx - appBmp.width / 2f, cy - appBmp.height / 2f, null)
             } else if (type == ActionType.NONE) {
                 if (use8BitIcons) {
@@ -1333,12 +1342,66 @@ class PieMenuOverlay(
 
         private fun loadAppIconBitmap(pkg: String, sizePx: Int): Bitmap? {
             return runCatching {
-                val drawable: Drawable = context.packageManager.getApplicationIcon(pkg)
-                val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-                val c = Canvas(bmp)
-                drawable.setBounds(0, 0, sizePx, sizePx)
-                drawable.draw(c)
-                bmp
+                val rawDrawable: Drawable = context.packageManager.getApplicationIcon(pkg)
+                if (use8BitIcons && pixelateAppIcons) {
+                    val targetDrawable: Drawable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && rawDrawable is AdaptiveIconDrawable) {
+                        rawDrawable.monochrome?.mutate()?.apply { setTint(Color.WHITE) }
+                            ?: rawDrawable.foreground
+                            ?: rawDrawable
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && rawDrawable is AdaptiveIconDrawable) {
+                        rawDrawable.foreground ?: rawDrawable
+                    } else {
+                        rawDrawable
+                    }
+
+                    val grid = 16
+                    val tiny = Bitmap.createBitmap(grid, grid, Bitmap.Config.ARGB_8888)
+                    val tc = Canvas(tiny)
+                    val pad = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && rawDrawable is AdaptiveIconDrawable && targetDrawable != rawDrawable) -2 else 0
+                    targetDrawable.setBounds(pad, pad, grid - pad, grid - pad)
+                    targetDrawable.draw(tc)
+
+                    val pixels = IntArray(grid * grid)
+                    tiny.getPixels(pixels, 0, grid, 0, 0, grid, grid)
+                    var minL = 1f
+                    var maxL = 0f
+                    for (px in pixels) {
+                        val a = Color.alpha(px)
+                        if (a > 48) {
+                            val lum = (0.299f * Color.red(px) + 0.587f * Color.green(px) + 0.114f * Color.blue(px)) / 255f
+                            if (lum < minL) minL = lum
+                            if (lum > maxL) maxL = lum
+                        }
+                    }
+                    val span = maxL - minL
+                    for (i in pixels.indices) {
+                        val px = pixels[i]
+                        val a = Color.alpha(px)
+                        if (a <= 48) {
+                            pixels[i] = Color.TRANSPARENT
+                        } else {
+                            val lum = (0.299f * Color.red(px) + 0.587f * Color.green(px) + 0.114f * Color.blue(px)) / 255f
+                            val norm = if (span > 0.12f) ((lum - minL) / span) else 0.72f
+                            pixels[i] = when {
+                                norm < 0.22f -> Color.argb(a, 8, 36, 54)
+                                norm < 0.48f -> Color.argb(a, 14, 116, 144)
+                                norm < 0.78f -> Color.argb(a, 34, 211, 238)
+                                else -> Color.argb(a, 165, 243, 252)
+                            }
+                        }
+                    }
+                    tiny.setPixels(pixels, 0, grid, 0, 0, grid, grid)
+                    val innerSize = (sizePx * 0.64f).roundToInt().coerceAtLeast(16)
+                    val scaled = Bitmap.createScaledBitmap(tiny, innerSize, innerSize, false)
+                    tiny.recycle()
+                    scaled
+                } else {
+                    val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                    val c = Canvas(bmp)
+                    rawDrawable.setBounds(0, 0, sizePx, sizePx)
+                    rawDrawable.draw(c)
+                    bmp
+                }
             }.getOrNull()
         }
 

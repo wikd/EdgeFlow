@@ -1,11 +1,8 @@
-## EdgeFlow Pro 1.50
+## EdgeFlow Pro 1.54
 
 ### What's New
-- **8-Bit Icon Pack & Pixel-Octagon Tiles:** Added crisp 8-bit Monochrome Cyan pixel sprites for all built-in system actions and folder presets, paired with stepped pixel-octagon button backgrounds—plus a toggle under **Global Settings → Icon Style & Visuals** to switch back to the default vector icons anytime.
-- **Collapsible Accordion Settings:** All settings cards across **Edges**, **Pie**, **Sliders**, and **Global** now start collapsed with live status summary pills. On the **Pie** tab, the interactive Pie editor stays open at the top and tapping a slice auto-expands **Arc Counts, Size & Labels** while keeping Inner/Outer Arc lists collapsed until tapped.
-- **Pie Arc Remove Confirmation:** Added a confirmation dialog when removing items from the Inner or Outer Arc lists.
-- **One-Handed Pointer Improvements:**
-  - Cursor now stays active after clicks until the circle timer expires or you tap anywhere outside the circle (in both Mode 1 and Mode 2).
-  - Added **Cursor Spawn Offset** defaulting to **left of the thumb** (`-80dp, 0dp`) with a live draggable preview box, quick presets (**Left**, **Up-Left**, **Above**, **Right**), and X/Y `dp` sliders.
-  - Simplified pointer controls by removing the 2nd-finger tap option.
-- **Android 7.0+ Support & Faster Wake:** Lowered `minSdk` to **24 (Android 7.0 Nougat)** with `SDK_INT` fallbacks, added an `ACTION_SCREEN_ON` / `ACTION_USER_PRESENT` wake receiver, and added the live version number (`EdgeFlow Pro 1.50`) to the main header.
+- **3-Zone Split for Left & Right Edges:** Added a **3-Zone Split** toggle on **Right** and **Left** edges with 3-column **Top / Middle / Bottom** zone cards, a proportional `0%–100%` **Edge Track** bar, **Auto-Space**, and independent gestures + **independent Pie Menus** for every sub-zone.
+- **Keep Alive Notification & Memory Optimization:** Added a **Keep Alive Notification** toggle under **Global Settings → Behavior & Search** (silent foreground service protection against Low Memory Killer on heavy apps) plus automatic background icon cache trimming (`onTrimMemory`).
+- **Default Vector Icons + Optional 8-Bit Pack:** Clean vector system icons are now the default, with toggles under **Global Settings → Icon Style & Visuals** for **8-Bit System Icons** (Monochrome Cyan sprites + Stepped Pixel-Octagon tiles) and **8-Bit App Icons (Cyan Duotone)**.
+- **Collapsible Accordion Settings & High-Contrast UI:** All tabs (**Edges**, **Pie**, **Sliders**, **Global**) use collapsible accordion cards with summary pills and high-contrast switches, plus Pie arc remove confirmation and an interactive Pie editor that auto-expands **Arc Counts** on slice tap.
+- **One-Handed Pointer & Android 7.0+ Support:** Persistent pointer after clicks until timeout or outside-circle tap, **Cursor Spawn Offset** defaulting to left of thumb with live draggable preview, Android 7.0+ (`minSdk = 24`) compatibility, `ACTION_SCREEN_ON` wake receiver, and live version header (`EdgeFlow Pro 1.54`).

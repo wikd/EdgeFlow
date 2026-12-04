@@ -6,6 +6,7 @@ import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.AppConfig
 import com.edgeflow.gestures.model.CursorMode
 import com.edgeflow.gestures.model.EdgeSide
+import com.edgeflow.gestures.model.EdgeSubZoneConfig
 import com.edgeflow.gestures.model.EdgeZoneConfig
 import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.GestureType
@@ -87,9 +88,11 @@ class ConfigRepository private constructor(context: Context) {
         put("cursorOffsetYdp", cfg.cursorOffsetYdp)
         put("pieShowLabels", cfg.pieShowLabels)
         put("pieUse8BitIcons", cfg.pieUse8BitIcons)
+        put("piePixelateAppIcons", cfg.piePixelateAppIcons)
         put("hideTriggerZones", cfg.hideTriggerZones)
         put("fuzzyAppSearch", cfg.fuzzyAppSearch)
         put("flowRecentsEnabled", cfg.flowRecentsEnabled)
+        put("keepAliveNotification", cfg.keepAliveNotification)
         put("swipeThresholdDp", cfg.swipeThresholdDp)
         put("longPressMs", cfg.longPressMs)
         put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
@@ -126,10 +129,12 @@ class ConfigRepository private constructor(context: Context) {
             val cursorOffsetXdp = root.optInt("cursorOffsetXdp", -80).coerceIn(-180, 180)
             val cursorOffsetYdp = root.optInt("cursorOffsetYdp", 0).coerceIn(-220, 120)
             val pieShowLabels = root.optBoolean("pieShowLabels", true)
-            val pieUse8BitIcons = root.optBoolean("pieUse8BitIcons", true)
+            val pieUse8BitIcons = root.optBoolean("pieUse8BitIcons", false)
+            val piePixelateAppIcons = root.optBoolean("piePixelateAppIcons", true)
             val hideTriggerZones = root.optBoolean("hideTriggerZones", false)
             val fuzzyAppSearch = root.optBoolean("fuzzyAppSearch", true)
             val flowRecentsEnabled = root.optBoolean("flowRecentsEnabled", false)
+            val keepAliveNotification = root.optBoolean("keepAliveNotification", false)
             val swipeThresholdDp = root.optInt("swipeThresholdDp", 24)
             val longPressMs = root.optInt("longPressMs", 300)
             val sliderSensitivity = root.optDouble("sliderSensitivity", 1.0).toFloat()
@@ -154,9 +159,11 @@ class ConfigRepository private constructor(context: Context) {
                 cursorOffsetYdp = cursorOffsetYdp,
                 pieShowLabels = pieShowLabels,
                 pieUse8BitIcons = pieUse8BitIcons,
+                piePixelateAppIcons = piePixelateAppIcons,
                 hideTriggerZones = hideTriggerZones,
                 fuzzyAppSearch = fuzzyAppSearch,
                 flowRecentsEnabled = flowRecentsEnabled,
+                keepAliveNotification = keepAliveNotification,
                 swipeThresholdDp = swipeThresholdDp,
                 longPressMs = longPressMs,
                 sliderSensitivity = sliderSensitivity
@@ -206,7 +213,55 @@ class ConfigRepository private constructor(context: Context) {
             put("gestures", gesturesObj)
             put("pieSlices", slicesArr)
             put("innerArcCount", zone.innerArcCount)
+            put("multiZoneEnabled", zone.multiZoneEnabled)
+            zone.topSubZone?.let { put("topSubZone", subZoneToJson(it)) }
+            zone.bottomSubZone?.let { put("bottomSubZone", subZoneToJson(it)) }
         }
+    }
+
+    private fun subZoneToJson(sub: EdgeSubZoneConfig): JSONObject = JSONObject().apply {
+        put("enabled", sub.enabled)
+        put("thicknessDp", sub.thicknessDp)
+        put("lengthPercent", sub.lengthPercent)
+        put("offsetPercent", sub.offsetPercent)
+        put("indicatorOpacity", sub.indicatorOpacity.toDouble())
+        put("hapticEnabled", sub.hapticEnabled)
+        val gObj = JSONObject()
+        sub.gestures.forEach { (k, v) -> gObj.put(k.name, actionToJson(v)) }
+        put("gestures", gObj)
+        val sArr = JSONArray()
+        sub.pieSlices.forEach { slice ->
+            sArr.put(JSONObject().apply {
+                put("id", slice.id)
+                put("action", actionToJson(slice.action))
+                if (!slice.customLabel.isNullOrBlank()) put("customLabel", slice.customLabel)
+            })
+        }
+        put("pieSlices", sArr)
+        put("innerArcCount", sub.innerArcCount)
+    }
+
+    private fun subZoneFromJson(obj: JSONObject?, side: EdgeSide, defaultOffset: Int): EdgeSubZoneConfig? {
+        if (obj == null) return null
+        val gMap = EdgeZoneConfig.defaultGesturesFor(side).toMutableMap()
+        val gObj = obj.optJSONObject("gestures")
+        if (gObj != null) {
+            GestureType.entries.forEach { g ->
+                gObj.optJSONObject(g.name)?.let { gMap[g] = actionFromJson(it) }
+            }
+        }
+        val subSlices = parseSlices(obj.optJSONArray("pieSlices")) ?: EdgeZoneConfig.defaultPieSlices()
+        return EdgeSubZoneConfig(
+            enabled = obj.optBoolean("enabled", true),
+            thicknessDp = obj.optInt("thicknessDp", 22).coerceIn(10, 48),
+            lengthPercent = obj.optInt("lengthPercent", 30).coerceIn(15, 100),
+            offsetPercent = obj.optInt("offsetPercent", defaultOffset).coerceIn(0, 100),
+            indicatorOpacity = obj.optDouble("indicatorOpacity", 0.24).toFloat().coerceIn(0f, 0.75f),
+            hapticEnabled = obj.optBoolean("hapticEnabled", true),
+            gestures = gMap,
+            pieSlices = subSlices,
+            innerArcCount = obj.optInt("innerArcCount", if (subSlices.size <= 4) subSlices.size else 5).coerceIn(1, 10)
+        )
     }
 
     private fun zoneFromJson(
@@ -244,7 +299,10 @@ class ConfigRepository private constructor(context: Context) {
             sliderMode = sliderMode,
             gestures = defaults,
             pieSlices = zoneSlices,
-            innerArcCount = obj.optInt("innerArcCount", if (zoneSlices.size <= 4) zoneSlices.size else 5).coerceIn(1, 10)
+            innerArcCount = obj.optInt("innerArcCount", if (zoneSlices.size <= 4) zoneSlices.size else 5).coerceIn(1, 10),
+            multiZoneEnabled = obj.optBoolean("multiZoneEnabled", false) && side != EdgeSide.BOTTOM,
+            topSubZone = subZoneFromJson(obj.optJSONObject("topSubZone"), side, 0),
+            bottomSubZone = subZoneFromJson(obj.optJSONObject("bottomSubZone"), side, 100)
         )
     }
 

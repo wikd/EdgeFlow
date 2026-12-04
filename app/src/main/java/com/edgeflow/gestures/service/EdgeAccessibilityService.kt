@@ -4,6 +4,12 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.app.ActivityManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.pm.ServiceInfo
+import com.edgeflow.gestures.R
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -35,6 +41,7 @@ import com.edgeflow.gestures.data.ConfigRepository
 import com.edgeflow.gestures.model.ActionType
 import com.edgeflow.gestures.model.AppConfig
 import com.edgeflow.gestures.model.EdgeSide
+import com.edgeflow.gestures.model.EdgeSlot
 import com.edgeflow.gestures.model.EdgeZoneConfig
 import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.GestureType
@@ -90,7 +97,8 @@ class EdgeAccessibilityService : AccessibilityService() {
             }
         }
     }
-    private val edgeViews = mutableMapOf<EdgeSide, EdgeTriggerView>()
+    private val edgeViews = mutableMapOf<Pair<EdgeSide, EdgeSlot>, EdgeTriggerView>()
+    private var activePieSlot: EdgeSlot = EdgeSlot.MIDDLE
     private var currentConfig = AppConfig()
     private var torchCameraId: String? = null
     private var isTorchOn = false
@@ -103,6 +111,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private var forceStopExpireAt: Long = 0L
     private var activePieSide: EdgeSide = EdgeSide.RIGHT
     private var imeActive: Boolean = false
+    private var isForegroundActive: Boolean = false
     private var imeTopPx: Int = -1
     private val imeBounds = Rect()
 
@@ -154,6 +163,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                 val intent = Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     putExtra("open_pie_edge", activePieSide.name)
+                    putExtra("open_pie_slot", activePieSlot.name)
                     putExtra("edit_pie_index", slotIdx)
                 }
                 runCatching { startActivity(intent) }
@@ -273,6 +283,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+        syncForegroundState(false)
         removeAllOverlays()
     }
 
@@ -293,7 +304,62 @@ class EdgeAccessibilityService : AccessibilityService() {
         cursorOverlay.destroy()
     }
 
+    private fun syncForegroundState(enable: Boolean) {
+        if (enable == isForegroundActive) return
+        if (enable) {
+            val channelId = "edgeflow_keep_alive"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                if (nm.getNotificationChannel(channelId) == null) {
+                    val ch = NotificationChannel(channelId, "EdgeFlow Keep Alive", NotificationManager.IMPORTANCE_MIN).apply {
+                        description = "Keeps EdgeFlow protected from low-memory termination"
+                        setShowBadge(false)
+                    }
+                    nm.createNotificationChannel(ch)
+                }
+            }
+            val openIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            val pi = PendingIntent.getActivity(
+                this,
+                0,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, channelId)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+            }
+            val notif = builder
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("EdgeFlow Active")
+                .setContentText("Gesture service protected")
+                .setOngoing(true)
+                .setContentIntent(pi)
+                .apply {
+                    @Suppress("DEPRECATION")
+                    setPriority(Notification.PRIORITY_MIN)
+                }
+                .build()
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    startForeground(101, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                } else {
+                    startForeground(101, notif)
+                }
+                isForegroundActive = true
+            }
+        } else {
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            isForegroundActive = false
+        }
+    }
+
     private fun syncOverlays(cfg: AppConfig) {
+        syncForegroundState(cfg.keepAliveNotification)
         val (screenW, screenH) = getScreenSize()
         val swipeThresholdPx = dpToPx(cfg.swipeThresholdDp)
         val longPressMs = cfg.longPressMs.toLong()
@@ -301,9 +367,28 @@ class EdgeAccessibilityService : AccessibilityService() {
         val minRemainingHeight = dpToPx(120).roundToInt()
         val isLandscape = screenW > screenH
 
-        listOf(cfg.leftZone, cfg.rightZone, cfg.bottomZone).forEach { zone ->
+        val desiredZones = mutableListOf<Triple<EdgeSide, EdgeSlot, EdgeZoneConfig>>()
+        listOf(cfg.leftZone, cfg.rightZone, cfg.bottomZone).forEach { rootZone ->
+            if (rootZone.side != EdgeSide.BOTTOM && rootZone.multiZoneEnabled) {
+                EdgeSlot.entries.forEach { slot ->
+                    desiredZones.add(Triple(rootZone.side, slot, rootZone.effectiveZone(slot)))
+                }
+            } else {
+                desiredZones.add(Triple(rootZone.side, EdgeSlot.MIDDLE, rootZone))
+            }
+        }
+
+        val desiredKeys = desiredZones.map { it.first to it.second }.toSet()
+        edgeViews.keys.filter { it !in desiredKeys }.forEach { staleKey ->
+            edgeViews.remove(staleKey)?.let { view ->
+                runCatching { windowManager.removeViewImmediate(view) }
+            }
+        }
+
+        desiredZones.forEach { (side, slot, zone) ->
+            val key = side to slot
             if (!zone.enabled) {
-                edgeViews.remove(zone.side)?.let { view ->
+                edgeViews.remove(key)?.let { view ->
                     runCatching { windowManager.removeViewImmediate(view) }
                 }
             } else {
@@ -317,7 +402,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                     )
                 val effectiveScreenH = if (imeActive && safeTopLimit > 0) safeTopLimit else screenH
                 val layoutParams = buildLayoutParams(zone, screenW, effectiveScreenH)
-                val existing = edgeViews[zone.side]
+                val existing = edgeViews[key]
 
                 if (existing == null) {
                     val triggerView = EdgeTriggerView(
@@ -326,8 +411,8 @@ class EdgeAccessibilityService : AccessibilityService() {
                         swipeThresholdPx = swipeThresholdPx,
                         longPressMs = longPressMs,
                         hideZones = cfg.hideTriggerZones,
-                        onGestureDetected = { side, gesture, rawX, rawY ->
-                            handleGesture(side, gesture, rawX, rawY)
+                        onGestureDetected = { gSide, gesture, rawX, rawY ->
+                            handleGesture(gSide, slot, gesture, rawX, rawY)
                         },
                         onEdgeSlideDelta = { _, mode, deltaPx ->
                             handleEdgeSlide(mode, deltaPx)
@@ -358,7 +443,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                     triggerView.visibility = if (hideForKeyboard) View.GONE else View.VISIBLE
                     runCatching {
                         windowManager.addView(triggerView, layoutParams)
-                        edgeViews[zone.side] = triggerView
+                        edgeViews[key] = triggerView
                     }
                 } else {
                     existing.updateConfig(zone, swipeThresholdPx, longPressMs, cfg.hideTriggerZones)
@@ -414,13 +499,16 @@ class EdgeAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun handleGesture(side: EdgeSide, gesture: GestureType, rawX: Float, rawY: Float) {
-        val zone = currentConfig.zoneFor(side)
+    private fun handleGesture(side: EdgeSide, slot: EdgeSlot, gesture: GestureType, rawX: Float, rawY: Float) {
+        val zone = currentConfig.zoneFor(side).effectiveZone(slot)
         val action = zone.gestures[gesture] ?: return
         if (action.type == ActionType.NONE) return
 
         if (zone.hapticEnabled) {
             vibrateHaptic()
+        }
+        if (action.type == ActionType.OPEN_PIE_MENU || action.type == ActionType.POINTER) {
+            activePieSlot = slot
         }
         executeAction(side, action, rawX, rawY)
     }
@@ -575,14 +663,15 @@ class EdgeAccessibilityService : AccessibilityService() {
             }
             ActionType.OPEN_PIE_MENU -> {
                 activePieSide = side
+                val pieZone = currentConfig.zoneFor(side).effectiveZone(activePieSlot)
                 val (w, h) = getScreenSize()
                 val usableH = if (imeTopPx > 0) imeTopPx else h
                 val cx = if (rawX > 0f) rawX else w / 2f
                 val cy = if (rawY > 0f) rawY else usableH / 2f
                 pieMenuOverlay.show(
                     side = side,
-                    slices = currentConfig.zoneFor(side).pieSlices,
-                    innerArcCount = currentConfig.zoneFor(side).innerArcCount,
+                    slices = pieZone.pieSlices,
+                    innerArcCount = pieZone.innerArcCount,
                     pieScale = currentConfig.pieScale,
                     iconSizeScale = currentConfig.pieIconSizeScale,
                     arcSpread = currentConfig.pieArcSpread,
@@ -591,6 +680,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                     folderOpenDelayMs = currentConfig.folderOpenDelayMs,
                     showLabels = currentConfig.pieShowLabels,
                     use8BitIcons = currentConfig.pieUse8BitIcons,
+                    pixelateAppIcons = currentConfig.piePixelateAppIcons,
                     anchorX = cx,
                     anchorY = cy,
                     screenWidth = w,
@@ -639,7 +729,7 @@ class EdgeAccessibilityService : AccessibilityService() {
             vibrateHaptic()
         }
         val (w, h) = getScreenSize()
-        edgeViews[side]?.enterCursorMode()
+        (edgeViews[side to activePieSlot] ?: edgeViews[side to EdgeSlot.MIDDLE])?.enterCursorMode()
         cursorOverlay.show(
             startRawX = rx,
             startRawY = ry,

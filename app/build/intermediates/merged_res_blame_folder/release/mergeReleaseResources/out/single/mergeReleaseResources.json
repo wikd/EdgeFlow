@@ -1,0 +1,190 @@
+[
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xxxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_ic_call_decline.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/ic_call_decline.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/layout_ime_secondary_split_test_activity.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/layout/ime_secondary_split_test_activity.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_ic_call_decline_low.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/ic_call_decline_low.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/xml_accessibility_service_config.xml.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/xml/accessibility_service_config.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_notification_icon_background.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/notification_icon_background.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-mdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-mdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-mdpi-v4_notification_bg_low_normal.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-mdpi-v4/notification_bg_low_normal.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/layout_notification_template_part_time.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/layout/notification_template_part_time.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-mdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-mdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/layout-v21_notification_action.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/layout-v21/notification_action.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_ic_call_answer_low.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/ic_call_answer_low.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-hdpi-v4_notification_oversize_large_icon_bg.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-hdpi-v4/notification_oversize_large_icon_bg.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/layout-v21_notification_action_tombstone.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/layout-v21/notification_action_tombstone.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/layout-v21_notification_template_icon_group.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/layout-v21/notification_template_icon_group.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_ic_call_answer_video.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/ic_call_answer_video.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/layout_ime_base_split_test_activity.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/layout/ime_base_split_test_activity.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-xhdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_notification_bg.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/notification_bg.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-mdpi-v4_notification_bg_normal.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-mdpi-v4/notification_bg_normal.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-mdpi-v4_notification_bg_low_pressed.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-mdpi-v4/notification_bg_low_pressed.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_notification_bg_low.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/notification_bg_low.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-xxhdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-xhdpi-v4_notify_panel_notification_icon_bg.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-xhdpi-v4/notify_panel_notification_icon_bg.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-hdpi-v4_notification_bg_normal_pressed.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-hdpi-v4/notification_bg_normal_pressed.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-xhdpi-v4_notification_bg_low_normal.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-xhdpi-v4/notification_bg_low_normal.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-xxxhdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xxxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-mdpi-v4_notification_bg_normal_pressed.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-mdpi-v4/notification_bg_normal_pressed.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_ic_call_answer_video_low.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/ic_call_answer_video_low.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-xhdpi-v4_notification_bg_normal.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-xhdpi-v4/notification_bg_normal.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/layout-v21_notification_template_custom_big.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/layout-v21/notification_template_custom_big.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-v21_notification_action_background.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-v21/notification_action_background.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-xhdpi-v4_notification_bg_normal_pressed.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-xhdpi-v4/notification_bg_normal_pressed.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/layout_notification_template_part_chronometer.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/layout/notification_template_part_chronometer.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-hdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-hdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-hdpi-v4_notification_bg_normal.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-hdpi-v4/notification_bg_normal.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_notification_tile_bg.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/notification_tile_bg.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-hdpi-v4_notification_bg_low_pressed.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-hdpi-v4/notification_bg_low_pressed.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-mdpi-v4_notify_panel_notification_icon_bg.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-mdpi-v4/notify_panel_notification_icon_bg.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/mipmap-hdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-hdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-xhdpi-v4_notification_bg_low_pressed.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-xhdpi-v4/notification_bg_low_pressed.9.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-hdpi-v4_notify_panel_notification_icon_bg.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-hdpi-v4/notify_panel_notification_icon_bg.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable_ic_call_answer.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable/ic_call_answer.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/layout_custom_dialog.xml.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/layout/custom_dialog.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-release-13:/drawable-hdpi-v4_notification_bg_low_normal.9.png.flat",
+        "source": "com.edgeflow.gestures.app-core-1.15.0-2:/drawable-hdpi-v4/notification_bg_low_normal.9.png"
+    }
+]

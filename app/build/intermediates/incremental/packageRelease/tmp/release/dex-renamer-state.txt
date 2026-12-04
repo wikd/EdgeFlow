@@ -1,0 +1,4 @@
+#Fri Dec 04 09:18:46 EST 2026
+base.0=/home/dan/Downloads/EdgeFlow-release-tmp/app/build/intermediates/dex/release/minifyReleaseWithR8/classes.dex
+renamed.0=classes.dex
+path.0=classes.dex

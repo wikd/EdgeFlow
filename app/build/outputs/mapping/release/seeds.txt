@@ -1,0 +1,70 @@
+androidx.profileinstaller.ProfileInstallerInitializer
+androidx.core.graphics.drawable.IconCompat
+androidx.core.app.RemoteActionCompatParcelizer
+android.support.v4.app.RemoteActionCompatParcelizer
+androidx.core.app.RemoteActionCompat
+android.support.v4.graphics.drawable.IconCompatParcelizer
+androidx.versionedparcelable.ParcelImpl
+androidx.versionedparcelable.CustomVersionedParcelable
+androidx.profileinstaller.ProfileInstallReceiver
+androidx.lifecycle.CompositeGeneratedAdaptersObserver
+androidx.startup.InitializationProvider
+com.edgeflow.gestures.ui.AppSearchActivity
+com.edgeflow.gestures.ui.MainActivity
+androidx.core.app.CoreComponentFactory
+androidx.lifecycle.ReflectiveGenericLifecycleObserver
+androidx.annotation.Keep
+androidx.core.graphics.drawable.IconCompatParcelizer
+androidx.lifecycle.DefaultLifecycleObserverAdapter
+com.edgeflow.gestures.service.EdgeAccessibilityService
+androidx.lifecycle.SingleGeneratedAdapterObserver
+androidx.lifecycle.LifecycleCoroutineScopeImpl
+androidx.concurrent.futures.AbstractResolvableFuture$Waiter: java.lang.Thread thread
+androidx.concurrent.futures.AbstractResolvableFuture$Waiter: androidx.concurrent.futures.AbstractResolvableFuture$Waiter next
+androidx.versionedparcelable.ParcelImpl: android.os.Parcelable$Creator CREATOR
+androidx.concurrent.futures.AbstractResolvableFuture: androidx.concurrent.futures.AbstractResolvableFuture$Waiter waiters
+androidx.concurrent.futures.AbstractResolvableFuture: androidx.concurrent.futures.AbstractResolvableFuture$Listener listeners
+androidx.concurrent.futures.AbstractResolvableFuture: java.lang.Object value
+androidx.core.app.RemoteActionCompatParcelizer: androidx.core.app.RemoteActionCompat read(androidx.versionedparcelable.VersionedParcel)
+com.edgeflow.gestures.model.EdgeSide: com.edgeflow.gestures.model.EdgeSide[] values()
+com.edgeflow.gestures.model.CursorMode: com.edgeflow.gestures.model.CursorMode[] values()
+com.edgeflow.gestures.model.EdgeSlot: com.edgeflow.gestures.model.EdgeSlot[] values()
+com.edgeflow.gestures.ui.MainActivity: MainActivity()
+com.edgeflow.gestures.model.SliderMode: com.edgeflow.gestures.model.SliderMode[] values()
+kotlin.collections.AbstractList: AbstractList()
+android.support.v4.graphics.drawable.IconCompatParcelizer: IconCompatParcelizer()
+androidx.profileinstaller.ProfileInstallerInitializer$Handler28Impl: android.os.Handler createAsync(android.os.Looper)
+com.edgeflow.gestures.model.SliderMode: com.edgeflow.gestures.model.SliderMode valueOf(java.lang.String)
+com.edgeflow.gestures.model.CursorMode: com.edgeflow.gestures.model.CursorMode valueOf(java.lang.String)
+android.support.v4.app.RemoteActionCompatParcelizer: RemoteActionCompatParcelizer()
+android.support.v4.app.RemoteActionCompatParcelizer: void write(androidx.core.app.RemoteActionCompat,androidx.versionedparcelable.VersionedParcel)
+androidx.startup.InitializationProvider: InitializationProvider()
+androidx.core.app.CoreComponentFactory: CoreComponentFactory()
+com.edgeflow.gestures.model.EdgeSlot: com.edgeflow.gestures.model.EdgeSlot valueOf(java.lang.String)
+com.edgeflow.gestures.model.GestureType: com.edgeflow.gestures.model.GestureType[] values()
+androidx.core.app.RemoteActionCompat: RemoteActionCompat()
+com.edgeflow.gestures.service.EdgeAccessibilityService: EdgeAccessibilityService()
+androidx.core.app.RemoteActionCompatParcelizer: RemoteActionCompatParcelizer()
+androidx.profileinstaller.ProfileVerifier$Api33Impl: android.content.pm.PackageInfo getPackageInfo(android.content.pm.PackageManager,android.content.Context)
+androidx.profileinstaller.ProfileInstallReceiver: ProfileInstallReceiver()
+android.support.v4.graphics.drawable.IconCompatParcelizer: androidx.core.graphics.drawable.IconCompat read(androidx.versionedparcelable.VersionedParcel)
+kotlin.coroutines.intrinsics.CoroutineSingletons: kotlin.coroutines.intrinsics.CoroutineSingletons[] values()
+androidx.core.graphics.drawable.IconCompatParcelizer: androidx.core.graphics.drawable.IconCompat read(androidx.versionedparcelable.VersionedParcel)
+com.edgeflow.gestures.model.ActionType: com.edgeflow.gestures.model.ActionType[] values()
+androidx.core.graphics.drawable.IconCompatParcelizer: void write(androidx.core.graphics.drawable.IconCompat,androidx.versionedparcelable.VersionedParcel)
+com.edgeflow.gestures.model.ActionType: com.edgeflow.gestures.model.ActionType valueOf(java.lang.String)
+android.support.v4.graphics.drawable.IconCompatParcelizer: void write(androidx.core.graphics.drawable.IconCompat,androidx.versionedparcelable.VersionedParcel)
+androidx.profileinstaller.ProfileInstallerInitializer$Choreographer16Impl: void postFrameCallback(java.lang.Runnable)
+androidx.core.app.RemoteActionCompatParcelizer: void write(androidx.core.app.RemoteActionCompat,androidx.versionedparcelable.VersionedParcel)
+androidx.profileinstaller.ProfileInstallerInitializer: ProfileInstallerInitializer()
+android.support.v4.app.RemoteActionCompatParcelizer: androidx.core.app.RemoteActionCompat read(androidx.versionedparcelable.VersionedParcel)
+androidx.versionedparcelable.CustomVersionedParcelable: CustomVersionedParcelable()
+androidx.tracing.TraceApi29Impl: boolean isEnabled()
+com.edgeflow.gestures.model.GestureType: com.edgeflow.gestures.model.GestureType valueOf(java.lang.String)
+androidx.core.graphics.drawable.IconCompatParcelizer: IconCompatParcelizer()
+androidx.profileinstaller.FileSectionType: androidx.profileinstaller.FileSectionType valueOf(java.lang.String)
+com.edgeflow.gestures.model.EdgeSide: com.edgeflow.gestures.model.EdgeSide valueOf(java.lang.String)
+com.edgeflow.gestures.ui.AppSearchActivity: AppSearchActivity()
+androidx.core.graphics.drawable.IconCompat: IconCompat()
+androidx.profileinstaller.FileSectionType: androidx.profileinstaller.FileSectionType[] values()
+kotlin.coroutines.intrinsics.CoroutineSingletons: kotlin.coroutines.intrinsics.CoroutineSingletons valueOf(java.lang.String)
