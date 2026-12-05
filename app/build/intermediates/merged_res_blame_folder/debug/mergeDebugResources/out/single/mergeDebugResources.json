@@ -1,0 +1,46 @@
+[
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-hdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-hdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-hdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-hdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-xxhdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-mdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-mdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/xml_accessibility_service_config.xml.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/xml/accessibility_service_config.xml"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xxxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-xhdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-xxxhdpi_ic_launcher_round.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-xxxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.edgeflow.gestures.app-debug-12:/mipmap-mdpi_ic_launcher.png.flat",
+        "source": "com.edgeflow.gestures.app-main-14:/mipmap-mdpi/ic_launcher.png"
+    }
+]

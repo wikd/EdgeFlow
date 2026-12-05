@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 import com.edgeflow.gestures.model.ActionType
@@ -34,7 +35,9 @@ class EdgeTriggerView(
     private val onCursorMove: (Float, Float) -> Unit,
     private val onCursorSecondFinger: () -> Unit,
     private val onCursorRelease: () -> Unit,
-    private val onCursorCancel: () -> Unit
+    private val onCursorCancel: () -> Unit,
+    private val canOpenPie: () -> Boolean = { true },
+    private val onPieDoubleTapDisable: () -> Unit = {}
 ) : View(context) {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -73,7 +76,7 @@ class EdgeTriggerView(
     private val longPressRunnable = Runnable {
         if (!activePointerMoved && !isSlidingEdge && !isSwipeInstantFired && !isPieTracking) {
             isLongPressFired = true
-            if (zoneConfig.gestures[GestureType.LONG_PRESS]?.type == ActionType.OPEN_PIE_MENU) {
+            if (zoneConfig.gestures[GestureType.LONG_PRESS]?.type == ActionType.OPEN_PIE_MENU && canOpenPie()) {
                 isPieTracking = true
             }
             onGestureDetected(zoneConfig.side, GestureType.LONG_PRESS, downRawX, downRawY)
@@ -84,12 +87,41 @@ class EdgeTriggerView(
         val holdTarget = pendingHoldGesture
         if (!isSwipeHoldFired && !isSwipeInstantFired && !isPieTracking && holdTarget != null) {
             isSwipeHoldFired = true
-            if (zoneConfig.gestures[holdTarget]?.type == ActionType.OPEN_PIE_MENU) {
+            if (zoneConfig.gestures[holdTarget]?.type == ActionType.OPEN_PIE_MENU && canOpenPie()) {
                 isPieTracking = true
             }
             onGestureDetected(zoneConfig.side, holdTarget, lastRawX, lastRawY)
         }
     }
+
+    private var doubleTapConsumed = false
+    private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent): Boolean = true
+
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            if (!hasDoubleTap && !activePointerMoved && !isLongPressFired &&
+                !isSwipeInstantFired && !isSwipeHoldFired && !isSlidingEdge &&
+                !isPieTracking && !isCursorTracking
+            ) {
+                onGestureDetected(zoneConfig.side, GestureType.TAP, e.rawX, e.rawY)
+                return true
+            }
+            return false
+        }
+
+        override fun onDoubleTap(e: MotionEvent): Boolean {
+            handler.removeCallbacks(longPressRunnable)
+            handler.removeCallbacks(swipeHoldRunnable)
+            handler.removeCallbacks(pendingSingleTapRunnable)
+            doubleTapConsumed = true
+            if (hasDoubleTap) {
+                onGestureDetected(zoneConfig.side, GestureType.DOUBLE_TAP, e.rawX, e.rawY)
+            } else {
+                onPieDoubleTapDisable()
+            }
+            return true
+        }
+    })
 
     private val pendingSingleTapRunnable = Runnable {
         onGestureDetected(zoneConfig.side, GestureType.TAP, downRawX, downRawY)
@@ -147,6 +179,16 @@ class EdgeTriggerView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            doubleTapConsumed = false
+        }
+        gestureDetector.onTouchEvent(event)
+        if (doubleTapConsumed) {
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                doubleTapConsumed = false
+            }
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downRawX = event.rawX
@@ -212,7 +254,7 @@ class EdgeTriggerView(
                     handler.removeCallbacks(swipeHoldRunnable)
                     isSwipeInstantFired = true
                     isSlidingEdge = false
-                    if (zoneConfig.gestures[GestureType.SWIPE_DOWN_IN]?.type == ActionType.OPEN_PIE_MENU) {
+                    if (zoneConfig.gestures[GestureType.SWIPE_DOWN_IN]?.type == ActionType.OPEN_PIE_MENU && canOpenPie()) {
                         isPieTracking = true
                     }
                     onGestureDetected(zoneConfig.side, GestureType.SWIPE_DOWN_IN, rawX, rawY)
@@ -222,7 +264,7 @@ class EdgeTriggerView(
                     handler.removeCallbacks(swipeHoldRunnable)
                     isSwipeInstantFired = true
                     isSlidingEdge = false
-                    if (zoneConfig.gestures[GestureType.SWIPE_UP_IN]?.type == ActionType.OPEN_PIE_MENU) {
+                    if (zoneConfig.gestures[GestureType.SWIPE_UP_IN]?.type == ActionType.OPEN_PIE_MENU && canOpenPie()) {
                         isPieTracking = true
                     }
                     onGestureDetected(zoneConfig.side, GestureType.SWIPE_UP_IN, rawX, rawY)
@@ -277,7 +319,7 @@ class EdgeTriggerView(
                         handler.postDelayed(swipeHoldRunnable, maxOf(longPressMs, 340L))
                     } else if (!waitForLTurn) {
                         isSwipeInstantFired = true
-                        if (isPieAction) {
+                        if (isPieAction && canOpenPie()) {
                             isPieTracking = true
                         }
                         onGestureDetected(zoneConfig.side, detected, rawX, rawY)
@@ -335,7 +377,7 @@ class EdgeTriggerView(
                     lastTapUpTimeMs = 0L
                     onGestureDetected(zoneConfig.side, swipe, rawX, rawY)
                 } else if (!hasDoubleTap) {
-                    onGestureDetected(zoneConfig.side, GestureType.TAP, rawX, rawY)
+                    // Handled by GestureDetector.onSingleTapConfirmed after double-tap timeout
                 } else {
                     val now = event.eventTime
                     if (now - lastTapUpTimeMs <= 210L) {

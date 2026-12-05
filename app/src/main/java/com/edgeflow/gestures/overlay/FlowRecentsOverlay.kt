@@ -159,7 +159,14 @@ class FlowRecentsOverlay(
     fun dismiss() {
         if (isShowing) {
             backdrop?.visibility = View.GONE
+            backdrop?.removeAllViews()
             isShowing = false
+        }
+    }
+
+    fun trimMemory() {
+        if (!isShowing) {
+            backdrop?.removeAllViews()
         }
     }
 

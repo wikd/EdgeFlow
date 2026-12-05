@@ -8,6 +8,7 @@ import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -26,6 +27,32 @@ class SliderHudOverlay(
     private var lastPermissionMissing: Boolean = false
 
     private val hideRunnable = Runnable { hide() }
+
+    fun showNotice(message: String, durationMs: Long = 1500L, progressPercent: Int = 100) {
+        handler.removeCallbacks(hideRunnable)
+        handler.postDelayed(hideRunnable, durationMs)
+        val view = hudView ?: HudView(context).also { hudView = it }
+        view.updateNotice(message, progressPercent)
+        if (!isShowing) {
+            val params = WindowManager.LayoutParams(
+                dp(230),
+                dp(52),
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = dp(72)
+            }
+            try {
+                windowManager.addView(view, params)
+                isShowing = true
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     fun showOrUpdate(mode: SliderMode, percent: Int, permissionMissing: Boolean = false) {
         val clamped = percent.coerceIn(0, 100)
@@ -81,6 +108,7 @@ class SliderHudOverlay(
 
     private class HudView(context: Context) : View(context) {
         private var mode: SliderMode = SliderMode.MEDIA_VOLUME
+        private var noticeText: String? = null
         private var percent: Int = 50
         private var permissionMissing: Boolean = false
 
@@ -95,16 +123,24 @@ class SliderHudOverlay(
         }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 13f * context.resources.displayMetrics.scaledDensity
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, context.resources.displayMetrics)
         }
         private val rect = RectF()
         private val trackRect = RectF()
         private val fillRect = RectF()
 
         fun updateState(mode: SliderMode, percent: Int, permissionMissing: Boolean) {
+            this.noticeText = null
             this.mode = mode
             this.percent = percent
             this.permissionMissing = permissionMissing
+            invalidate()
+        }
+
+        fun updateNotice(msg: String, progressPercent: Int) {
+            this.noticeText = msg
+            this.percent = progressPercent.coerceIn(0, 100)
+            this.permissionMissing = false
             invalidate()
         }
 
@@ -116,7 +152,7 @@ class SliderHudOverlay(
             canvas.drawRoundRect(rect, radius, radius, bgPaint)
 
             val padX = 18f * density
-            val label = when {
+            val label = noticeText ?: when {
                 permissionMissing -> "Grant Write Settings for Brightness"
                 mode == SliderMode.BRIGHTNESS -> "Brightness  $percent%"
                 else -> "Volume  $percent%"

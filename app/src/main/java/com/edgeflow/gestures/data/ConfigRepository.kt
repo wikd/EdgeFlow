@@ -46,6 +46,18 @@ class ConfigRepository private constructor(context: Context) {
         }
     }
 
+    fun updateConfigInMemory(transform: (AppConfig) -> AppConfig) {
+        val updated = transform(currentConfig)
+        currentConfig = updated
+        for (listener in listeners) {
+            listener(updated)
+        }
+    }
+
+    fun persistConfig() {
+        saveConfig(currentConfig)
+    }
+
     fun resetToDefaults() {
         val defaults = AppConfig()
         currentConfig = defaults
@@ -93,6 +105,7 @@ class ConfigRepository private constructor(context: Context) {
         put("fuzzyAppSearch", cfg.fuzzyAppSearch)
         put("flowRecentsEnabled", cfg.flowRecentsEnabled)
         put("keepAliveNotification", cfg.keepAliveNotification)
+        put("pieDoubleTapDisableEnabled", cfg.pieDoubleTapDisableEnabled)
         put("swipeThresholdDp", cfg.swipeThresholdDp)
         put("longPressMs", cfg.longPressMs)
         put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
@@ -135,6 +148,7 @@ class ConfigRepository private constructor(context: Context) {
             val fuzzyAppSearch = root.optBoolean("fuzzyAppSearch", true)
             val flowRecentsEnabled = root.optBoolean("flowRecentsEnabled", false)
             val keepAliveNotification = root.optBoolean("keepAliveNotification", false)
+            val pieDoubleTapDisableEnabled = root.optBoolean("pieDoubleTapDisableEnabled", true)
             val swipeThresholdDp = root.optInt("swipeThresholdDp", 24)
             val longPressMs = root.optInt("longPressMs", 300)
             val sliderSensitivity = root.optDouble("sliderSensitivity", 1.0).toFloat()
@@ -164,6 +178,7 @@ class ConfigRepository private constructor(context: Context) {
                 fuzzyAppSearch = fuzzyAppSearch,
                 flowRecentsEnabled = flowRecentsEnabled,
                 keepAliveNotification = keepAliveNotification,
+                pieDoubleTapDisableEnabled = pieDoubleTapDisableEnabled,
                 swipeThresholdDp = swipeThresholdDp,
                 longPressMs = longPressMs,
                 sliderSensitivity = sliderSensitivity

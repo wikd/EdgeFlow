@@ -49,6 +49,7 @@ class AppSearchOverlay(
     private var allApps: List<AppEntry> = emptyList()
     private var filteredApps: List<AppEntry> = emptyList()
     private var useFuzzy: Boolean = true
+    @Volatile private var isLoading = false
 
     private var rootView: FrameLayout? = null
     private var searchInput: EditText? = null
@@ -68,11 +69,9 @@ class AppSearchOverlay(
             WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
     }
 
-    init {
-        preloadAppsAsync()
-    }
-
     private fun preloadAppsAsync() {
+        if (isLoading) return
+        isLoading = true
         bgExecutor.execute {
             val pm = context.packageManager
             val mainIntent = Intent(Intent.ACTION_MAIN).apply {
@@ -93,6 +92,7 @@ class AppSearchOverlay(
                 .distinctBy { it.packageName }
                 .sortedBy { it.label.lowercase() }
             mainHandler.post {
+                isLoading = false
                 allApps = list
                 if (isShowing) applyFilter(searchInput?.text?.toString().orEmpty())
             }
@@ -133,6 +133,13 @@ class AppSearchOverlay(
             searchInput?.let { imm.hideSoftInputFromWindow(it.windowToken, 0) }
             rootView?.visibility = View.GONE
             isShowing = false
+        }
+    }
+
+    fun trimMemory() {
+        if (!isShowing) {
+            allApps = emptyList()
+            filteredApps = emptyList()
         }
     }
 

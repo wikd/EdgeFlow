@@ -1750,9 +1750,10 @@ com.edgeflow.gestures.model.AppConfig:
     public final boolean component22()
     public final boolean component23()
     public final boolean component24()
-    public final int component25()
+    public final boolean component25()
     public final int component26()
-    public final float component27()
+    public final int component27()
+    public final float component28()
     public final com.edgeflow.gestures.model.EdgeZoneConfig component3()
     public final float component4()
     public final float component5()
@@ -1817,11 +1818,25 @@ com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry:
     public static synthetic com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry copy$default(com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry,java.lang.String,java.lang.String,android.content.Intent,android.graphics.drawable.Drawable,int,java.lang.Object)
 com.edgeflow.gestures.overlay.CursorOverlay:
     public static synthetic void show$default(com.edgeflow.gestures.overlay.CursorOverlay,float,float,int,int,float,float,float,com.edgeflow.gestures.model.CursorMode,int,int,int,int,java.lang.Object)
+com.edgeflow.gestures.overlay.EdgeTriggerView:
+    public synthetic void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,int,kotlin.jvm.internal.DefaultConstructorMarker)
+    private static final boolean _init_$lambda$0()
+    private static final kotlin.Unit _init_$lambda$1()
 com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView:
     static synthetic void drawActionIcon$default(com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView,android.graphics.Canvas,com.edgeflow.gestures.model.ActionType,float,float,float,java.lang.String,int,java.lang.Object)
     static synthetic void drawVectorActionIcon$default(com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView,android.graphics.Canvas,com.edgeflow.gestures.model.ActionType,float,float,float,java.lang.String,int,java.lang.Object)
 com.edgeflow.gestures.overlay.PieMenuOverlay:
     public static synthetic void show$default(com.edgeflow.gestures.overlay.PieMenuOverlay,com.edgeflow.gestures.model.EdgeSide,java.util.List,int,float,float,float,float,int,int,boolean,boolean,boolean,float,float,int,int,int,java.lang.Object)
+com.edgeflow.gestures.overlay.SliderHudOverlay:
+    public static synthetic void showNotice$default(com.edgeflow.gestures.overlay.SliderHudOverlay,java.lang.String,long,int,int,java.lang.Object)
+com.edgeflow.gestures.service.MainHandlerScheduler:
+    public void <init>()
+    public synthetic void <init>(android.os.Handler,int,kotlin.jvm.internal.DefaultConstructorMarker)
+com.edgeflow.gestures.service.PieController:
+    public static final long DEFAULT_DISABLE_MS
+    public void <init>()
+    public synthetic void <init>(com.edgeflow.gestures.service.PieTimerScheduler,kotlin.jvm.functions.Function2,int,kotlin.jvm.internal.DefaultConstructorMarker)
+    public static synthetic void disableTemporarily$default(com.edgeflow.gestures.service.PieController,long,int,java.lang.Object)
 com.edgeflow.gestures.ui.AppSearchActivity$AppEntry:
     public final java.lang.String component1()
     public final java.lang.String component2()
@@ -6168,14 +6183,42 @@ kotlin.text.MatcherMatchResult$groupValues$1
 kotlin.text.MatcherMatchResult$groups$1$iterator$1
 kotlin.text.MatcherMatchResult$groups$1
 kotlin.text.MatcherMatchResult
-kotlin.text.Regex$Companion
+kotlin.text.Regex$Companion:
+    public static final synthetic int access$ensureUnicodeCase(kotlin.text.Regex$Companion,int)
+    private final int ensureUnicodeCase(int)
+    public final java.lang.String escape(java.lang.String)
+    public final java.lang.String escapeReplacement(java.lang.String)
+    public final kotlin.text.Regex fromLiteral(java.lang.String)
 kotlin.text.Regex$Serialized$Companion
 kotlin.text.Regex$Serialized
 kotlin.text.Regex$findAll$1
 kotlin.text.Regex$findAll$2
 kotlin.text.Regex$special$$inlined$fromInt$1
 kotlin.text.Regex$splitToSequence$1
-kotlin.text.Regex
+kotlin.text.Regex:
+    private java.util.Set _options
+    public void <init>(java.lang.String,java.util.Set)
+    public void <init>(java.lang.String,kotlin.text.RegexOption)
+    public static final synthetic java.util.regex.Pattern access$getNativePattern$p(kotlin.text.Regex)
+    public final boolean containsMatchIn(java.lang.CharSequence)
+    public final kotlin.text.MatchResult find(java.lang.CharSequence,int)
+    public static synthetic kotlin.text.MatchResult find$default(kotlin.text.Regex,java.lang.CharSequence,int,int,java.lang.Object)
+    public final kotlin.sequences.Sequence findAll(java.lang.CharSequence,int)
+    public static synthetic kotlin.sequences.Sequence findAll$default(kotlin.text.Regex,java.lang.CharSequence,int,int,java.lang.Object)
+    public final java.util.Set getOptions()
+    public final java.lang.String getPattern()
+    public final kotlin.text.MatchResult matchAt(java.lang.CharSequence,int)
+    public final kotlin.text.MatchResult matchEntire(java.lang.CharSequence)
+    public final boolean matchesAt(java.lang.CharSequence,int)
+    public final java.lang.String replace(java.lang.CharSequence,java.lang.String)
+    public final java.lang.String replace(java.lang.CharSequence,kotlin.jvm.functions.Function1)
+    public final java.lang.String replaceFirst(java.lang.CharSequence,java.lang.String)
+    public final java.util.List split(java.lang.CharSequence,int)
+    public static synthetic java.util.List split$default(kotlin.text.Regex,java.lang.CharSequence,int,int,java.lang.Object)
+    public final kotlin.sequences.Sequence splitToSequence(java.lang.CharSequence,int)
+    public static synthetic kotlin.sequences.Sequence splitToSequence$default(kotlin.text.Regex,java.lang.CharSequence,int,int,java.lang.Object)
+    public final java.util.regex.Pattern toPattern()
+    private final java.lang.Object writeReplace()
 kotlin.text.RegexKt$fromInt$1$1
 kotlin.text.RegexKt
 kotlin.text.RegexOption
@@ -7680,8 +7723,8 @@ androidx.collection.ArrayMap:
 androidx.collection.SimpleArrayMap
 androidx.collection.internal.ContainerHelpersKt:
     public static final long[] EMPTY_LONGS
-androidx.concurrent.futures.AbstractResolvableFuture$$InternalSyntheticThrowCCEIfNotNull$11$55dea8fb21d2d9b463eef9ac6e0028a5ce984ce53c3e30d133ce76e755bdaf0a$0
-androidx.concurrent.futures.AbstractResolvableFuture$$InternalSyntheticThrowCCEIfNotNull$20$5468c06d8017681e6113cc82283d8dd430c2c54f59efafb379e08cf867058ebd$0
+androidx.concurrent.futures.AbstractResolvableFuture$$InternalSyntheticThrowCCEIfNotNull$12$55dea8fb21d2d9b463eef9ac6e0028a5ce984ce53c3e30d133ce76e755bdaf0a$0
+androidx.concurrent.futures.AbstractResolvableFuture$$InternalSyntheticThrowCCEIfNotNull$21$5468c06d8017681e6113cc82283d8dd430c2c54f59efafb379e08cf867058ebd$0
 androidx.concurrent.futures.AbstractResolvableFuture$1
 androidx.concurrent.futures.AbstractResolvableFuture$Cancellation:
     public final boolean wasInterrupted
@@ -7711,7 +7754,7 @@ androidx.concurrent.futures.AbstractResolvableFuture:
     public abstract java.lang.String userObjectToString(java.lang.Object)
 androidx.concurrent.futures.ResolvableFuture:
     public final boolean set()
-androidx.core.app.CoreComponentFactory$$InternalSyntheticThrowCCEIfNotNull$9$28d6d52be828bd520f37653069cdb0fd59ddc413967dd43deec606fddf5e864e$0
+androidx.core.app.CoreComponentFactory$$InternalSyntheticThrowCCEIfNotNull$10$28d6d52be828bd520f37653069cdb0fd59ddc413967dd43deec606fddf5e864e$0
 androidx.core.app.CoreComponentFactory$CompatWrapped
 androidx.core.graphics.drawable.IconCompat$Api23Impl
 androidx.core.graphics.drawable.IconCompat:
@@ -7847,9 +7890,11 @@ com.edgeflow.gestures.data.ConfigRepository:
     public static com.edgeflow.gestures.model.AppConfig getConfig()
     public static boolean importJsonString()
     public static com.edgeflow.gestures.model.AppConfig loadConfig()
+    public static void persistConfig()
     public static void removeListener()
     public static void resetToDefaults()
 com.edgeflow.gestures.model.ActionType:
+    public static final enum com.edgeflow.gestures.model.ActionType DISABLE_PIE_5S
     public static final enum com.edgeflow.gestures.model.ActionType LOCK_SCREEN
     public static final enum com.edgeflow.gestures.model.ActionType OPEN_EDGEFLOW
     public static final enum com.edgeflow.gestures.model.ActionType POWER_DIALOG
@@ -7877,6 +7922,7 @@ com.edgeflow.gestures.model.AppConfig:
     public static com.edgeflow.gestures.model.EdgeZoneConfig getLeftZone()
     public static int getLongPressMs()
     public static float getPieArcSpread()
+    public static boolean getPieDoubleTapDisableEnabled()
     public static float getPieIconSizeScale()
     public static boolean getPiePixelateAppIcons()
     public static float getPieRingGapScale()
@@ -7959,8 +8005,9 @@ com.edgeflow.gestures.overlay.AppSearchOverlay:
     public static void destroy()
     public static int fuzzyScore()
     public final void launchApp(com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry)
-    public final void preloadAppsAsync()
+    public static void preloadAppsAsync()
     public static void show()
+    public static void trimMemory()
 com.edgeflow.gestures.overlay.CursorOverlay$PixelCursorView:
     public static void bind()
     public static float getCursorX()
@@ -7982,6 +8029,7 @@ com.edgeflow.gestures.overlay.FlowRecentsOverlay:
     public final void dismiss()
     public static void show()
     public static final boolean show$lambda$9$lambda$8()
+    public static void trimMemory()
 com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView$WhenMappings
 com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView:
     public static void bind()
@@ -7993,17 +8041,20 @@ com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView:
     public static float lastPointerY()
     public static void openFolder()
     public static void rebuildBitmapCache()
-    public static void recycleCache()
+    public final void recycleCache()
 com.edgeflow.gestures.overlay.PieMenuOverlay:
     public static void destroy()
     public static void releasePointer()
     public static void show()
+    public static void trimMemory()
     public static void updatePointer()
 com.edgeflow.gestures.overlay.SliderHudOverlay$HudView:
+    public static void updateNotice()
     public static void updateState()
 com.edgeflow.gestures.overlay.SliderHudOverlay:
+    public static void showNotice()
     public static synthetic void showOrUpdate$default(com.edgeflow.gestures.overlay.SliderHudOverlay,com.edgeflow.gestures.model.SliderMode,int)
-com.edgeflow.gestures.service.EdgeAccessibilityService$$InternalSyntheticApiModelOutline$17$dd0371a21847459586365aae1debe3a599c100c9d25ab7a05e408ad326debf85$3
+com.edgeflow.gestures.service.EdgeAccessibilityService$$InternalSyntheticApiModelOutline$18$dd0371a21847459586365aae1debe3a599c100c9d25ab7a05e408ad326debf85$3
 com.edgeflow.gestures.service.EdgeAccessibilityService$Companion
 com.edgeflow.gestures.service.EdgeAccessibilityService$WhenMappings
 com.edgeflow.gestures.service.EdgeAccessibilityService:
@@ -8011,19 +8062,33 @@ com.edgeflow.gestures.service.EdgeAccessibilityService:
     public android.app.ActivityManager activityManager
     public boolean cursorLongPressArmed
     public java.lang.String pendingForceStopPkg
-    public static synthetic kotlin.Unit $r8$lambda$AUwm5AM8ygnfvkBcqPGe79WEFMo()
-    static void <clinit>()
+    public static synthetic kotlin.Unit $r8$lambda$4bLq83rDIkiwk9lmG6W-zrQgDZE()
     public static android.view.WindowManager$LayoutParams buildLayoutParams()
     public static void dispatchCursorTap()
     public static java.lang.Object getHapticEffectObj()
     public static void handleEdgeSlide()
     public static void handleForceStopAutomation()
     public static void handleGesture()
-    public static final kotlin.Unit syncOverlays$lambda$47$lambda$42()
+    public static void launchForceStopSettingsFlow()
+    public static final kotlin.Unit syncOverlays$lambda$50$lambda$43()
+    public static boolean tryRootKill()
+com.edgeflow.gestures.service.MainHandlerScheduler:
+    public static long nowMs()
+    public final void postDelayed(long,java.lang.Runnable)
+com.edgeflow.gestures.service.PieController$Companion
+com.edgeflow.gestures.service.PieController:
+    public static final com.edgeflow.gestures.service.PieController$Companion Companion
+    static void <clinit>()
+    public static void destroy()
+    public final int remainingSeconds()
+com.edgeflow.gestures.service.PieTimerScheduler
 com.edgeflow.gestures.ui.AppSearchActivity$AppEntry:
     public static java.lang.String getLabel()
     public static android.content.Intent getLaunchIntent()
     public static java.lang.String getPackageName()
+com.edgeflow.gestures.ui.AppSearchActivity$RowHolder:
+    public static android.widget.ImageView getIconView()
+    public static android.widget.TextView getLabelView()
 com.edgeflow.gestures.ui.AppSearchActivity:
     public static int fuzzyScore()
     public final void launchApp(com.edgeflow.gestures.ui.AppSearchActivity$AppEntry)
@@ -8272,6 +8337,7 @@ kotlin.ranges.IntRange$Companion
 kotlin.ranges.IntRange:
     public static final kotlin.ranges.IntRange$Companion Companion
 kotlin.ranges.RangesKt:
+    public static long coerceAtLeast(long)
     public static float coerceAtMost(float,float)
 kotlin.ranges.RangesKt___RangesKt
 kotlin.reflect.KClass
@@ -8293,6 +8359,11 @@ kotlin.text.Charsets:
     public static final java.nio.charset.Charset UTF_16
     public static final java.nio.charset.Charset UTF_16BE
     public static final java.nio.charset.Charset UTF_16LE
+kotlin.text.Regex$Companion
+kotlin.text.Regex:
+    public static final kotlin.text.Regex$Companion Companion
+    static void <clinit>()
+    public static boolean matches()
 kotlin.text.StringsKt__StringsJVMKt:
     public static final boolean regionMatches(java.lang.String,int,java.lang.String,int,int,boolean)
     public static boolean startsWith$default(java.lang.String,java.lang.String)

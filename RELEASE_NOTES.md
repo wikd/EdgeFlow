@@ -1,8 +1,9 @@
-## EdgeFlow Pro 1.54
+## EdgeFlow Pro 1.59
 
 ### What's New
-- **3-Zone Split for Left & Right Edges:** Added a **3-Zone Split** toggle on **Right** and **Left** edges with 3-column **Top / Middle / Bottom** zone cards, a proportional `0%–100%` **Edge Track** bar, **Auto-Space**, and independent gestures + **independent Pie Menus** for every sub-zone.
-- **Keep Alive Notification & Memory Optimization:** Added a **Keep Alive Notification** toggle under **Global Settings → Behavior & Search** (silent foreground service protection against Low Memory Killer on heavy apps) plus automatic background icon cache trimming (`onTrimMemory`).
-- **Default Vector Icons + Optional 8-Bit Pack:** Clean vector system icons are now the default, with toggles under **Global Settings → Icon Style & Visuals** for **8-Bit System Icons** (Monochrome Cyan sprites + Stepped Pixel-Octagon tiles) and **8-Bit App Icons (Cyan Duotone)**.
-- **Collapsible Accordion Settings & High-Contrast UI:** All tabs (**Edges**, **Pie**, **Sliders**, **Global**) use collapsible accordion cards with summary pills and high-contrast switches, plus Pie arc remove confirmation and an interactive Pie editor that auto-expands **Arc Counts** on slice tap.
-- **One-Handed Pointer & Android 7.0+ Support:** Persistent pointer after clicks until timeout or outside-circle tap, **Cursor Spawn Offset** defaulting to left of thumb with live draggable preview, Android 7.0+ (`minSdk = 24`) compatibility, `ACTION_SCREEN_ON` wake receiver, and live version header (`EdgeFlow Pro 1.54`).
+- **Temporary Pie Disable (5s):** Added `Disable Pie (5s)` to the **Quick Actions** picker and a **Double-Tap Edge Disables Pie (5s)** toggle on the **Edges** tab, complete with a `"Pie disabled for 5s"` toast, live countdown HUD bar, and unit tests (`PieControllerTest`).
+- **Root-First Kill Foreground App:** Automatically uses `su -c "am force-stop <pkg>"` for an instant silent kill on rooted devices, falling back seamlessly to the automated App Info → Force Stop sequence on non-rooted devices.
+- **Resource & Memory Audit Optimizations:**
+  - Lazy-loads **App Search** icons only when opened and releases cached bitmaps/views via `onTrimMemory(TRIM_MEMORY_BACKGROUND)` (`PieMenuOverlay`, `AppSearchOverlay`, `FlowRecentsOverlay`).
+  - Debounced IME window IPC checks (`onAccessibilityEvent`) and deferred `SeekBar` JSON persistence to `onStopTrackingTouch` for zero-churn slider drags.
+  - Added ViewHolder recycling + icon caching in `AppSearchActivity` and cleared all Android API deprecation warnings.

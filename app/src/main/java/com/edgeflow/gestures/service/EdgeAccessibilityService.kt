@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.app.ActivityManager
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -34,6 +36,7 @@ import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
@@ -65,6 +68,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private lateinit var vibrator: Vibrator
     private lateinit var configRepository: ConfigRepository
     private lateinit var sliderHudOverlay: SliderHudOverlay
+    private lateinit var pieController: PieController
     private lateinit var pieMenuOverlay: PieMenuOverlay
     private lateinit var flowRecentsOverlay: FlowRecentsOverlay
     private lateinit var appSearchOverlay: AppSearchOverlay
@@ -112,6 +116,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private var activePieSide: EdgeSide = EdgeSide.RIGHT
     private var imeActive: Boolean = false
     private var isForegroundActive: Boolean = false
+    private val rootKillExecutor = Executors.newSingleThreadExecutor()
     private var imeTopPx: Int = -1
     private val imeBounds = Rect()
 
@@ -147,6 +152,14 @@ class EdgeAccessibilityService : AccessibilityService() {
 
         configRepository = ConfigRepository.getInstance(this)
         sliderHudOverlay = SliderHudOverlay(this, windowManager)
+        pieController = PieController(MainHandlerScheduler(handler)) { enabled, remainingSec ->
+            if (!enabled && remainingSec > 0) {
+                sliderHudOverlay.showNotice("Pie disabled • ${remainingSec}s", 1100L, ((remainingSec / 5f) * 100).roundToInt())
+            } else if (enabled) {
+                pieController.destroy()
+        sliderHudOverlay.hide()
+            }
+        }
         flowRecentsOverlay = FlowRecentsOverlay(this, windowManager)
         appSearchOverlay = AppSearchOverlay(this, windowManager)
         cursorOverlay = CursorOverlay(this, windowManager) { tx, ty, isLong ->
@@ -207,12 +220,13 @@ class EdgeAccessibilityService : AccessibilityService() {
             handleForceStopAutomation()
         }
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
-            type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-            type == AccessibilityEvent.TYPE_VIEW_FOCUSED
+            type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         ) {
-            updateImeBounds()
             handler.removeCallbacks(imeRecheckRunnable)
-            handler.postDelayed(imeRecheckRunnable, 140L)
+            handler.postDelayed(imeRecheckRunnable, 60L)
+        } else if (type == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
+            handler.removeCallbacks(imeRecheckRunnable)
+            handler.postDelayed(imeRecheckRunnable, 120L)
         }
     }
 
@@ -282,7 +296,17 @@ class EdgeAccessibilityService : AccessibilityService() {
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_BACKGROUND) {
+            pieMenuOverlay.trimMemory()
+            appSearchOverlay.trimMemory()
+            flowRecentsOverlay.trimMemory()
+        }
+    }
+
     override fun onInterrupt() {
+        rootKillExecutor.shutdownNow()
         syncForegroundState(false)
         removeAllOverlays()
     }
@@ -438,6 +462,14 @@ class EdgeAccessibilityService : AccessibilityService() {
                         onCursorCancel = {
                             cursorLongPressArmed = false
                             cursorOverlay.dismiss()
+                        },
+                        canOpenPie = { pieController.isEnabled() },
+                        onPieDoubleTapDisable = {
+                            if (currentConfig.pieDoubleTapDisableEnabled) {
+                                pieMenuOverlay.dismiss()
+                                pieController.disableTemporarily(PieController.DEFAULT_DISABLE_MS)
+                                Toast.makeText(this, "Pie disabled for 5s", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     )
                     triggerView.visibility = if (hideForKeyboard) View.GONE else View.VISIBLE
@@ -503,6 +535,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         val zone = currentConfig.zoneFor(side).effectiveZone(slot)
         val action = zone.gestures[gesture] ?: return
         if (action.type == ActionType.NONE) return
+        if (action.type == ActionType.OPEN_PIE_MENU && !pieController.isEnabled()) return
 
         if (zone.hapticEnabled) {
             vibrateHaptic()
@@ -573,10 +606,47 @@ class EdgeAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun tryRootKill(pkg: String): Boolean {
+        if (!PKG_REGEX.matches(pkg)) return false
+        return runCatching {
+            val proc = ProcessBuilder("su", "-c", "am force-stop $pkg")
+                .redirectErrorStream(true)
+                .start()
+            val finished = proc.waitFor(900L, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                proc.destroyForcibly()
+                false
+            } else {
+                proc.exitValue() == 0
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun launchForceStopSettingsFlow(targetPkg: String) {
+        pendingForceStopPkg = targetPkg
+        forceStopStage = 1
+        forceStopExpireAt = SystemClock.uptimeMillis() + 3500L
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$targetPkg")
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            forceStopStage = 0
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+    }
+
     private fun executeAction(side: EdgeSide, action: GestureAction, rawX: Float, rawY: Float) {
         when (action.type) {
             ActionType.NONE, ActionType.FOLDER -> Unit
             ActionType.POINTER -> activateCursorFromPie(side, rawX, rawY)
+            ActionType.DISABLE_PIE_5S -> {
+                pieMenuOverlay.dismiss()
+                pieController.disableTemporarily(PieController.DEFAULT_DISABLE_MS)
+                Toast.makeText(this, "Pie disabled for 5s", Toast.LENGTH_SHORT).show()
+            }
             ActionType.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
             ActionType.HOME -> performGlobalAction(GLOBAL_ACTION_HOME)
             ActionType.RECENTS -> {
@@ -634,18 +704,15 @@ class EdgeAccessibilityService : AccessibilityService() {
                     performGlobalAction(GLOBAL_ACTION_HOME)
                     return
                 }
-                pendingForceStopPkg = targetPkg
-                forceStopStage = 1
-                forceStopExpireAt = SystemClock.uptimeMillis() + 3500L
-                val intent = Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:$targetPkg")
-                ).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                }
-                runCatching { startActivity(intent) }.onFailure {
-                    forceStopStage = 0
-                    performGlobalAction(GLOBAL_ACTION_HOME)
+                rootKillExecutor.execute {
+                    val killedViaRoot = tryRootKill(targetPkg)
+                    handler.post {
+                        if (killedViaRoot) {
+                            if (lastForegroundPackage == targetPkg) lastForegroundPackage = null
+                        } else {
+                            launchForceStopSettingsFlow(targetPkg)
+                        }
+                    }
                 }
             }
             ActionType.APP_SEARCH -> {
@@ -662,6 +729,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                 runCatching { startActivity(intent) }
             }
             ActionType.OPEN_PIE_MENU -> {
+                if (!pieController.isEnabled()) return
                 activePieSide = side
                 val pieZone = currentConfig.zoneFor(side).effectiveZone(activePieSlot)
                 val (w, h) = getScreenSize()
@@ -786,6 +854,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private val PKG_REGEX = Regex("^[a-zA-Z0-9._]+$")
         @Volatile
         var instance: EdgeAccessibilityService? = null
             private set

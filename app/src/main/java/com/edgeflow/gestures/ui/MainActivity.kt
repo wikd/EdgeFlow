@@ -26,6 +26,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -85,7 +86,7 @@ class MainActivity : Activity() {
     private var selectedSubSlot = EdgeSlot.MIDDLE
     private val expandedGlobalSections = mutableSetOf<String>()
     private val appVersionName: String by lazy {
-        runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "1.54"
+        runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "1.59"
     }
 
     private lateinit var headerTitle: TextView
@@ -765,7 +766,7 @@ class MainActivity : Activity() {
                     if (fromUser) onChange(v)
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) = Unit
-                override fun onStopTrackingTouch(sb: SeekBar?) { onStop?.invoke() }
+                override fun onStopTrackingTouch(sb: SeekBar?) { repository.persistConfig(); onStop?.invoke() }
             })
         }
         parent.addView(seek)
@@ -840,6 +841,7 @@ class MainActivity : Activity() {
         ActionType.OPEN_PIE_MENU -> "◔"
         ActionType.FOLDER -> "📁"
         ActionType.POINTER -> "↖"
+        ActionType.DISABLE_PIE_5S -> "⏸"
         ActionType.LAUNCH_ACTIVITY -> "▤"
         ActionType.LAUNCH_SHORTCUT -> "★"
         ActionType.LAUNCH_APP -> "▶"
@@ -1066,6 +1068,9 @@ class MainActivity : Activity() {
             })
         }
         configCard.addView(bottomRow)
+        addSwitchRow(configCard, "Double-Tap Edge Disables Pie (5s)", cfg.pieDoubleTapDisableEnabled) { enabled ->
+            repository.updateConfig { it.copy(pieDoubleTapDisableEnabled = enabled) }
+        }
         body.addView(configCard)
 
         if (activeSubZone.gestures.values.any { it.type == ActionType.OPEN_PIE_MENU }) {
@@ -1095,7 +1100,7 @@ class MainActivity : Activity() {
             summary = "${activeSubZone.thicknessDp}dp · ${activeSubZone.lengthPercent}%"
         ) { zoneCard ->
             addSeekRow(zoneCard, "Thickness", 10, 48, activeSubZone.thicknessDp, " dp") { v ->
-                repository.updateConfig { c ->
+                repository.updateConfigInMemory { c ->
                     val z = c.zoneFor(selectedEdge)
                     val updated = z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(thicknessDp = v))
                     edgeTrack.updateZone(updated, activeSlot)
@@ -1103,7 +1108,7 @@ class MainActivity : Activity() {
                 }
             }
             addSeekRow(zoneCard, "Length", 15, 100, activeSubZone.lengthPercent, "%") { v ->
-                repository.updateConfig { c ->
+                repository.updateConfigInMemory { c ->
                     val z = c.zoneFor(selectedEdge)
                     val updated = z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(lengthPercent = v))
                     edgeTrack.updateZone(updated, activeSlot)
@@ -1111,7 +1116,7 @@ class MainActivity : Activity() {
                 }
             }
             addSeekRow(zoneCard, "Position", 0, 100, activeSubZone.offsetPercent, "%") { v ->
-                repository.updateConfig { c ->
+                repository.updateConfigInMemory { c ->
                     val z = c.zoneFor(selectedEdge)
                     val updated = z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(offsetPercent = v))
                     edgeTrack.updateZone(updated, activeSlot)
@@ -1119,7 +1124,7 @@ class MainActivity : Activity() {
                 }
             }
             addSeekRow(zoneCard, "Handle Opacity", 0, 75, (activeSubZone.indicatorOpacity * 100).roundToInt(), "%") { v ->
-                repository.updateConfig { c ->
+                repository.updateConfigInMemory { c ->
                     val z = c.zoneFor(selectedEdge)
                     val updated = z.withSubZone(activeSlot, z.subZoneFor(activeSlot).copy(indicatorOpacity = v / 100f))
                     edgeTrack.updateZone(updated, activeSlot)
@@ -1318,7 +1323,7 @@ class MainActivity : Activity() {
             summary = "$innerCountInit inner / $outerCountInit outer"
         ) { sizeCard ->
             addSeekRow(sizeCard, "Inner Arc Icons", 1, 10, innerCountInit, " icons", onStop = { renderTab() }) { newInner ->
-                repository.updateConfig { c ->
+                repository.updateConfigInMemory { c ->
                     val z = c.zoneFor(selectedEdge)
                     val sub = z.subZoneFor(activeSlot)
                     val curSlices = sub.pieSlices.ifEmpty { EdgeZoneConfig.defaultPieSlices() }
@@ -1330,7 +1335,7 @@ class MainActivity : Activity() {
                 }
             }
             addSeekRow(sizeCard, "Outer Arc Icons", 0, 12, outerCountInit, " icons", onStop = { renderTab() }) { newOuter ->
-                repository.updateConfig { c ->
+                repository.updateConfigInMemory { c ->
                     val z = c.zoneFor(selectedEdge)
                     val sub = z.subZoneFor(activeSlot)
                     val curSlices = sub.pieSlices.ifEmpty { EdgeZoneConfig.defaultPieSlices() }
@@ -1345,31 +1350,31 @@ class MainActivity : Activity() {
                 val scale = pct / 100f
                 val cur = repository.getConfig()
                 piePreview.updateAppearance(scale, cur.pieIconSizeScale, cur.pieArcSpread, cur.pieRingGapScale)
-                repository.updateConfig { it.copy(pieScale = scale) }
+                repository.updateConfigInMemory { it.copy(pieScale = scale) }
             }
             addSeekRow(sizeCard, "Icon Size", 60, 140, (cfg.pieIconSizeScale * 100).roundToInt(), "%") { pct ->
                 val iconScale = pct / 100f
                 val cur = repository.getConfig()
                 piePreview.updateAppearance(cur.pieScale, iconScale, cur.pieArcSpread, cur.pieRingGapScale)
-                repository.updateConfig { it.copy(pieIconSizeScale = iconScale) }
+                repository.updateConfigInMemory { it.copy(pieIconSizeScale = iconScale) }
             }
             addSeekRow(sizeCard, "Icon Closeness in Arc", 45, 125, (cfg.pieArcSpread * 100).roundToInt(), "%") { pct ->
                 val spread = pct / 100f
                 val cur = repository.getConfig()
                 piePreview.updateAppearance(cur.pieScale, cur.pieIconSizeScale, spread, cur.pieRingGapScale)
-                repository.updateConfig { it.copy(pieArcSpread = spread) }
+                repository.updateConfigInMemory { it.copy(pieArcSpread = spread) }
             }
             addSeekRow(sizeCard, "Arc-to-Arc Distance", 50, 160, (cfg.pieRingGapScale * 100).roundToInt(), "%") { pct ->
                 val gap = pct / 100f
                 val cur = repository.getConfig()
                 piePreview.updateAppearance(cur.pieScale, cur.pieIconSizeScale, cur.pieArcSpread, gap)
-                repository.updateConfig { it.copy(pieRingGapScale = gap) }
+                repository.updateConfigInMemory { it.copy(pieRingGapScale = gap) }
             }
             addSeekRow(sizeCard, "Icon Touch Padding", 0, 20, cfg.pieTouchPaddingDp, " dp") { pad ->
-                repository.updateConfig { it.copy(pieTouchPaddingDp = pad) }
+                repository.updateConfigInMemory { it.copy(pieTouchPaddingDp = pad) }
             }
             addSeekRow(sizeCard, "Folder Open Delay", 50, 600, cfg.folderOpenDelayMs, " ms") { delayMs ->
-                repository.updateConfig { it.copy(folderOpenDelayMs = delayMs) }
+                repository.updateConfigInMemory { it.copy(folderOpenDelayMs = delayMs) }
             }
             addSwitchRow(sizeCard, "Show Hover Label Pill", cfg.pieShowLabels) { show ->
                 repository.updateConfig { it.copy(pieShowLabels = show) }
@@ -1615,7 +1620,7 @@ class MainActivity : Activity() {
             summary = "${(cfg.sliderSensitivity * 100).roundToInt()}%"
         ) { sensCard ->
             addSeekRow(sensCard, "Sensitivity", 50, 200, (cfg.sliderSensitivity * 100).roundToInt(), "%") { v ->
-                repository.updateConfig { it.copy(sliderSensitivity = v / 100f) }
+                repository.updateConfigInMemory { it.copy(sliderSensitivity = v / 100f) }
             }
         })
     }
@@ -1721,10 +1726,10 @@ class MainActivity : Activity() {
                 repository.updateConfig { it.copy(keepAliveNotification = keepAlive) }
             }
             addSeekRow(c, "Swipe Distance Threshold", 16, 64, cfg.swipeThresholdDp, " dp") { v ->
-                repository.updateConfig { it.copy(swipeThresholdDp = v) }
+                repository.updateConfigInMemory { it.copy(swipeThresholdDp = v) }
             }
             addSeekRow(c, "Long Press Delay", 200, 700, cfg.longPressMs, " ms") { v ->
-                repository.updateConfig { it.copy(longPressMs = v) }
+                repository.updateConfigInMemory { it.copy(longPressMs = v) }
             }
         })
 
@@ -1759,16 +1764,16 @@ class MainActivity : Activity() {
             }
             c.addView(modeRow)
             addSeekRow(c, "Circle Timer", 10, 80, cfg.cursorTimeoutMs / 100, "00 ms") { tenths ->
-                repository.updateConfig { it.copy(cursorTimeoutMs = tenths * 100) }
+                repository.updateConfigInMemory { it.copy(cursorTimeoutMs = tenths * 100) }
             }
             addSeekRow(c, "Cursor Size", 65, 180, (cfg.cursorSizeScale * 100).roundToInt(), "%") { pct ->
-                repository.updateConfig { it.copy(cursorSizeScale = pct / 100f) }
+                repository.updateConfigInMemory { it.copy(cursorSizeScale = pct / 100f) }
             }
             addSeekRow(c, "Cursor Opacity", 30, 100, (cfg.cursorOpacity * 100).roundToInt(), "%") { pct ->
-                repository.updateConfig { it.copy(cursorOpacity = pct / 100f) }
+                repository.updateConfigInMemory { it.copy(cursorOpacity = pct / 100f) }
             }
             addSeekRow(c, "Cursor Speed", 10, 45, (cfg.cursorSpeed * 10).roundToInt(), "x/10") { v ->
-                repository.updateConfig { it.copy(cursorSpeed = v / 10f) }
+                repository.updateConfigInMemory { it.copy(cursorSpeed = v / 10f) }
             }
         })
 
@@ -2772,12 +2777,12 @@ class MainActivity : Activity() {
         private val textWhite = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
-            textSize = 10.5f * resources.displayMetrics.scaledDensity
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10.5f, resources.displayMetrics)
         }
         private val textDark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             textAlign = Paint.Align.CENTER
-            textSize = 10.5f * resources.displayMetrics.scaledDensity
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10.5f, resources.displayMetrics)
             isFakeBoldText = true
         }
         private val rect = RectF()

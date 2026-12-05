@@ -49,6 +49,7 @@ enum class ActionType(val displayName: String) {
     OPEN_PIE_MENU("Open Pie Menu"),
     FOLDER("Folder"),
     POINTER("One-Handed Pointer"),
+    DISABLE_PIE_5S("Disable Pie (5s)"),
     LAUNCH_APP("Launch App"),
     LAUNCH_ACTIVITY("Launch Activity"),
     LAUNCH_SHORTCUT("App Shortcut")
@@ -105,6 +106,7 @@ data class PieSliceItem(
             ActionType.OPEN_EDGEFLOW -> "EdgeFlow"
             ActionType.FOLDER -> action.appLabel?.takeIf { it.isNotBlank() } ?: "Folder"
             ActionType.POINTER -> "Pointer"
+            ActionType.DISABLE_PIE_5S -> "Pie Off 5s"
             ActionType.QUICK_SETTINGS -> "Settings"
             ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
             ActionType.TAKE_SCREENSHOT -> "Screenshot"
@@ -328,6 +330,7 @@ data class AppConfig(
     val fuzzyAppSearch: Boolean = true,
     val flowRecentsEnabled: Boolean = false,
     val keepAliveNotification: Boolean = false,
+    val pieDoubleTapDisableEnabled: Boolean = true,
     val swipeThresholdDp: Int = 24,
     val longPressMs: Int = 300,
     val sliderSensitivity: Float = 1.0f

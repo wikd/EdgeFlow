@@ -196,6 +196,10 @@ class AppSearchActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
 
+    private val iconCache = mutableMapOf<String, android.graphics.drawable.Drawable?>()
+
+    private class RowHolder(val iconView: ImageView, val labelView: TextView)
+
     private inner class AppAdapter : BaseAdapter() {
         override fun getCount(): Int = filteredApps.size
         override fun getItem(position: Int): Any = filteredApps[position]
@@ -203,29 +207,45 @@ class AppSearchActivity : Activity() {
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val app = filteredApps[position]
-            val row = LinearLayout(this@AppSearchActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1A202C"))
-                    cornerRadius = dp(14).toFloat()
-                }
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                setOnClickListener { launchApp(app) }
-            }
-            val icon = runCatching { packageManager.getApplicationIcon(app.packageName) }.getOrNull()
-            if (icon != null) {
-                row.addView(ImageView(this@AppSearchActivity).apply {
-                    setImageDrawable(icon)
+            val row: LinearLayout
+            val holder: RowHolder
+            if (convertView is LinearLayout && convertView.tag is RowHolder) {
+                row = convertView
+                holder = convertView.tag as RowHolder
+            } else {
+                val iv = ImageView(this@AppSearchActivity).apply {
                     layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(12) }
-                })
+                }
+                val tv = TextView(this@AppSearchActivity).apply {
+                    textSize = 14.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                }
+                row = LinearLayout(this@AppSearchActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#1A202C"))
+                        cornerRadius = dp(14).toFloat()
+                    }
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    addView(iv)
+                    addView(tv)
+                    tag = RowHolder(iv, tv)
+                }
+                holder = row.tag as RowHolder
             }
-            row.addView(TextView(this@AppSearchActivity).apply {
-                text = app.label
-                textSize = 14.5f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-            })
+            val icon = iconCache.getOrPut(app.packageName) {
+                runCatching { packageManager.getApplicationIcon(app.packageName) }.getOrNull()
+            }
+            if (icon != null) {
+                holder.iconView.visibility = View.VISIBLE
+                holder.iconView.setImageDrawable(icon)
+            } else {
+                holder.iconView.visibility = View.GONE
+            }
+            holder.labelView.text = app.label
+            row.setOnClickListener { launchApp(app) }
             return row
         }
     }

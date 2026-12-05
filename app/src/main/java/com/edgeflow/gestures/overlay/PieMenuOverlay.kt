@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -125,6 +126,12 @@ class PieMenuOverlay(
             pieView?.cancelTimers()
             pieView?.visibility = View.GONE
             isShowing = false
+        }
+    }
+
+    fun trimMemory() {
+        if (!isShowing) {
+            pieView?.recycleCache()
         }
     }
 
@@ -245,7 +252,7 @@ class PieMenuOverlay(
         private val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
-            textSize = 13f * resources.displayMetrics.scaledDensity
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, resources.displayMetrics)
             isFakeBoldText = true
         }
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -440,6 +447,7 @@ class PieMenuOverlay(
         fun recycleCache() {
             cachedBitmap?.recycle()
             cachedBitmap = null
+            cacheKey = ""
         }
 
         fun lastPointerX(): Float = pointerX
@@ -1101,6 +1109,20 @@ class PieMenuOverlay(
                     "..oo..o##o..",
                     ".......oo..."
                 )
+                ActionType.DISABLE_PIE_5S -> arrayOf(
+                    "............",
+                    "..ooo..ooo..",
+                    ".o*#o..o*#o.",
+                    ".o*#o..o*#o.",
+                    ".o*#o..o*#o.",
+                    ".o*#o..o*#o.",
+                    ".o*#o..o*#o.",
+                    ".o*#o..o*#o.",
+                    ".o##o..o##o.",
+                    "..ooo..ooo..",
+                    "............",
+                    "............"
+                )
                 ActionType.OPEN_PIE_MENU -> arrayOf(
                     "....oooo....",
                     "..oo****oo..",
@@ -1328,6 +1350,10 @@ class PieMenuOverlay(
                     iconPath.lineTo(cx + r * 0.55f, cy + r * 0.05f)
                     iconPath.close()
                     canvas.drawPath(iconPath, iconPaint)
+                }
+                ActionType.DISABLE_PIE_5S -> {
+                    canvas.drawLine(cx - r * 0.28f, cy - r * 0.55f, cx - r * 0.28f, cy + r * 0.55f, iconPaint)
+                    canvas.drawLine(cx + r * 0.28f, cy - r * 0.55f, cx + r * 0.28f, cy + r * 0.55f, iconPaint)
                 }
                 ActionType.OPEN_PIE_MENU -> {
                     canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
