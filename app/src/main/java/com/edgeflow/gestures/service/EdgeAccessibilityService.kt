@@ -67,12 +67,45 @@ class EdgeAccessibilityService : AccessibilityService() {
     private lateinit var cameraManager: CameraManager
     private lateinit var vibrator: Vibrator
     private lateinit var configRepository: ConfigRepository
-    private lateinit var sliderHudOverlay: SliderHudOverlay
     private lateinit var pieController: PieController
-    private lateinit var pieMenuOverlay: PieMenuOverlay
-    private lateinit var flowRecentsOverlay: FlowRecentsOverlay
-    private lateinit var appSearchOverlay: AppSearchOverlay
-    private lateinit var cursorOverlay: CursorOverlay
+    private val sliderHudOverlayLazy = lazy(LazyThreadSafetyMode.NONE) { SliderHudOverlay(this, windowManager) }
+    private val sliderHudOverlay: SliderHudOverlay by sliderHudOverlayLazy
+    private val flowRecentsOverlayLazy = lazy(LazyThreadSafetyMode.NONE) { FlowRecentsOverlay(this, windowManager) }
+    private val flowRecentsOverlay: FlowRecentsOverlay by flowRecentsOverlayLazy
+    private val appSearchOverlayLazy = lazy(LazyThreadSafetyMode.NONE) { AppSearchOverlay(this, windowManager) }
+    private val appSearchOverlay: AppSearchOverlay by appSearchOverlayLazy
+    private val cursorOverlayLazy = lazy(LazyThreadSafetyMode.NONE) {
+        CursorOverlay(this, windowManager) { tx, ty, isLong ->
+            handler.postDelayed({ dispatchCursorTap(tx, ty, isLong) }, 36L)
+        }
+    }
+    private val cursorOverlay: CursorOverlay by cursorOverlayLazy
+    private val pieMenuOverlayLazy = lazy(LazyThreadSafetyMode.NONE) {
+        PieMenuOverlay(
+            context = this,
+            windowManager = windowManager,
+            onActionSelected = { action, slotIdx, rx, ry ->
+                if (currentConfig.zoneFor(activePieSide).hapticEnabled) {
+                    vibrateHaptic()
+                }
+                if ((action.type == ActionType.NONE || action.type == ActionType.FOLDER) && slotIdx >= 0) {
+                    val intent = Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        putExtra("open_pie_edge", activePieSide.name)
+                        putExtra("open_pie_slot", activePieSlot.name)
+                        putExtra("edit_pie_index", slotIdx)
+                    }
+                    runCatching { startActivity(intent) }
+                } else {
+                    executeAction(activePieSide, action, rx, ry)
+                }
+            },
+            onPointerActivated = { rx, ry ->
+                activateCursorFromPie(activePieSide, rx, ry)
+            }
+        )
+    }
+    private val pieMenuOverlay: PieMenuOverlay by pieMenuOverlayLazy
     private var cursorLongPressArmed = false
 
     private val hapticEffectObj: Any? by lazy {
@@ -116,7 +149,8 @@ class EdgeAccessibilityService : AccessibilityService() {
     private var activePieSide: EdgeSide = EdgeSide.RIGHT
     private var imeActive: Boolean = false
     private var isForegroundActive: Boolean = false
-    private val rootKillExecutor = Executors.newSingleThreadExecutor()
+    private val rootKillExecutorLazy = lazy(LazyThreadSafetyMode.NONE) { Executors.newSingleThreadExecutor() }
+    private val rootKillExecutor by rootKillExecutorLazy
     private var imeTopPx: Int = -1
     private val imeBounds = Rect()
 
@@ -151,43 +185,13 @@ class EdgeAccessibilityService : AccessibilityService() {
         }.getOrNull()
 
         configRepository = ConfigRepository.getInstance(this)
-        sliderHudOverlay = SliderHudOverlay(this, windowManager)
         pieController = PieController(MainHandlerScheduler(handler)) { enabled, remainingSec ->
             if (!enabled && remainingSec > 0) {
                 sliderHudOverlay.showNotice("Pie disabled • ${remainingSec}s", 1100L, ((remainingSec / 5f) * 100).roundToInt())
-            } else if (enabled) {
-                pieController.destroy()
-        sliderHudOverlay.hide()
+            } else if (enabled && sliderHudOverlayLazy.isInitialized()) {
+                sliderHudOverlay.hide()
             }
         }
-        flowRecentsOverlay = FlowRecentsOverlay(this, windowManager)
-        appSearchOverlay = AppSearchOverlay(this, windowManager)
-        cursorOverlay = CursorOverlay(this, windowManager) { tx, ty, isLong ->
-            handler.postDelayed({ dispatchCursorTap(tx, ty, isLong) }, 36L)
-        }
-        pieMenuOverlay = PieMenuOverlay(
-            context = this,
-            windowManager = windowManager,
-            onActionSelected = { action, slotIdx, rx, ry ->
-            if (currentConfig.zoneFor(activePieSide).hapticEnabled) {
-                vibrateHaptic()
-            }
-            if ((action.type == ActionType.NONE || action.type == ActionType.FOLDER) && slotIdx >= 0) {
-                val intent = Intent(this, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    putExtra("open_pie_edge", activePieSide.name)
-                    putExtra("open_pie_slot", activePieSlot.name)
-                    putExtra("edit_pie_index", slotIdx)
-                }
-                runCatching { startActivity(intent) }
-            } else {
-                executeAction(activePieSide, action, rx, ry)
-            }
-        },
-            onPointerActivated = { rx, ry ->
-                activateCursorFromPie(activePieSide, rx, ry)
-            }
-        )
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -289,7 +293,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         if (nextActive != imeActive || nextImeTop != imeTopPx) {
             imeActive = nextActive
             imeTopPx = nextImeTop
-            if (imeActive) {
+            if (imeActive && pieMenuOverlayLazy.isInitialized()) {
                 pieMenuOverlay.dismiss()
             }
             syncOverlays(currentConfig)
@@ -299,14 +303,14 @@ class EdgeAccessibilityService : AccessibilityService() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_BACKGROUND) {
-            pieMenuOverlay.trimMemory()
-            appSearchOverlay.trimMemory()
-            flowRecentsOverlay.trimMemory()
+            if (pieMenuOverlayLazy.isInitialized()) pieMenuOverlay.trimMemory()
+            if (appSearchOverlayLazy.isInitialized()) appSearchOverlay.trimMemory()
+            if (flowRecentsOverlayLazy.isInitialized()) flowRecentsOverlay.trimMemory()
         }
     }
 
     override fun onInterrupt() {
-        rootKillExecutor.shutdownNow()
+        if (rootKillExecutorLazy.isInitialized()) rootKillExecutor.shutdownNow()
         syncForegroundState(false)
         removeAllOverlays()
     }
@@ -320,12 +324,15 @@ class EdgeAccessibilityService : AccessibilityService() {
             screenReceiverRegistered = false
         }
         configRepository.removeListener(configListener)
+        if (rootKillExecutorLazy.isInitialized()) rootKillExecutor.shutdownNow()
+        syncForegroundState(false)
         removeAllOverlays()
-        sliderHudOverlay.hide()
-        pieMenuOverlay.destroy()
-        flowRecentsOverlay.destroy()
-        appSearchOverlay.destroy()
-        cursorOverlay.destroy()
+        pieController.destroy()
+        if (sliderHudOverlayLazy.isInitialized()) sliderHudOverlay.hide()
+        if (pieMenuOverlayLazy.isInitialized()) pieMenuOverlay.destroy()
+        if (flowRecentsOverlayLazy.isInitialized()) flowRecentsOverlay.destroy()
+        if (appSearchOverlayLazy.isInitialized()) appSearchOverlay.destroy()
+        if (cursorOverlayLazy.isInitialized()) cursorOverlay.destroy()
     }
 
     private fun syncForegroundState(enable: Boolean) {
@@ -521,8 +528,7 @@ class EdgeAccessibilityService : AccessibilityService() {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             this.gravity = gravity

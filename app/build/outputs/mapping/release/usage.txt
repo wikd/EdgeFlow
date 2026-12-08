@@ -1829,6 +1829,13 @@ com.edgeflow.gestures.overlay.PieMenuOverlay:
     public static synthetic void show$default(com.edgeflow.gestures.overlay.PieMenuOverlay,com.edgeflow.gestures.model.EdgeSide,java.util.List,int,float,float,float,float,int,int,boolean,boolean,boolean,float,float,int,int,int,java.lang.Object)
 com.edgeflow.gestures.overlay.SliderHudOverlay:
     public static synthetic void showNotice$default(com.edgeflow.gestures.overlay.SliderHudOverlay,java.lang.String,long,int,int,java.lang.Object)
+com.edgeflow.gestures.service.EdgeAccessibilityService:
+    private static java.lang.Object getAppSearchOverlay$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService)
+    private static java.lang.Object getCursorOverlay$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService)
+    private static java.lang.Object getFlowRecentsOverlay$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService)
+    private static java.lang.Object getPieMenuOverlay$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService)
+    private static java.lang.Object getRootKillExecutor$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService)
+    private static java.lang.Object getSliderHudOverlay$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService)
 com.edgeflow.gestures.service.MainHandlerScheduler:
     public void <init>()
     public synthetic void <init>(android.os.Handler,int,kotlin.jvm.internal.DefaultConstructorMarker)
@@ -1866,6 +1873,14 @@ com.edgeflow.gestures.ui.MainActivity$PickerRowItem$Header:
     public final java.lang.String component1()
     public final com.edgeflow.gestures.ui.MainActivity$PickerRowItem$Header copy(java.lang.String)
     public static synthetic com.edgeflow.gestures.ui.MainActivity$PickerRowItem$Header copy$default(com.edgeflow.gestures.ui.MainActivity$PickerRowItem$Header,java.lang.String,int,java.lang.Object)
+com.edgeflow.gestures.ui.MainActivity$showSettingsSearchDialog$SearchItem:
+    public final java.lang.String component1()
+    public final java.lang.String component2()
+    public final int component3()
+    public final java.lang.String component4()
+    public final java.lang.String component5()
+    public final com.edgeflow.gestures.ui.MainActivity$showSettingsSearchDialog$SearchItem copy(java.lang.String,java.lang.String,int,java.lang.String,java.lang.String)
+    public static synthetic com.edgeflow.gestures.ui.MainActivity$showSettingsSearchDialog$SearchItem copy$default(com.edgeflow.gestures.ui.MainActivity$showSettingsSearchDialog$SearchItem,java.lang.String,java.lang.String,int,java.lang.String,java.lang.String,int,java.lang.Object)
 com.edgeflow.gestures.ui.MainActivity:
     static synthetic android.view.View buildPiePillRow$default(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.PieSliceItem,int,int,com.edgeflow.gestures.model.EdgeSlot,int,java.lang.Object)
     static synthetic void showConfirmRemovePieSliceDialog$default(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.PieSliceItem,com.edgeflow.gestures.model.EdgeSlot,int,java.lang.Object)
@@ -1914,20 +1929,17 @@ kotlin.KotlinVersion$Companion
 kotlin.KotlinVersion
 kotlin.KotlinVersionCurrentValue
 kotlin.LateinitKt
-kotlin.Lazy:
-    public abstract boolean isInitialized()
 kotlin.LazyKt:
     private void <init>()
-kotlin.LazyKt__LazyJVMKt$WhenMappings
 kotlin.LazyKt__LazyJVMKt:
     public void <init>()
     public static final kotlin.Lazy lazy(java.lang.Object,kotlin.jvm.functions.Function0)
-    public static final kotlin.Lazy lazy(kotlin.LazyThreadSafetyMode,kotlin.jvm.functions.Function0)
 kotlin.LazyKt__LazyKt:
     public void <init>()
     private static final java.lang.Object getValue(kotlin.Lazy,java.lang.Object,kotlin.reflect.KProperty)
     public static final kotlin.Lazy lazyOf(java.lang.Object)
-kotlin.LazyThreadSafetyMode
+kotlin.LazyThreadSafetyMode:
+    public static kotlin.enums.EnumEntries getEntries()
 kotlin.Metadata$DefaultImpls
 kotlin.Metadata
 kotlin.NoWhenBranchMatchedException:
@@ -1977,8 +1989,8 @@ kotlin.ResultKt:
     private static final java.lang.Object recoverCatching(java.lang.Object,kotlin.jvm.functions.Function1)
     private static final java.lang.Object runCatching(java.lang.Object,kotlin.jvm.functions.Function1)
     private static final java.lang.Object runCatching(kotlin.jvm.functions.Function0)
-kotlin.SafePublicationLazyImpl$Companion
-kotlin.SafePublicationLazyImpl
+kotlin.SafePublicationLazyImpl:
+    private final java.lang.Object writeReplace()
 kotlin.SinceKotlin
 kotlin.StandardKt
 kotlin.StandardKt__StandardKt
@@ -2027,7 +2039,8 @@ kotlin.UninitializedPropertyAccessException:
     public void <init>()
     public void <init>(java.lang.String,java.lang.Throwable)
     public void <init>(java.lang.Throwable)
-kotlin.UnsafeLazyImpl
+kotlin.UnsafeLazyImpl:
+    private final java.lang.Object writeReplace()
 kotlin.UnsafeVariance
 kotlin.UnsignedKt
 kotlin.WasExperimental
@@ -5289,6 +5302,7 @@ kotlin.jvm.internal.ShortCompanionObject
 kotlin.jvm.internal.ShortSpreadBuilder
 kotlin.jvm.internal.SourceDebugExtension
 kotlin.jvm.internal.SpreadBuilder
+kotlin.jvm.internal.StringCompanionObject
 kotlin.jvm.internal.TypeIntrinsics:
     public void <init>()
     public static java.util.Collection asMutableCollection(java.lang.Object)
@@ -8030,12 +8044,13 @@ com.edgeflow.gestures.overlay.FlowRecentsOverlay:
     public static void show()
     public static final boolean show$lambda$9$lambda$8()
     public static void trimMemory()
+com.edgeflow.gestures.overlay.PieMenuOverlay$Companion
 com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView$WhenMappings
 com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView:
     public static void bind()
     public static void drawFolderColumn()
     public static void drawPixelSprite()
-    public final void drawVectorActionIcon(android.graphics.Canvas,com.edgeflow.gestures.model.ActionType,float,float,float,java.lang.String)
+    public static void drawVectorActionIcon()
     public final int getSelectedIndex()
     public static float lastPointerX()
     public static float lastPointerY()
@@ -8043,6 +8058,35 @@ com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView:
     public static void rebuildBitmapCache()
     public final void recycleCache()
 com.edgeflow.gestures.overlay.PieMenuOverlay:
+    public static final com.edgeflow.gestures.overlay.PieMenuOverlay$Companion Companion
+    public static final synthetic java.lang.String[] access$getSPRITE_BACK$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_BLUETOOTH$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_DEFAULT$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_EDGEFLOW$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_FLASHLIGHT$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_FOLDER_CHAT$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_FOLDER_DEFAULT$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_FOLDER_GRID$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_FOLDER_MEDIA$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_FOLDER_STAR$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_FOLDER_TOOLS$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_HOME$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_KEYBOARD$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_KILL$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_LOCK$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_NOTIFICATIONS$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_PAUSE$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_PIE$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_POINTER$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_POWER$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_PREV_APP$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_QUICK_SETTINGS$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_RECENTS$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_SCREENSHOT$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_SEARCH$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_SPLIT$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_VOLUME$cp()
+    public static final synthetic java.lang.String[] access$getSPRITE_WIFI$cp()
     public static void destroy()
     public static void releasePointer()
     public static void show()
@@ -8062,19 +8106,23 @@ com.edgeflow.gestures.service.EdgeAccessibilityService:
     public android.app.ActivityManager activityManager
     public boolean cursorLongPressArmed
     public java.lang.String pendingForceStopPkg
-    public static synthetic kotlin.Unit $r8$lambda$4bLq83rDIkiwk9lmG6W-zrQgDZE()
+    public static synthetic kotlin.Unit $r8$lambda$qVGV5K6v-w800P39zQmbPRgs1OE()
     public static android.view.WindowManager$LayoutParams buildLayoutParams()
     public static void dispatchCursorTap()
+    public final com.edgeflow.gestures.overlay.AppSearchOverlay getAppSearchOverlay()
+    public final com.edgeflow.gestures.overlay.FlowRecentsOverlay getFlowRecentsOverlay()
     public static java.lang.Object getHapticEffectObj()
+    public final java.util.concurrent.ExecutorService getRootKillExecutor()
     public static void handleEdgeSlide()
     public static void handleForceStopAutomation()
     public static void handleGesture()
     public static void launchForceStopSettingsFlow()
-    public static final kotlin.Unit syncOverlays$lambda$50$lambda$43()
+    public static final kotlin.Unit syncOverlays$lambda$56$lambda$49()
     public static boolean tryRootKill()
 com.edgeflow.gestures.service.MainHandlerScheduler:
     public static long nowMs()
     public final void postDelayed(long,java.lang.Runnable)
+    public final void removeCallbacks(java.lang.Runnable)
 com.edgeflow.gestures.service.PieController$Companion
 com.edgeflow.gestures.service.PieController:
     public static final com.edgeflow.gestures.service.PieController$Companion Companion
@@ -8093,7 +8141,7 @@ com.edgeflow.gestures.ui.AppSearchActivity:
     public static int fuzzyScore()
     public final void launchApp(com.edgeflow.gestures.ui.AppSearchActivity$AppEntry)
     public static void loadAppsAsync()
-com.edgeflow.gestures.ui.MainActivity$$InternalSyntheticLambda$3$4a79b33d2f566400b3cc3587a7fd5fcbaa89255be401acebd25fc97e047d1b1e$0
+com.edgeflow.gestures.ui.MainActivity$$InternalSyntheticLambda$3$16b421e35434557fd159abc0323b6150852fcd596933756e1ca18b43b5a0832f$0
 com.edgeflow.gestures.ui.MainActivity$CursorOffsetPreviewView:
     public static float previewScale()
     public static void setOffsetDp()
@@ -8121,34 +8169,49 @@ com.edgeflow.gestures.ui.MainActivity$showActivityAppPickerDialog$1:
     public static com.edgeflow.gestures.ui.MainActivity$InstalledApp getItem()
 com.edgeflow.gestures.ui.MainActivity$showExportedActivitiesDialog$1:
     public static android.content.pm.ActivityInfo getItem()
+com.edgeflow.gestures.ui.MainActivity$showSettingsSearchDialog$SearchItem:
+    public static java.lang.String getKeywords()
+    public static java.lang.String getLocation()
+    public static java.lang.String getSectionKey()
+    public static int getTab()
+    public static java.lang.String getTitle()
 com.edgeflow.gestures.ui.MainActivity$showShortcutPickerDialog$1$$InternalSyntheticLambda$5$a1629be73a723fda32e7cc4dcd66f1ea9d05ad15ea099a5d5e927ad8fbce5920$0:
     public final synthetic android.widget.LinearLayout f$5
 com.edgeflow.gestures.ui.MainActivity$showShortcutPickerDialog$1:
     public static android.content.pm.ResolveInfo getItem()
 com.edgeflow.gestures.ui.MainActivity:
-    public static synthetic void addSeekRow$default(com.edgeflow.gestures.ui.MainActivity,android.widget.LinearLayout,java.lang.String,int,int,int,java.lang.String,kotlin.jvm.functions.Function1)
+    public static void addSeekRow()
+    public static void addSwitchRow()
     public static void buildEdgesTab()
-    public static void buildGlobalTab()
     public static void buildPieTab()
+    public static void buildPointerTab()
     public static void buildRootLayout()
-    public static void buildSlidersTab()
+    public static void buildSettingsTab()
     public static java.lang.String getAppVersionName()
     public static void populateCursorOffsetContent()
     public static synthetic void populateCursorOffsetContent$applyOffset$default(kotlin.jvm.internal.Ref$IntRef,kotlin.jvm.internal.Ref$IntRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,com.edgeflow.gestures.ui.MainActivity,java.util.ArrayList,int,int,boolean)
     public final void preloadAppsAsync()
-    public static synthetic android.graphics.drawable.GradientDrawable roundedBg$default(com.edgeflow.gestures.ui.MainActivity,int)
+    public static synthetic android.graphics.drawable.GradientDrawable roundedBg$default(com.edgeflow.gestures.ui.MainActivity,int,int)
     public static void showConfirmRemovePieSliceDialog()
+    public static void showConfirmResetDialog()
     public static void showExportedActivitiesDialog()
     public static void showRenameDialog()
+    public static void showSettingsSearchDialog()
     public static void showVolumePickerDialog()
 com.google.common.util.concurrent.ListenableFuture
 kotlin.ExceptionsKt
 kotlin.ExceptionsKt__ExceptionsKt
 kotlin.Function
-kotlin.Lazy
 kotlin.LazyKt
-kotlin.LazyKt__LazyJVMKt
+kotlin.LazyKt__LazyJVMKt$WhenMappings
+kotlin.LazyKt__LazyJVMKt:
+    public static kotlin.SynchronizedLazyImpl lazy(kotlin.jvm.functions.Function0)
 kotlin.LazyKt__LazyKt
+kotlin.LazyThreadSafetyMode:
+    public static final synthetic kotlin.enums.EnumEntries $ENTRIES
+    public static final enum kotlin.LazyThreadSafetyMode NONE
+    public static final enum kotlin.LazyThreadSafetyMode PUBLICATION
+    public static final enum kotlin.LazyThreadSafetyMode SYNCHRONIZED
 kotlin.Pair:
     public static java.lang.Object component1()
     public static java.lang.Object component2()
@@ -8157,8 +8220,9 @@ kotlin.Pair:
 kotlin.Result$Companion
 kotlin.Result
 kotlin.ResultKt
-kotlin.SynchronizedLazyImpl:
-    public static boolean isInitialized()
+kotlin.SafePublicationLazyImpl$$InternalSyntheticBackportWithForwarding$2$c8bcab98836025e86a32ae434ea49a122413c117ff16708b4fda560764723aa2$0
+kotlin.SafePublicationLazyImpl$Companion
+kotlin.SafePublicationLazyImpl
 kotlin.Triple:
     public static java.lang.Object component1()
     public static java.lang.Object component2()
@@ -8209,7 +8273,6 @@ kotlin.collections.CollectionsKt__CollectionsJVMKt:
     public static final void terminateCollectionToArray(int,java.lang.Object[])
 kotlin.collections.CollectionsKt__CollectionsKt:
     public static java.util.List emptyList()
-    public static final java.util.List optimizeReadOnlyList(java.util.List)
 kotlin.collections.CollectionsKt___CollectionsKt
 kotlin.collections.EmptyIterator:
     public static java.lang.Void next()
@@ -8316,7 +8379,6 @@ kotlin.jvm.internal.FunctionBase
 kotlin.jvm.internal.Lambda
 kotlin.jvm.internal.Reflection
 kotlin.jvm.internal.ReflectionFactory
-kotlin.jvm.internal.StringCompanionObject
 kotlin.jvm.internal.TypeIntrinsics
 kotlin.math.MathKt__MathJVMKt
 kotlin.ranges.IntProgression$Companion

@@ -206,7 +206,7 @@ class CursorOverlay(
                     countdownActive = false
                     onDismissRequested()
                 } else {
-                    handler.postDelayed(this, 24L)
+                    handler.postDelayed(this, 50L)
                 }
             }
         }

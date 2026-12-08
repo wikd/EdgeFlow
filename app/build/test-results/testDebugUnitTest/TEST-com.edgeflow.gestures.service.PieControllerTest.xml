@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.edgeflow.gestures.service.PieControllerTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-05T16:46:33" hostname="Deathstar" time="0.023">
+<testsuite name="com.edgeflow.gestures.service.PieControllerTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-08T00:05:28" hostname="Deathstar" time="0.023">
   <properties/>
-  <testcase name="destroy_cancelsPendingTimer" classname="com.edgeflow.gestures.service.PieControllerTest" time="0.015"/>
-  <testcase name="disableTemporarily_blocksAndAutoReenablesAfter5Seconds" classname="com.edgeflow.gestures.service.PieControllerTest" time="0.006"/>
-  <testcase name="repeatedDoubleTap_resetsFiveSecondTimer" classname="com.edgeflow.gestures.service.PieControllerTest" time="0.0"/>
+  <testcase name="destroy_cancelsPendingTimer" classname="com.edgeflow.gestures.service.PieControllerTest" time="0.017"/>
+  <testcase name="disableTemporarily_blocksAndAutoReenablesAfter5Seconds" classname="com.edgeflow.gestures.service.PieControllerTest" time="0.005"/>
+  <testcase name="repeatedDoubleTap_resetsFiveSecondTimer" classname="com.edgeflow.gestures.service.PieControllerTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

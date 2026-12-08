@@ -70,6 +70,7 @@ class PieMenuOverlay(
         screenHeight: Int
     ) {
         if (slices.isEmpty()) return
+        idleHandler.removeCallbacks(idleRecycleRunnable)
 
         val view = pieView ?: FloatingArcIconView(
             context = context,
@@ -121,11 +122,18 @@ class PieMenuOverlay(
         }
     }
 
+    private val idleHandler = Handler(Looper.getMainLooper())
+    private val idleRecycleRunnable = Runnable {
+        if (!isShowing) pieView?.recycleCache()
+    }
+
     fun dismiss() {
         if (isShowing) {
             pieView?.cancelTimers()
             pieView?.visibility = View.GONE
             isShowing = false
+            idleHandler.removeCallbacks(idleRecycleRunnable)
+            idleHandler.postDelayed(idleRecycleRunnable, 15_000L)
         }
     }
 
@@ -136,6 +144,7 @@ class PieMenuOverlay(
     }
 
     fun destroy() {
+        idleHandler.removeCallbacks(idleRecycleRunnable)
         val view = pieView
         if (isAdded && view != null) {
             runCatching { windowManager.removeViewImmediate(view) }
@@ -756,403 +765,39 @@ class PieMenuOverlay(
             scale: Float,
             iconKey: String? = null
         ) {
-            val rows: Array<String> = when (type) {
-                ActionType.BACK -> arrayOf(
-                    ".....oo.....",
-                    "....o*o.....",
-                    "...o*#o.....",
-                    "..o*##oooooo",
-                    ".o*########o",
-                    "o*#########o",
-                    ".o#########o",
-                    "..o###oooooo",
-                    "...o##o.....",
-                    "....o#o.....",
-                    ".....oo.....",
-                    "............"
-                )
-                ActionType.HOME -> arrayOf(
-                    ".....oo.....",
-                    "....o**o....",
-                    "...o*##*o...",
-                    "..o*####*o..",
-                    ".o*######*o.",
-                    "oo########oo",
-                    ".o#oo##oo#o.",
-                    ".o#o#o#oo#o.",
-                    ".o#o#o####o.",
-                    ".o#o#o####o.",
-                    ".oooooooooo.",
-                    "............"
-                )
-                ActionType.RECENTS -> arrayOf(
-                    ".ooooooo....",
-                    ".o****#o....",
-                    ".o*####oooo.",
-                    ".o*##o****o.",
-                    ".o###o*###o.",
-                    ".ooooo*###o.",
-                    "....o#####o.",
-                    "....o#####o.",
-                    "....o#####o.",
-                    "....ooooooo.",
-                    "............",
-                    "............"
-                )
-                ActionType.NOTIFICATIONS -> arrayOf(
-                    ".....oo.....",
-                    "....o##o....",
-                    "...o*###o...",
-                    "..o*#####o..",
-                    "..o*#####o..",
-                    "..o######o..",
-                    "..o######o..",
-                    ".o########o.",
-                    "o##########o",
-                    "oooooooooooo",
-                    "....o##o....",
-                    ".....oo....."
-                )
-                ActionType.QUICK_SETTINGS -> arrayOf(
-                    "....oooo....",
-                    ".oo.o##o.oo.",
-                    "o##oo##oo##o",
-                    ".o*##oo##*o.",
-                    "oo#o....o#oo",
-                    "o##o....o##o",
-                    "oo#o....o#oo",
-                    ".o###oo###o.",
-                    "o##oo##oo##o",
-                    ".oo.o##o.oo.",
-                    "....oooo....",
-                    "............"
-                )
-                ActionType.TOGGLE_FLASHLIGHT -> arrayOf(
-                    ".......oooo.",
-                    "......o***#o",
-                    ".....o*####o",
-                    "....oo####oo",
-                    "...o*##ooo..",
-                    "..o*##o.....",
-                    ".o*##o......",
-                    "o*##o.......",
-                    "o##o........",
-                    ".oo.........",
-                    "............",
-                    "............"
-                )
-                ActionType.TAKE_SCREENSHOT -> arrayOf(
-                    "...oooooo...",
-                    "..o*####*o..",
-                    "ooo######ooo",
-                    "o**######*#o",
-                    "o#oo####oo#o",
-                    "o#o*#oo#*o#o",
-                    "o#o*o..o#o#o",
-                    "o#oo####oo#o",
-                    "o##########o",
-                    "oooooooooooo",
-                    "............",
-                    "............"
-                )
-                ActionType.TOGGLE_WIFI -> arrayOf(
-                    "..oooooooo..",
-                    ".o********o.",
-                    "o##oooooo##o",
-                    ".oo.oooo.oo.",
-                    "...o####o...",
-                    "..o##oo##o..",
-                    "...oo..oo...",
-                    "....oooo....",
-                    "....o*#o....",
-                    ".....oo.....",
-                    "............",
-                    "............"
-                )
-                ActionType.TOGGLE_BLUETOOTH -> arrayOf(
-                    "....ooo.....",
-                    "....o*#o....",
-                    ".oo.o##*o...",
-                    "o*#oo###o...",
-                    ".o*#####o...",
-                    "..oo###o....",
-                    "..oo###o....",
-                    ".o*#####o...",
-                    "o*#oo###o...",
-                    ".oo.o##*o...",
-                    "....o##o....",
-                    "....ooo....."
-                )
-                ActionType.FOLDER -> when (iconKey) {
-                    "grid" -> arrayOf(
-                        ".oooo..oooo.",
-                        "o**#o.o**#o.",
-                        "o###o.o###o.",
-                        "o###o.o###o.",
-                        ".oooo..oooo.",
-                        "............",
-                        ".oooo..oooo.",
-                        "o**#o.o**#o.",
-                        "o###o.o###o.",
-                        "o###o.o###o.",
-                        ".oooo..oooo.",
-                        "............"
-                    )
-                    "star" -> arrayOf(
-                        ".....oo.....",
-                        "....o*#o....",
-                        "....o##o....",
-                        "ooooo##ooooo",
-                        "o***####**#o",
-                        ".o*######*o.",
-                        "..o######o..",
-                        "..o######o..",
-                        ".o###oo###o.",
-                        ".o##o..o##o.",
-                        "..oo....oo..",
-                        "............"
-                    )
-                    "media" -> arrayOf(
-                        "..oo........",
-                        "..o*o.......",
-                        "..o*#o......",
-                        "..o*##o.....",
-                        "..o*###o....",
-                        "..o#####o...",
-                        "..o#####o...",
-                        "..o####o....",
-                        "..o###o.....",
-                        "..o##o......",
-                        "..o#o.......",
-                        "..oo........"
-                    )
-                    "tools" -> arrayOf(
-                        "....oooo....",
-                        ".oo.o##o.oo.",
-                        "o##oo##oo##o",
-                        ".o*##oo##*o.",
-                        "oo#o....o#oo",
-                        "o##o....o##o",
-                        "oo#o....o#oo",
-                        ".o###oo###o.",
-                        "o##oo##oo##o",
-                        ".oo.o##o.oo.",
-                        "....oooo....",
-                        "............"
-                    )
-                    "chat" -> arrayOf(
-                        ".oooooooooo.",
-                        "o*********#o",
-                        "o*########o.",
-                        "o*########o.",
-                        "o#########o.",
-                        "o#########o.",
-                        ".oooooooooo.",
-                        "...o###o....",
-                        "..o##o......",
-                        "..ooo.......",
-                        "............",
-                        "............"
-                    )
-                    else -> arrayOf(
-                        ".ooooo......",
-                        "o*****ooooo.",
-                        "o*#########o",
-                        "o*#########o",
-                        "o##########o",
-                        "o##########o",
-                        "o##########o",
-                        "o##########o",
-                        "o##########o",
-                        ".oooooooooo.",
-                        "............",
-                        "............"
-                    )
-                }
-                ActionType.LOCK_SCREEN -> arrayOf(
-                    "...oooooo...",
-                    "..o*####*o..",
-                    "..o#oooo#o..",
-                    "..o#o..o#o..",
-                    ".oooooooooo.",
-                    "o***######*o",
-                    "o*###oo###o.",
-                    "o####oo###o.",
-                    "o#########o.",
-                    ".oooooooooo.",
-                    "............",
-                    "............"
-                )
-                ActionType.PREVIOUS_APP -> arrayOf(
-                    "......oo....",
-                    ".....o*#o...",
-                    ".ooooo##*o..",
-                    "o*########o.",
-                    ".ooooo###o..",
-                    "......oo....",
-                    "....oo......",
-                    "...o*#o.....",
-                    "..o*##ooooo.",
-                    ".o########*o",
-                    "..o###ooooo.",
-                    "....oo......"
-                )
-                ActionType.KILL_FOREGROUND_APP -> arrayOf(
-                    ".oo......oo.",
-                    "o*#o....o*#o",
-                    ".o*#o..o*#o.",
-                    "..o*#oo*#o..",
-                    "...o####o...",
-                    "....o##o....",
-                    "...o####o...",
-                    "..o##oo##o..",
-                    ".o##o..o##o.",
-                    "o##o....o##o",
-                    ".oo......oo.",
-                    "............"
-                )
-                ActionType.SET_MEDIA_VOLUME -> arrayOf(
-                    ".....oo.....",
-                    "....o*#o.oo.",
-                    "...o*##o..o#",
-                    "ooo*###o..o#",
-                    "o**####o.oo.",
-                    "o######o.o#o",
-                    "o######o.oo.",
-                    "ooo####o..o#",
-                    "...o###o..o#",
-                    "....o##o.oo.",
-                    ".....oo.....",
-                    "............"
-                )
-                ActionType.SWITCH_KEYBOARD -> arrayOf(
-                    ".oooooooooo.",
-                    "o*#*#*#*#*#o",
-                    "o##########o",
-                    "o#o#o#o#o#oo",
-                    "o##########o",
-                    "o##oooooo##o",
-                    "o##########o",
-                    ".oooooooooo.",
-                    "............",
-                    "............",
-                    "............",
-                    "............"
-                )
-                ActionType.POWER_DIALOG -> arrayOf(
-                    ".....oo.....",
-                    "..oo.o*o.oo.",
-                    ".o*#oo#oo#*o",
-                    "o*#o.o#o.o#o",
-                    "o#o..o#o..#o",
-                    "o#o..ooo..#o",
-                    "o#o.......#o",
-                    ".o#o.....o#o",
-                    "..o##ooo##o.",
-                    "...ooooooo..",
-                    "............",
-                    "............"
-                )
-                ActionType.SPLIT_SCREEN -> arrayOf(
-                    ".oooooooooo.",
-                    "o*********#o",
-                    "o*########o.",
-                    "o#########o.",
-                    "o#########o.",
-                    ".oooooooooo.",
-                    "o#########o.",
-                    "o#########o.",
-                    "o#########o.",
-                    ".oooooooooo.",
-                    "............",
-                    "............"
-                )
-                ActionType.APP_SEARCH -> arrayOf(
-                    "...ooooo....",
-                    "..o****#o...",
-                    ".o*#ooo*#o..",
-                    ".o#o...o#o..",
-                    ".o#o...o#o..",
-                    "..o#ooo#o...",
-                    "...oooo#o...",
-                    "......o##o..",
-                    ".......o##o.",
-                    "........o##o",
-                    ".........oo.",
-                    "............"
-                )
-                ActionType.OPEN_EDGEFLOW -> arrayOf(
-                    "...oooooo...",
-                    "..o*****#o..",
-                    ".o*#oooo*#o.",
-                    ".o#o.oo.o#o.",
-                    ".o#o.o*o.o#o",
-                    ".o#o.ooo.o#o",
-                    ".o#o....o#o.",
-                    ".o##oooo##o.",
-                    "..o######o..",
-                    "...oooooo...",
-                    "............",
-                    "............"
-                )
-                ActionType.POINTER -> arrayOf(
-                    "..oo........",
-                    "..o*o.......",
-                    "..o*#o......",
-                    "..o*##o.....",
-                    "..o*###o....",
-                    "..o*####o...",
-                    "..o*#####o..",
-                    "..o*######o.",
-                    "..o###ooooo.",
-                    "..o#oo##o...",
-                    "..oo..o##o..",
-                    ".......oo..."
-                )
-                ActionType.DISABLE_PIE_5S -> arrayOf(
-                    "............",
-                    "..ooo..ooo..",
-                    ".o*#o..o*#o.",
-                    ".o*#o..o*#o.",
-                    ".o*#o..o*#o.",
-                    ".o*#o..o*#o.",
-                    ".o*#o..o*#o.",
-                    ".o*#o..o*#o.",
-                    ".o##o..o##o.",
-                    "..ooo..ooo..",
-                    "............",
-                    "............"
-                )
-                ActionType.OPEN_PIE_MENU -> arrayOf(
-                    "....oooo....",
-                    "..oo****oo..",
-                    ".o*#oooo#*o.",
-                    ".o#o.oo.o#o.",
-                    ".o#o.o*o.o#o",
-                    ".o#o.ooo.o#o",
-                    ".o#o....o#o.",
-                    ".o##oooo##o.",
-                    "..oo####oo..",
-                    "....oooo....",
-                    "............",
-                    "............"
-                )
-                else -> arrayOf(
-                    "....oooo....",
-                    "..oo****oo..",
-                    ".o*######*o.",
-                    ".o########o.",
-                    ".o########o.",
-                    ".o########o.",
-                    ".o########o.",
-                    "..oo####oo..",
-                    "....oooo....",
-                    "............",
-                    "............",
-                    "............"
-                )
-            }
             if (use8BitIcons) {
+                val rows: Array<String> = when (type) {
+                ActionType.BACK -> SPRITE_BACK
+                ActionType.HOME -> SPRITE_HOME
+                ActionType.RECENTS -> SPRITE_RECENTS
+                ActionType.NOTIFICATIONS -> SPRITE_NOTIFICATIONS
+                ActionType.QUICK_SETTINGS -> SPRITE_QUICK_SETTINGS
+                ActionType.TOGGLE_FLASHLIGHT -> SPRITE_FLASHLIGHT
+                ActionType.TAKE_SCREENSHOT -> SPRITE_SCREENSHOT
+                ActionType.TOGGLE_WIFI -> SPRITE_WIFI
+                ActionType.TOGGLE_BLUETOOTH -> SPRITE_BLUETOOTH
+                ActionType.FOLDER -> when (iconKey) {
+                    "grid" -> SPRITE_FOLDER_GRID
+                    "star" -> SPRITE_FOLDER_STAR
+                    "media" -> SPRITE_FOLDER_MEDIA
+                    "tools" -> SPRITE_FOLDER_TOOLS
+                    "chat" -> SPRITE_FOLDER_CHAT
+                    else -> SPRITE_FOLDER_DEFAULT
+                }
+                ActionType.LOCK_SCREEN -> SPRITE_LOCK
+                ActionType.PREVIOUS_APP -> SPRITE_PREV_APP
+                ActionType.KILL_FOREGROUND_APP -> SPRITE_KILL
+                ActionType.SET_MEDIA_VOLUME -> SPRITE_VOLUME
+                ActionType.SWITCH_KEYBOARD -> SPRITE_KEYBOARD
+                ActionType.POWER_DIALOG -> SPRITE_POWER
+                ActionType.SPLIT_SCREEN -> SPRITE_SPLIT
+                ActionType.APP_SEARCH -> SPRITE_SEARCH
+                ActionType.OPEN_EDGEFLOW -> SPRITE_EDGEFLOW
+                ActionType.POINTER -> SPRITE_POINTER
+                ActionType.DISABLE_PIE_5S -> SPRITE_PAUSE
+                ActionType.OPEN_PIE_MENU -> SPRITE_PIE
+                else -> SPRITE_DEFAULT
+                }
                 drawPixelSprite(canvas, cx, cy, scale, rows)
             } else {
                 drawVectorActionIcon(canvas, type, cx, cy, scale, iconKey)
@@ -1461,5 +1106,148 @@ class PieMenuOverlay(
             }
             return false
         }
+    }
+
+    companion object {
+        private val SPRITE_BACK = arrayOf(
+            ".....oo.....", "....o*o.....", "...o*#o.....", "..o*##oooooo",
+            ".o*########o", "o*#########o", ".o#########o", "..o###oooooo",
+            "...o##o.....", "....o#o.....", ".....oo.....", "............"
+        )
+        private val SPRITE_HOME = arrayOf(
+            ".....oo.....", "....o**o....", "...o*##*o...", "..o*####*o..",
+            ".o*######*o.", "oo########oo", ".o#oo##oo#o.", ".o#o#o#oo#o.",
+            ".o#o#o####o.", ".o#o#o####o.", ".oooooooooo.", "............"
+        )
+        private val SPRITE_RECENTS = arrayOf(
+            ".ooooooo....", ".o****#o....", ".o*####oooo.", ".o*##o****o.",
+            ".o###o*###o.", ".ooooo*###o.", "....o#####o.", "....o#####o.",
+            "....o#####o.", "....ooooooo.", "............", "............"
+        )
+        private val SPRITE_NOTIFICATIONS = arrayOf(
+            ".....oo.....", "....o##o....", "...o*###o...", "..o*#####o..",
+            "..o*#####o..", "..o######o..", "..o######o..", ".o########o.",
+            "o##########o", "oooooooooooo", "....o##o....", ".....oo....."
+        )
+        private val SPRITE_QUICK_SETTINGS = arrayOf(
+            "....oooo....", ".oo.o##o.oo.", "o##oo##oo##o", ".o*##oo##*o.",
+            "oo#o....o#oo", "o##o....o##o", "oo#o....o#oo", ".o###oo###o.",
+            "o##oo##oo##o", ".oo.o##o.oo.", "....oooo....", "............"
+        )
+        private val SPRITE_FLASHLIGHT = arrayOf(
+            ".......oooo.", "......o***#o", ".....o*####o", "....oo####oo",
+            "...o*##ooo..", "..o*##o.....", ".o*##o......", "o*##o.......",
+            "o##o........", ".oo.........", "............", "............"
+        )
+        private val SPRITE_SCREENSHOT = arrayOf(
+            "...oooooo...", "..o*####*o..", "ooo######ooo", "o**######*#o",
+            "o#oo####oo#o", "o#o*#oo#*o#o", "o#o*o..o#o#o", "o#oo####oo#o",
+            "o##########o", "oooooooooooo", "............", "............"
+        )
+        private val SPRITE_WIFI = arrayOf(
+            "..oooooooo..", ".o********o.", "o##oooooo##o", ".oo.oooo.oo.",
+            "...o####o...", "..o##oo##o..", "...oo..oo...", "....oooo....",
+            "....o*#o....", ".....oo.....", "............", "............"
+        )
+        private val SPRITE_BLUETOOTH = arrayOf(
+            "....ooo.....", "....o*#o....", ".oo.o##*o...", "o*#oo###o...",
+            ".o*#####o...", "..oo###o....", "..oo###o....", ".o*#####o...",
+            "o*#oo###o...", ".oo.o##*o...", "....o##o....", "....ooo....."
+        )
+        private val SPRITE_FOLDER_GRID = arrayOf(
+            ".oooo..oooo.", "o**#o.o**#o.", "o###o.o###o.", "o###o.o###o.",
+            ".oooo..oooo.", "............", ".oooo..oooo.", "o**#o.o**#o.",
+            "o###o.o###o.", "o###o.o###o.", ".oooo..oooo.", "............"
+        )
+        private val SPRITE_FOLDER_STAR = arrayOf(
+            ".....oo.....", "....o*#o....", "....o##o....", "ooooo##ooooo",
+            "o***####**#o", ".o*######*o.", "..o######o..", "..o######o..",
+            ".o###oo###o.", ".o##o..o##o.", "..oo....oo..", "............"
+        )
+        private val SPRITE_FOLDER_MEDIA = arrayOf(
+            "..oo........", "..o*o.......", "..o*#o......", "..o*##o.....",
+            "..o*###o....", "..o#####o...", "..o#####o...", "..o####o....",
+            "..o###o.....", "..o##o......", "..o#o.......", "..oo........"
+        )
+        private val SPRITE_FOLDER_TOOLS = arrayOf(
+            "....oooo....", ".oo.o##o.oo.", "o##oo##oo##o", ".o*##oo##*o.",
+            "oo#o....o#oo", "o##o....o##o", "oo#o....o#oo", ".o###oo###o.",
+            "o##oo##oo##o", ".oo.o##o.oo.", "....oooo....", "............"
+        )
+        private val SPRITE_FOLDER_CHAT = arrayOf(
+            ".oooooooooo.", "o*********#o", "o*########o.", "o*########o.",
+            "o#########o.", "o#########o.", ".oooooooooo.", "...o###o....",
+            "..o##o......", "..ooo.......", "............", "............"
+        )
+        private val SPRITE_FOLDER_DEFAULT = arrayOf(
+            ".ooooo......", "o*****ooooo.", "o*#########o", "o*#########o",
+            "o##########o", "o##########o", "o##########o", "o##########o",
+            "o##########o", ".oooooooooo.", "............", "............"
+        )
+        private val SPRITE_LOCK = arrayOf(
+            "...oooooo...", "..o*####*o..", "..o#oooo#o..", "..o#o..o#o..",
+            ".oooooooooo.", "o***######*o", "o*###oo###o.", "o####oo###o.",
+            "o#########o.", ".oooooooooo.", "............", "............"
+        )
+        private val SPRITE_PREV_APP = arrayOf(
+            "......oo....", ".....o*#o...", ".ooooo##*o..", "o*########o.",
+            ".ooooo###o..", "......oo....", "....oo......", "...o*#o.....",
+            "..o*##ooooo.", ".o########*o", "..o###ooooo.", "....oo......"
+        )
+        private val SPRITE_KILL = arrayOf(
+            ".oo......oo.", "o*#o....o*#o", ".o*#o..o*#o.", "..o*#oo*#o..",
+            "...o####o...", "....o##o....", "...o####o...", "..o##oo##o..",
+            ".o##o..o##o.", "o##o....o##o", ".oo......oo.", "............"
+        )
+        private val SPRITE_VOLUME = arrayOf(
+            ".....oo.....", "....o*#o.oo.", "...o*##o..o#", "ooo*###o..o#",
+            "o**####o.oo.", "o######o.o#o", "o######o.oo.", "ooo####o..o#",
+            "...o###o..o#", "....o##o.oo.", ".....oo.....", "............"
+        )
+        private val SPRITE_KEYBOARD = arrayOf(
+            ".oooooooooo.", "o*#*#*#*#*#o", "o##########o", "o#o#o#o#o#oo",
+            "o##########o", "o##oooooo##o", "o##########o", ".oooooooooo.",
+            "............", "............", "............", "............"
+        )
+        private val SPRITE_POWER = arrayOf(
+            ".....oo.....", "..oo.o*o.oo.", ".o*#oo#oo#*o", "o*#o.o#o.o#o",
+            "o#o..o#o..#o", "o#o..ooo..#o", "o#o.......#o", ".o#o.....o#o",
+            "..o##ooo##o.", "...ooooooo..", "............", "............"
+        )
+        private val SPRITE_SPLIT = arrayOf(
+            ".oooooooooo.", "o*********#o", "o*########o.", "o#########o.",
+            "o#########o.", ".oooooooooo.", "o#########o.", "o#########o.",
+            "o#########o.", ".oooooooooo.", "............", "............"
+        )
+        private val SPRITE_SEARCH = arrayOf(
+            "...ooooo....", "..o****#o...", ".o*#ooo*#o..", ".o#o...o#o..",
+            ".o#o...o#o..", "..o#ooo#o...", "...oooo#o...", "......o##o..",
+            ".......o##o.", "........o##o", ".........oo.", "............"
+        )
+        private val SPRITE_EDGEFLOW = arrayOf(
+            "...oooooo...", "..o*****#o..", ".o*#oooo*#o.", ".o#o.oo.o#o.",
+            ".o#o.o*o.o#o", ".o#o.ooo.o#o", ".o#o....o#o.", ".o##oooo##o.",
+            "..o######o..", "...oooooo...", "............", "............"
+        )
+        private val SPRITE_POINTER = arrayOf(
+            "..oo........", "..o*o.......", "..o*#o......", "..o*##o.....",
+            "..o*###o....", "..o*####o...", "..o*#####o..", "..o*######o.",
+            "..o###ooooo.", "..o#oo##o...", "..oo..o##o..", ".......oo..."
+        )
+        private val SPRITE_PAUSE = arrayOf(
+            "............", "..ooo..ooo..", ".o*#o..o*#o.", ".o*#o..o*#o.",
+            ".o*#o..o*#o.", ".o*#o..o*#o.", ".o*#o..o*#o.", ".o*#o..o*#o.",
+            ".o##o..o##o.", "..ooo..ooo..", "............", "............"
+        )
+        private val SPRITE_PIE = arrayOf(
+            "....oooo....", "..oo****oo..", ".o*#oooo#*o.", ".o#o.oo.o#o.",
+            ".o#o.o*o.o#o", ".o#o.ooo.o#o", ".o#o....o#o.", ".o##oooo##o.",
+            "..oo####oo..", "....oooo....", "............", "............"
+        )
+        private val SPRITE_DEFAULT = arrayOf(
+            "....oooo....", "..oo****oo..", ".o*######*o.", ".o########o.",
+            ".o########o.", ".o########o.", ".o########o.", "..oo####oo..",
+            "....oooo....", "............", "............", "............"
+        )
     }
 }
