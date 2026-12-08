@@ -1,4 +1,4 @@
-## EdgeFlow Pro 1.60
+## EdgeFlow Pro 1.62
 
 ### What's New
 - **Redesigned 4-Tab Settings UI (`Edges | Pie | Pointer | Settings`):**
@@ -13,3 +13,4 @@
 - **UI Polish & Bug Fixes:**
   - Standardized `48dp` minimum touch targets, hairline dividers, and `onSaveInstanceState` preservation across rotation.
   - Restored the `use8BitIcons` guard in `PieMenuOverlay.drawActionIcon` so vector and 8-bit icon styles render cleanly.
+- **Compound Slide Gestures (`SWIPE_DOWN_IN` / `SWIPE_UP_IN`):** Deferred vertical swipe & hold triggers until the sequential horizontal turn completes, anchored horizontal turn detection to the end of the vertical stroke (`downTurnOriginInward` / `upTurnOriginInward`) so straight vertical swipes never misfire as L-gestures, raised slider entry threshold when L-gestures are active, and fixed bottom-edge axis collision.

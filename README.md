@@ -12,11 +12,11 @@
 - **Floating App Search & Flow Recents:** Instant overlay search bar over any app with optional **Fuzzy App Search** (`ytm` → `YouTube Music`), plus optional floating **Flow Recents** popup anchored where your finger lifts.
 - **Edge Sliders:** Drag along an edge for **Media Volume** or **Screen Brightness** with a live floating HUD.
 - **System & Power Actions:** Back, Home, Recent Apps, Previous App, Notifications, Quick Settings, Screenshot (Android 9+), Toggle Wi-Fi, Toggle Bluetooth, Toggle Flashlight, Set Media Volume, Switch Keyboard, Lock Screen (Android 9+), Power Menu, Split Screen, **Kill Foreground App** (instant `su` force-stop if rooted, automated App Info Force Stop otherwise), Disable Pie (5s), One-Handed Pointer, EdgeFlow Settings, Launch App, Launch Activity, and App Shortcut.
-- **Low-Memory Protection & Backup/Restore:** Lazy icon loading, `onTrimMemory` cache trimming, optional **Keep Alive Notification** (silent foreground service protection), `ACTION_SCREEN_ON` / `ACTION_USER_PRESENT` wake receiver, live version header (`EdgeFlow Pro 1.60`), and versioned `.json` **Export / Restore Backup**.
+- **Low-Memory Protection & Backup/Restore:** Lazy icon loading, `onTrimMemory` cache trimming, optional **Keep Alive Notification** (silent foreground service protection), `ACTION_SCREEN_ON` / `ACTION_USER_PRESENT` wake receiver, live version header (`EdgeFlow Pro 1.62`), and versioned `.json` **Export / Restore Backup**.
 
 ## Building & Releasing
 - **Cloud APK Build:** Push to `main` to build `EdgeFlow-release-apk` in **GitHub Actions**.
-- **Automatic GitHub Release:** Push a version tag (e.g., `git tag v1.6.0 && git push origin v1.6.0`) to automatically publish a GitHub Release with `app-release.apk` and the contents of `RELEASE_NOTES.md` embedded directly in the release post.
+- **Automatic GitHub Release:** Push a version tag (e.g., `git tag v1.6.2 && git push origin v1.6.2`) to automatically publish a GitHub Release with `app-release.apk` and the contents of `RELEASE_NOTES.md` embedded directly in the release post.
 - **Local Build & Tests:** Run `gradle test assembleRelease` (JDK 17, Gradle 8.9, Android SDK API 35).
 
 ## Device Setup

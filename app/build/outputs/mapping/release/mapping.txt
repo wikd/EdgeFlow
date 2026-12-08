@@ -3,8 +3,8 @@
 # min_api: 24
 # common_typos_disable
 # {"id":"com.android.tools.r8.mapping","version":"2.2"}
-# pg_map_id: 84e77d2
-# pg_map_hash: SHA-256 84e77d2ae6154a611901b25e8cc8f07a51a775e4d2efddd880e77142e8790435
+# pg_map_id: 80cf8be
+# pg_map_hash: SHA-256 80cf8be993509fc7d5ec5ef9dd9796d535dc1b24a678f73e7f05b1313d89f8df
 android.app.AppComponentFactory -> android.app.AppComponentFactory:
 # {"id":"com.android.tools.r8.synthesized"}
     void <clinit>() -> <clinit>
@@ -5113,36 +5113,39 @@ com.edgeflow.gestures.overlay.CursorOverlay$PixelCursorView$tickRunnable$1 -> l.
     120:124:void run():209:209 -> run
 com.edgeflow.gestures.overlay.EdgeTriggerView -> l.s:
 # {"id":"sourceFile","fileName":"EdgeTriggerView.kt"}
-    long lastTapUpTimeMs -> A
-    boolean hasLongPress -> B
-    boolean hasSwipeHold -> C
-    boolean hasSwipeUpHold -> D
-    boolean hasSwipeDownHold -> E
-    boolean hasSwipeDownIn -> F
-    boolean hasSwipeUpIn -> G
-    boolean hasDoubleTap -> H
-    boolean isLongPressFired -> I
-    boolean isSwipeHoldFired -> J
-    boolean isSwipeInstantFired -> K
-    boolean isPieTracking -> L
-    boolean isCursorTracking -> M
-    boolean isSlidingEdge -> N
-    boolean activePointerMoved -> O
-    com.edgeflow.gestures.model.GestureType activeSwipeDirection -> P
+    float downTurnOriginInward -> A
+    float upTurnOriginInward -> B
+    float bottomTurnOriginX -> C
+    long lastTapUpTimeMs -> D
+    boolean hasLongPress -> E
+    boolean hasSwipeHold -> F
+    boolean hasSwipeUpHold -> G
+    boolean hasSwipeDownHold -> H
+    boolean hasSwipeDownIn -> I
+    boolean hasSwipeUpIn -> J
+    boolean hasDoubleTap -> K
+    boolean isLongPressFired -> L
+    boolean isSwipeHoldFired -> M
+    boolean isSwipeInstantFired -> N
+    boolean isPieTracking -> O
+    boolean isCursorTracking -> P
+    boolean isSlidingEdge -> Q
+    boolean activePointerMoved -> R
+    com.edgeflow.gestures.model.GestureType activeSwipeDirection -> S
       # {"id":"com.android.tools.r8.residualsignature","signature":"Lk/i;"}
-    com.edgeflow.gestures.model.GestureType pendingHoldGesture -> Q
+    com.edgeflow.gestures.model.GestureType pendingHoldGesture -> T
       # {"id":"com.android.tools.r8.residualsignature","signature":"Lk/i;"}
-    java.lang.Runnable longPressRunnable -> R
+    java.lang.Runnable longPressRunnable -> U
       # {"id":"com.android.tools.r8.residualsignature","signature":"Ll/q;"}
-    java.lang.Runnable swipeHoldRunnable -> S
+    java.lang.Runnable swipeHoldRunnable -> V
       # {"id":"com.android.tools.r8.residualsignature","signature":"Ll/q;"}
-    boolean doubleTapConsumed -> T
-    android.view.GestureDetector gestureDetector -> U
-    java.lang.Runnable pendingSingleTapRunnable -> V
-      # {"id":"com.android.tools.r8.residualsignature","signature":"Ll/q;"}
+    boolean doubleTapConsumed -> W
     com.edgeflow.gestures.model.EdgeZoneConfig zoneConfig -> a
       # {"id":"com.android.tools.r8.residualsignature","signature":"Lk/g;"}
+    android.view.GestureDetector gestureDetector -> a0
     float swipeThresholdPx -> b
+    java.lang.Runnable pendingSingleTapRunnable -> b0
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Ll/q;"}
     long longPressMs -> c
     boolean hideZones -> d
     kotlin.jvm.functions.Function4 onGestureDetected -> e
@@ -5183,149 +5186,166 @@ com.edgeflow.gestures.overlay.EdgeTriggerView -> l.s:
     2:16:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):26:40 -> <init>
     17:19:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):43:45 -> <init>
     20:21:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):47:48 -> <init>
-    22:22:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):76:76 -> <init>
-    23:23:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):86:86 -> <init>
-    24:24:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):98:98 -> <init>
-    25:25:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):126:126 -> <init>
-    26:26:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):131:131 -> <init>
-    1:4:com.edgeflow.gestures.model.GestureType classifySwipe(float,float):420:420 -> a
+    22:22:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):79:79 -> <init>
+    23:23:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):89:89 -> <init>
+    24:24:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):101:101 -> <init>
+    25:25:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):129:129 -> <init>
+    26:26:void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0):134:134 -> <init>
+    1:4:com.edgeflow.gestures.model.GestureType classifySwipe(float,float):468:468 -> a
       # {"id":"com.android.tools.r8.residualsignature","signature":"(FF)Lk/i;"}
-    5:26:com.edgeflow.gestures.model.GestureType classifySwipe(float,float):422:422 -> a
-    27:47:com.edgeflow.gestures.model.GestureType classifySwipe(float,float):423:423 -> a
-    48:70:com.edgeflow.gestures.model.GestureType classifySwipe(float,float):424:424 -> a
-    1:2:float inwardDelta(float,float):413:413 -> b
+    5:26:com.edgeflow.gestures.model.GestureType classifySwipe(float,float):470:470 -> a
+    27:47:com.edgeflow.gestures.model.GestureType classifySwipe(float,float):471:471 -> a
+    48:70:com.edgeflow.gestures.model.GestureType classifySwipe(float,float):472:472 -> a
+    1:2:float inwardDelta(float,float):461:461 -> b
     3:4:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> b
-    3:4:float inwardDelta(float,float):413 -> b
+    3:4:float inwardDelta(float,float):461 -> b
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    5:20:float inwardDelta(float,float):413:413 -> b
+    5:20:float inwardDelta(float,float):461:461 -> b
     21:23:void kotlin.NoWhenBranchMatchedException.<init>():9:9 -> b
-    21:23:float inwardDelta(float,float):413 -> b
-    24:26:float inwardDelta(float,float):413:413 -> b
-    1:2:void refreshCachedFlags():154:154 -> c
+    21:23:float inwardDelta(float,float):461 -> b
+    24:26:float inwardDelta(float,float):461:461 -> b
+    1:2:void refreshCachedFlags():157:157 -> c
     3:4:java.util.Map com.edgeflow.gestures.model.EdgeZoneConfig.getGestures():145:145 -> c
-    3:4:void refreshCachedFlags():154 -> c
+    3:4:void refreshCachedFlags():157 -> c
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    5:31:void refreshCachedFlags():155:155 -> c
-    32:53:void refreshCachedFlags():156:156 -> c
-    54:75:void refreshCachedFlags():157:157 -> c
-    76:97:void refreshCachedFlags():158:158 -> c
-    98:119:void refreshCachedFlags():159:159 -> c
-    120:141:void refreshCachedFlags():160:160 -> c
-    142:162:void refreshCachedFlags():161:161 -> c
-    6:10:void onDraw(android.graphics.Canvas):165:165 -> onDraw
-    11:12:void onDraw(android.graphics.Canvas):166:166 -> onDraw
+    5:31:void refreshCachedFlags():158:158 -> c
+    32:53:void refreshCachedFlags():159:159 -> c
+    54:75:void refreshCachedFlags():160:160 -> c
+    76:97:void refreshCachedFlags():161:161 -> c
+    98:119:void refreshCachedFlags():162:162 -> c
+    120:141:void refreshCachedFlags():163:163 -> c
+    142:162:void refreshCachedFlags():164:164 -> c
+    6:10:void onDraw(android.graphics.Canvas):168:168 -> onDraw
+    11:12:void onDraw(android.graphics.Canvas):169:169 -> onDraw
     13:17:float com.edgeflow.gestures.model.EdgeZoneConfig.getIndicatorOpacity():142:142 -> onDraw
-    13:17:void onDraw(android.graphics.Canvas):166 -> onDraw
+    13:17:void onDraw(android.graphics.Canvas):169 -> onDraw
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    18:32:void onDraw(android.graphics.Canvas):166:166 -> onDraw
-    33:45:void onDraw(android.graphics.Canvas):169:169 -> onDraw
-    46:53:void onDraw(android.graphics.Canvas):170:170 -> onDraw
-    54:55:void onDraw(android.graphics.Canvas):172:172 -> onDraw
+    18:32:void onDraw(android.graphics.Canvas):169:169 -> onDraw
+    33:45:void onDraw(android.graphics.Canvas):172:172 -> onDraw
+    46:53:void onDraw(android.graphics.Canvas):173:173 -> onDraw
+    54:55:void onDraw(android.graphics.Canvas):175:175 -> onDraw
     56:57:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onDraw
-    56:57:void onDraw(android.graphics.Canvas):172 -> onDraw
+    56:57:void onDraw(android.graphics.Canvas):175 -> onDraw
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    58:74:void onDraw(android.graphics.Canvas):172:172 -> onDraw
-    75:95:void onDraw(android.graphics.Canvas):175:175 -> onDraw
-    96:97:void onDraw(android.graphics.Canvas):172:172 -> onDraw
+    58:74:void onDraw(android.graphics.Canvas):175:175 -> onDraw
+    75:95:void onDraw(android.graphics.Canvas):178:178 -> onDraw
+    96:97:void onDraw(android.graphics.Canvas):175:175 -> onDraw
     98:100:void kotlin.NoWhenBranchMatchedException.<init>():9:9 -> onDraw
-    98:100:void onDraw(android.graphics.Canvas):172 -> onDraw
-    101:101:void onDraw(android.graphics.Canvas):172:172 -> onDraw
-    102:122:void onDraw(android.graphics.Canvas):174:174 -> onDraw
-    123:140:void onDraw(android.graphics.Canvas):173:173 -> onDraw
-    141:144:void onDraw(android.graphics.Canvas):177:177 -> onDraw
-    1:2:boolean onTouchEvent(android.view.MotionEvent):182:183 -> onTouchEvent
-    3:6:boolean onTouchEvent(android.view.MotionEvent):185:188 -> onTouchEvent
-    7:7:boolean onTouchEvent(android.view.MotionEvent):192:192 -> onTouchEvent
-    8:9:boolean onTouchEvent(android.view.MotionEvent):332:333 -> onTouchEvent
-    10:14:boolean onTouchEvent(android.view.MotionEvent):396:400 -> onTouchEvent
-    15:17:boolean onTouchEvent(android.view.MotionEvent):403:405 -> onTouchEvent
-    18:19:boolean onTouchEvent(android.view.MotionEvent):218:219 -> onTouchEvent
-    20:21:boolean onTouchEvent(android.view.MotionEvent):221:222 -> onTouchEvent
-    22:23:boolean onTouchEvent(android.view.MotionEvent):225:226 -> onTouchEvent
-    24:24:boolean onTouchEvent(android.view.MotionEvent):230:230 -> onTouchEvent
-    25:30:boolean onTouchEvent(android.view.MotionEvent):234:239 -> onTouchEvent
-    31:32:boolean onTouchEvent(android.view.MotionEvent):241:242 -> onTouchEvent
-    33:35:boolean onTouchEvent(android.view.MotionEvent):244:246 -> onTouchEvent
-    36:37:boolean onTouchEvent(android.view.MotionEvent):249:250 -> onTouchEvent
-    38:42:boolean onTouchEvent(android.view.MotionEvent):253:257 -> onTouchEvent
-    43:43:java.util.Map com.edgeflow.gestures.model.EdgeZoneConfig.getGestures():145:145 -> onTouchEvent
-    43:43:boolean onTouchEvent(android.view.MotionEvent):257 -> onTouchEvent
+    98:100:void onDraw(android.graphics.Canvas):175 -> onDraw
+    101:101:void onDraw(android.graphics.Canvas):175:175 -> onDraw
+    102:122:void onDraw(android.graphics.Canvas):177:177 -> onDraw
+    123:140:void onDraw(android.graphics.Canvas):176:176 -> onDraw
+    141:144:void onDraw(android.graphics.Canvas):180:180 -> onDraw
+    1:2:boolean onTouchEvent(android.view.MotionEvent):185:186 -> onTouchEvent
+    3:6:boolean onTouchEvent(android.view.MotionEvent):188:191 -> onTouchEvent
+    7:7:boolean onTouchEvent(android.view.MotionEvent):195:195 -> onTouchEvent
+    8:9:boolean onTouchEvent(android.view.MotionEvent):368:369 -> onTouchEvent
+    10:14:boolean onTouchEvent(android.view.MotionEvent):444:448 -> onTouchEvent
+    15:17:boolean onTouchEvent(android.view.MotionEvent):451:453 -> onTouchEvent
+    18:19:boolean onTouchEvent(android.view.MotionEvent):224:225 -> onTouchEvent
+    20:21:boolean onTouchEvent(android.view.MotionEvent):227:228 -> onTouchEvent
+    22:23:boolean onTouchEvent(android.view.MotionEvent):231:232 -> onTouchEvent
+    24:24:boolean onTouchEvent(android.view.MotionEvent):236:236 -> onTouchEvent
+    25:30:boolean onTouchEvent(android.view.MotionEvent):240:245 -> onTouchEvent
+    31:32:boolean onTouchEvent(android.view.MotionEvent):247:248 -> onTouchEvent
+    33:35:boolean onTouchEvent(android.view.MotionEvent):250:252 -> onTouchEvent
+    36:38:boolean onTouchEvent(android.view.MotionEvent):255:257 -> onTouchEvent
+    39:39:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    39:39:boolean onTouchEvent(android.view.MotionEvent):257 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    44:45:boolean onTouchEvent(android.view.MotionEvent):257:258 -> onTouchEvent
-    46:46:boolean onTouchEvent(android.view.MotionEvent):260:260 -> onTouchEvent
-    47:47:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
-    47:47:boolean onTouchEvent(android.view.MotionEvent):260 -> onTouchEvent
+    40:41:boolean onTouchEvent(android.view.MotionEvent):258:259 -> onTouchEvent
+    42:43:boolean onTouchEvent(android.view.MotionEvent):263:264 -> onTouchEvent
+    44:46:boolean onTouchEvent(android.view.MotionEvent):266:268 -> onTouchEvent
+    47:49:boolean onTouchEvent(android.view.MotionEvent):271:273 -> onTouchEvent
+    50:52:boolean onTouchEvent(android.view.MotionEvent):275:277 -> onTouchEvent
+    53:57:boolean onTouchEvent(android.view.MotionEvent):284:288 -> onTouchEvent
+    58:58:java.util.Map com.edgeflow.gestures.model.EdgeZoneConfig.getGestures():145:145 -> onTouchEvent
+    58:58:boolean onTouchEvent(android.view.MotionEvent):288 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    48:48:boolean onTouchEvent(android.view.MotionEvent):260:260 -> onTouchEvent
-    49:53:boolean onTouchEvent(android.view.MotionEvent):263:267 -> onTouchEvent
-    54:54:java.util.Map com.edgeflow.gestures.model.EdgeZoneConfig.getGestures():145:145 -> onTouchEvent
-    54:54:boolean onTouchEvent(android.view.MotionEvent):267 -> onTouchEvent
+    59:60:boolean onTouchEvent(android.view.MotionEvent):288:289 -> onTouchEvent
+    61:61:boolean onTouchEvent(android.view.MotionEvent):291:291 -> onTouchEvent
+    62:62:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    62:62:boolean onTouchEvent(android.view.MotionEvent):291 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    55:56:boolean onTouchEvent(android.view.MotionEvent):267:268 -> onTouchEvent
-    57:57:boolean onTouchEvent(android.view.MotionEvent):270:270 -> onTouchEvent
-    58:58:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
-    58:58:boolean onTouchEvent(android.view.MotionEvent):270 -> onTouchEvent
+    63:63:boolean onTouchEvent(android.view.MotionEvent):291:291 -> onTouchEvent
+    64:67:boolean onTouchEvent(android.view.MotionEvent):295:298 -> onTouchEvent
+    68:68:java.util.Map com.edgeflow.gestures.model.EdgeZoneConfig.getGestures():145:145 -> onTouchEvent
+    68:68:boolean onTouchEvent(android.view.MotionEvent):298 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    59:59:boolean onTouchEvent(android.view.MotionEvent):270:270 -> onTouchEvent
-    60:60:boolean onTouchEvent(android.view.MotionEvent):275:275 -> onTouchEvent
-    61:61:com.edgeflow.gestures.model.SliderMode com.edgeflow.gestures.model.EdgeZoneConfig.getSliderMode():144:144 -> onTouchEvent
-    61:61:boolean onTouchEvent(android.view.MotionEvent):275 -> onTouchEvent
+    69:70:boolean onTouchEvent(android.view.MotionEvent):298:299 -> onTouchEvent
+    71:71:boolean onTouchEvent(android.view.MotionEvent):301:301 -> onTouchEvent
+    72:72:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    72:72:boolean onTouchEvent(android.view.MotionEvent):301 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    62:65:boolean onTouchEvent(android.view.MotionEvent):276:279 -> onTouchEvent
-    66:66:boolean onTouchEvent(android.view.MotionEvent):281:281 -> onTouchEvent
-    67:68:boolean onTouchEvent(android.view.MotionEvent):283:284 -> onTouchEvent
-    69:69:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
-    69:69:boolean onTouchEvent(android.view.MotionEvent):284 -> onTouchEvent
+    73:73:boolean onTouchEvent(android.view.MotionEvent):301:301 -> onTouchEvent
+    74:74:boolean onTouchEvent(android.view.MotionEvent):306:306 -> onTouchEvent
+    75:75:com.edgeflow.gestures.model.SliderMode com.edgeflow.gestures.model.EdgeZoneConfig.getSliderMode():144:144 -> onTouchEvent
+    75:75:boolean onTouchEvent(android.view.MotionEvent):306 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    70:70:boolean onTouchEvent(android.view.MotionEvent):285:285 -> onTouchEvent
-    71:71:boolean onTouchEvent(android.view.MotionEvent):288:288 -> onTouchEvent
-    72:72:boolean onTouchEvent(android.view.MotionEvent):290:290 -> onTouchEvent
-    73:77:boolean onTouchEvent(android.view.MotionEvent):293:297 -> onTouchEvent
-    78:81:boolean onTouchEvent(android.view.MotionEvent):300:303 -> onTouchEvent
-    82:82:boolean onTouchEvent(android.view.MotionEvent):305:305 -> onTouchEvent
-    83:83:java.util.Map com.edgeflow.gestures.model.EdgeZoneConfig.getGestures():145:145 -> onTouchEvent
-    83:83:boolean onTouchEvent(android.view.MotionEvent):305 -> onTouchEvent
+    76:78:boolean onTouchEvent(android.view.MotionEvent):307:309 -> onTouchEvent
+    79:79:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    79:79:boolean onTouchEvent(android.view.MotionEvent):309 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    84:85:boolean onTouchEvent(android.view.MotionEvent):305:306 -> onTouchEvent
-    86:86:boolean onTouchEvent(android.view.MotionEvent):309:309 -> onTouchEvent
-    87:87:boolean onTouchEvent(android.view.MotionEvent):308:308 -> onTouchEvent
-    88:88:boolean onTouchEvent(android.view.MotionEvent):307:307 -> onTouchEvent
-    89:90:boolean onTouchEvent(android.view.MotionEvent):313:314 -> onTouchEvent
-    91:92:boolean onTouchEvent(android.view.MotionEvent):318:319 -> onTouchEvent
-    93:95:boolean onTouchEvent(android.view.MotionEvent):321:323 -> onTouchEvent
-    96:96:boolean onTouchEvent(android.view.MotionEvent):325:325 -> onTouchEvent
-    97:97:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
-    97:97:boolean onTouchEvent(android.view.MotionEvent):325 -> onTouchEvent
+    80:82:boolean onTouchEvent(android.view.MotionEvent):310:312 -> onTouchEvent
+    83:83:boolean onTouchEvent(android.view.MotionEvent):314:314 -> onTouchEvent
+    84:85:boolean onTouchEvent(android.view.MotionEvent):316:317 -> onTouchEvent
+    86:86:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    86:86:boolean onTouchEvent(android.view.MotionEvent):317 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    98:98:boolean onTouchEvent(android.view.MotionEvent):325:325 -> onTouchEvent
-    99:100:boolean onTouchEvent(android.view.MotionEvent):339:340 -> onTouchEvent
-    101:103:boolean onTouchEvent(android.view.MotionEvent):342:344 -> onTouchEvent
-    104:106:boolean onTouchEvent(android.view.MotionEvent):348:350 -> onTouchEvent
-    107:107:boolean onTouchEvent(android.view.MotionEvent):354:354 -> onTouchEvent
-    108:113:boolean onTouchEvent(android.view.MotionEvent):358:363 -> onTouchEvent
-    114:115:boolean onTouchEvent(android.view.MotionEvent):365:366 -> onTouchEvent
-    116:116:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
-    116:116:boolean onTouchEvent(android.view.MotionEvent):366 -> onTouchEvent
+    87:87:boolean onTouchEvent(android.view.MotionEvent):318:318 -> onTouchEvent
+    88:88:boolean onTouchEvent(android.view.MotionEvent):321:321 -> onTouchEvent
+    89:89:boolean onTouchEvent(android.view.MotionEvent):323:323 -> onTouchEvent
+    90:99:boolean onTouchEvent(android.view.MotionEvent):326:335 -> onTouchEvent
+    100:103:boolean onTouchEvent(android.view.MotionEvent):338:341 -> onTouchEvent
+    104:104:boolean onTouchEvent(android.view.MotionEvent):343:343 -> onTouchEvent
+    105:105:java.util.Map com.edgeflow.gestures.model.EdgeZoneConfig.getGestures():145:145 -> onTouchEvent
+    105:105:boolean onTouchEvent(android.view.MotionEvent):343 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    117:117:boolean onTouchEvent(android.view.MotionEvent):366:366 -> onTouchEvent
-    118:119:boolean onTouchEvent(android.view.MotionEvent):369:370 -> onTouchEvent
-    120:120:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
-    120:120:boolean onTouchEvent(android.view.MotionEvent):370 -> onTouchEvent
+    106:109:boolean onTouchEvent(android.view.MotionEvent):343:346 -> onTouchEvent
+    110:110:boolean onTouchEvent(android.view.MotionEvent):349:349 -> onTouchEvent
+    111:111:boolean onTouchEvent(android.view.MotionEvent):348:348 -> onTouchEvent
+    112:112:boolean onTouchEvent(android.view.MotionEvent):347:347 -> onTouchEvent
+    113:114:boolean onTouchEvent(android.view.MotionEvent):354:355 -> onTouchEvent
+    115:117:boolean onTouchEvent(android.view.MotionEvent):357:359 -> onTouchEvent
+    118:118:boolean onTouchEvent(android.view.MotionEvent):361:361 -> onTouchEvent
+    119:119:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    119:119:boolean onTouchEvent(android.view.MotionEvent):361 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    121:121:boolean onTouchEvent(android.view.MotionEvent):370:370 -> onTouchEvent
-    122:126:boolean onTouchEvent(android.view.MotionEvent):374:378 -> onTouchEvent
-    127:127:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
-    127:127:boolean onTouchEvent(android.view.MotionEvent):378 -> onTouchEvent
+    120:120:boolean onTouchEvent(android.view.MotionEvent):361:361 -> onTouchEvent
+    121:122:boolean onTouchEvent(android.view.MotionEvent):375:376 -> onTouchEvent
+    123:125:boolean onTouchEvent(android.view.MotionEvent):378:380 -> onTouchEvent
+    126:128:boolean onTouchEvent(android.view.MotionEvent):384:386 -> onTouchEvent
+    129:129:boolean onTouchEvent(android.view.MotionEvent):390:390 -> onTouchEvent
+    130:135:boolean onTouchEvent(android.view.MotionEvent):394:399 -> onTouchEvent
+    136:136:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    136:136:boolean onTouchEvent(android.view.MotionEvent):399 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    128:129:boolean onTouchEvent(android.view.MotionEvent):378:379 -> onTouchEvent
-    130:134:boolean onTouchEvent(android.view.MotionEvent):382:386 -> onTouchEvent
-    135:135:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
-    135:135:boolean onTouchEvent(android.view.MotionEvent):386 -> onTouchEvent
+    137:141:boolean onTouchEvent(android.view.MotionEvent):400:404 -> onTouchEvent
+    142:143:boolean onTouchEvent(android.view.MotionEvent):406:407 -> onTouchEvent
+    144:144:boolean onTouchEvent(android.view.MotionEvent):409:409 -> onTouchEvent
+    145:145:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    145:145:boolean onTouchEvent(android.view.MotionEvent):409 -> onTouchEvent
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    136:136:boolean onTouchEvent(android.view.MotionEvent):386:386 -> onTouchEvent
-    137:138:boolean onTouchEvent(android.view.MotionEvent):388:389 -> onTouchEvent
-    139:153:boolean onTouchEvent(android.view.MotionEvent):194:208 -> onTouchEvent
-    154:156:boolean onTouchEvent(android.view.MotionEvent):210:212 -> onTouchEvent
+    146:146:boolean onTouchEvent(android.view.MotionEvent):409:409 -> onTouchEvent
+    147:147:boolean onTouchEvent(android.view.MotionEvent):412:412 -> onTouchEvent
+    148:148:boolean onTouchEvent(android.view.MotionEvent):418:418 -> onTouchEvent
+    149:149:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    149:149:boolean onTouchEvent(android.view.MotionEvent):418 -> onTouchEvent
+      # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
+    150:150:boolean onTouchEvent(android.view.MotionEvent):418:418 -> onTouchEvent
+    151:155:boolean onTouchEvent(android.view.MotionEvent):422:426 -> onTouchEvent
+    156:156:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    156:156:boolean onTouchEvent(android.view.MotionEvent):426 -> onTouchEvent
+      # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
+    157:158:boolean onTouchEvent(android.view.MotionEvent):426:427 -> onTouchEvent
+    159:163:boolean onTouchEvent(android.view.MotionEvent):430:434 -> onTouchEvent
+    164:164:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onTouchEvent
+    164:164:boolean onTouchEvent(android.view.MotionEvent):434 -> onTouchEvent
+      # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
+    165:165:boolean onTouchEvent(android.view.MotionEvent):434:434 -> onTouchEvent
+    166:167:boolean onTouchEvent(android.view.MotionEvent):436:437 -> onTouchEvent
+    168:185:boolean onTouchEvent(android.view.MotionEvent):197:214 -> onTouchEvent
+    186:188:boolean onTouchEvent(android.view.MotionEvent):216:218 -> onTouchEvent
 com.edgeflow.gestures.overlay.EdgeTriggerView$$ExternalSyntheticLambda0 -> l.q:
 # {"id":"sourceFile","fileName":"R8$$SyntheticClass"}
 # {"id":"com.android.tools.r8.synthesized"}
@@ -5337,87 +5357,87 @@ com.edgeflow.gestures.overlay.EdgeTriggerView$$ExternalSyntheticLambda0 -> l.q:
     1:1:void l.EdgeTriggerView$$ExternalSyntheticLambda0.<init>(l.EdgeTriggerView,int):0:0 -> <init>
       # {"id":"com.android.tools.r8.synthesized"}
       # {"id":"com.android.tools.r8.residualsignature","signature":"(Ll/s;I)V"}
-    6:11:void com.edgeflow.gestures.overlay.EdgeTriggerView.pendingSingleTapRunnable$lambda$4(com.edgeflow.gestures.overlay.EdgeTriggerView):127:127 -> run
+    6:11:void com.edgeflow.gestures.overlay.EdgeTriggerView.pendingSingleTapRunnable$lambda$4(com.edgeflow.gestures.overlay.EdgeTriggerView):130:130 -> run
       # {"id":"com.android.tools.r8.residualsignature","signature":"()V"}
     12:13:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> run
-    12:13:void com.edgeflow.gestures.overlay.EdgeTriggerView.pendingSingleTapRunnable$lambda$4(com.edgeflow.gestures.overlay.EdgeTriggerView):127 -> run
+    12:13:void com.edgeflow.gestures.overlay.EdgeTriggerView.pendingSingleTapRunnable$lambda$4(com.edgeflow.gestures.overlay.EdgeTriggerView):130 -> run
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    14:31:void com.edgeflow.gestures.overlay.EdgeTriggerView.pendingSingleTapRunnable$lambda$4(com.edgeflow.gestures.overlay.EdgeTriggerView):127:127 -> run
-    32:35:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):87:87 -> run
-    36:50:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):88:88 -> run
-    51:52:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):89:89 -> run
-    53:54:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):90:90 -> run
+    14:31:void com.edgeflow.gestures.overlay.EdgeTriggerView.pendingSingleTapRunnable$lambda$4(com.edgeflow.gestures.overlay.EdgeTriggerView):130:130 -> run
+    32:35:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):90:90 -> run
+    36:50:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):91:91 -> run
+    51:52:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):92:92 -> run
+    53:54:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):93:93 -> run
     55:56:java.util.Map com.edgeflow.gestures.model.EdgeZoneConfig.getGestures():145:145 -> run
-    55:56:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):90 -> run
+    55:56:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):93 -> run
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    57:86:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):90:90 -> run
-    87:88:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):91:91 -> run
-    89:90:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):93:93 -> run
+    57:86:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):93:93 -> run
+    87:88:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):94:94 -> run
+    89:90:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):96:96 -> run
     91:92:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> run
-    91:92:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):93 -> run
+    91:92:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):96 -> run
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    93:110:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):93:93 -> run
-    111:129:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):77:77 -> run
-    130:131:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):78:78 -> run
-    132:133:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):79:79 -> run
+    93:110:void com.edgeflow.gestures.overlay.EdgeTriggerView.swipeHoldRunnable$lambda$3(com.edgeflow.gestures.overlay.EdgeTriggerView):96:96 -> run
+    111:129:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):80:80 -> run
+    130:131:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):81:81 -> run
+    132:133:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):82:82 -> run
     134:135:java.util.Map com.edgeflow.gestures.model.EdgeZoneConfig.getGestures():145:145 -> run
-    134:135:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):79 -> run
+    134:135:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):82 -> run
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    136:167:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):79:79 -> run
-    168:169:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):80:80 -> run
-    170:171:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):82:82 -> run
+    136:167:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):82:82 -> run
+    168:169:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):83:83 -> run
+    170:171:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):85:85 -> run
     172:173:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> run
-    172:173:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):82 -> run
+    172:173:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):85 -> run
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    174:192:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):82:82 -> run
+    174:192:void com.edgeflow.gestures.overlay.EdgeTriggerView.longPressRunnable$lambda$2(com.edgeflow.gestures.overlay.EdgeTriggerView):85:85 -> run
 com.edgeflow.gestures.overlay.EdgeTriggerView$gestureDetector$1 -> l.r:
 # {"id":"sourceFile","fileName":"EdgeTriggerView.kt"}
     com.edgeflow.gestures.overlay.EdgeTriggerView this$0 -> a
       # {"id":"com.android.tools.r8.residualsignature","signature":"Ll/s;"}
-    3:6:void <init>(com.edgeflow.gestures.overlay.EdgeTriggerView):98:98 -> <init>
+    3:6:void <init>(com.edgeflow.gestures.overlay.EdgeTriggerView):101:101 -> <init>
       # {"id":"com.android.tools.r8.residualsignature","signature":"(Ll/s;)V"}
     6:9:android.os.Handler com.edgeflow.gestures.overlay.EdgeTriggerView.access$getHandler$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onDoubleTap
-    6:9:boolean onDoubleTap(android.view.MotionEvent):113 -> onDoubleTap
-    10:14:boolean onDoubleTap(android.view.MotionEvent):113:113 -> onDoubleTap
+    6:9:boolean onDoubleTap(android.view.MotionEvent):116 -> onDoubleTap
+    10:14:boolean onDoubleTap(android.view.MotionEvent):116:116 -> onDoubleTap
     15:16:android.os.Handler com.edgeflow.gestures.overlay.EdgeTriggerView.access$getHandler$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onDoubleTap
-    15:16:boolean onDoubleTap(android.view.MotionEvent):114 -> onDoubleTap
-    17:21:boolean onDoubleTap(android.view.MotionEvent):114:114 -> onDoubleTap
-    22:27:boolean onDoubleTap(android.view.MotionEvent):115:115 -> onDoubleTap
+    15:16:boolean onDoubleTap(android.view.MotionEvent):117 -> onDoubleTap
+    17:21:boolean onDoubleTap(android.view.MotionEvent):117:117 -> onDoubleTap
+    22:27:boolean onDoubleTap(android.view.MotionEvent):118:118 -> onDoubleTap
     28:29:void com.edgeflow.gestures.overlay.EdgeTriggerView.access$setDoubleTapConsumed$p(com.edgeflow.gestures.overlay.EdgeTriggerView,boolean):23:23 -> onDoubleTap
-    28:29:boolean onDoubleTap(android.view.MotionEvent):116 -> onDoubleTap
+    28:29:boolean onDoubleTap(android.view.MotionEvent):119 -> onDoubleTap
     30:33:boolean com.edgeflow.gestures.overlay.EdgeTriggerView.access$getHasDoubleTap$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onDoubleTap
-    30:33:boolean onDoubleTap(android.view.MotionEvent):117 -> onDoubleTap
+    30:33:boolean onDoubleTap(android.view.MotionEvent):120 -> onDoubleTap
     34:35:com.edgeflow.gestures.model.EdgeZoneConfig com.edgeflow.gestures.overlay.EdgeTriggerView.access$getZoneConfig$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onDoubleTap
-    34:35:boolean onDoubleTap(android.view.MotionEvent):118 -> onDoubleTap
+    34:35:boolean onDoubleTap(android.view.MotionEvent):121 -> onDoubleTap
     36:37:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onDoubleTap
-    36:37:boolean onDoubleTap(android.view.MotionEvent):118 -> onDoubleTap
+    36:37:boolean onDoubleTap(android.view.MotionEvent):121 -> onDoubleTap
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    38:61:boolean onDoubleTap(android.view.MotionEvent):118:118 -> onDoubleTap
-    62:67:boolean onDoubleTap(android.view.MotionEvent):120:120 -> onDoubleTap
+    38:61:boolean onDoubleTap(android.view.MotionEvent):121:121 -> onDoubleTap
+    62:67:boolean onDoubleTap(android.view.MotionEvent):123:123 -> onDoubleTap
     1:1:boolean l.EdgeTriggerView$gestureDetector$1.onDown(android.view.MotionEvent):0:0 -> onDown
       # {"id":"com.android.tools.r8.synthesized"}
     6:11:boolean com.edgeflow.gestures.overlay.EdgeTriggerView.access$getHasDoubleTap$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onSingleTapConfirmed
-    6:11:boolean onSingleTapConfirmed(android.view.MotionEvent):102 -> onSingleTapConfirmed
+    6:11:boolean onSingleTapConfirmed(android.view.MotionEvent):105 -> onSingleTapConfirmed
     12:15:boolean com.edgeflow.gestures.overlay.EdgeTriggerView.access$getActivePointerMoved$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onSingleTapConfirmed
-    12:15:boolean onSingleTapConfirmed(android.view.MotionEvent):102 -> onSingleTapConfirmed
+    12:15:boolean onSingleTapConfirmed(android.view.MotionEvent):105 -> onSingleTapConfirmed
     16:19:boolean com.edgeflow.gestures.overlay.EdgeTriggerView.access$isLongPressFired$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onSingleTapConfirmed
-    16:19:boolean onSingleTapConfirmed(android.view.MotionEvent):102 -> onSingleTapConfirmed
+    16:19:boolean onSingleTapConfirmed(android.view.MotionEvent):105 -> onSingleTapConfirmed
     20:23:boolean com.edgeflow.gestures.overlay.EdgeTriggerView.access$isSwipeInstantFired$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onSingleTapConfirmed
-    20:23:boolean onSingleTapConfirmed(android.view.MotionEvent):103 -> onSingleTapConfirmed
+    20:23:boolean onSingleTapConfirmed(android.view.MotionEvent):106 -> onSingleTapConfirmed
     24:27:boolean com.edgeflow.gestures.overlay.EdgeTriggerView.access$isSwipeHoldFired$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onSingleTapConfirmed
-    24:27:boolean onSingleTapConfirmed(android.view.MotionEvent):103 -> onSingleTapConfirmed
+    24:27:boolean onSingleTapConfirmed(android.view.MotionEvent):106 -> onSingleTapConfirmed
     28:31:boolean com.edgeflow.gestures.overlay.EdgeTriggerView.access$isSlidingEdge$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onSingleTapConfirmed
-    28:31:boolean onSingleTapConfirmed(android.view.MotionEvent):103 -> onSingleTapConfirmed
+    28:31:boolean onSingleTapConfirmed(android.view.MotionEvent):106 -> onSingleTapConfirmed
     32:35:boolean com.edgeflow.gestures.overlay.EdgeTriggerView.access$isPieTracking$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onSingleTapConfirmed
-    32:35:boolean onSingleTapConfirmed(android.view.MotionEvent):104 -> onSingleTapConfirmed
+    32:35:boolean onSingleTapConfirmed(android.view.MotionEvent):107 -> onSingleTapConfirmed
     36:39:boolean com.edgeflow.gestures.overlay.EdgeTriggerView.access$isCursorTracking$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onSingleTapConfirmed
-    36:39:boolean onSingleTapConfirmed(android.view.MotionEvent):104 -> onSingleTapConfirmed
+    36:39:boolean onSingleTapConfirmed(android.view.MotionEvent):107 -> onSingleTapConfirmed
     40:41:com.edgeflow.gestures.model.EdgeZoneConfig com.edgeflow.gestures.overlay.EdgeTriggerView.access$getZoneConfig$p(com.edgeflow.gestures.overlay.EdgeTriggerView):23:23 -> onSingleTapConfirmed
-    40:41:boolean onSingleTapConfirmed(android.view.MotionEvent):106 -> onSingleTapConfirmed
+    40:41:boolean onSingleTapConfirmed(android.view.MotionEvent):109 -> onSingleTapConfirmed
     42:43:com.edgeflow.gestures.model.EdgeSide com.edgeflow.gestures.model.EdgeZoneConfig.getSide():137:137 -> onSingleTapConfirmed
-    42:43:boolean onSingleTapConfirmed(android.view.MotionEvent):106 -> onSingleTapConfirmed
+    42:43:boolean onSingleTapConfirmed(android.view.MotionEvent):109 -> onSingleTapConfirmed
       # {"id":"com.android.tools.r8.rewriteFrame","conditions":["throws(Ljava/lang/NullPointerException;)"],"actions":["removeInnerFrames(1)"]}
-    44:70:boolean onSingleTapConfirmed(android.view.MotionEvent):106:106 -> onSingleTapConfirmed
+    44:70:boolean onSingleTapConfirmed(android.view.MotionEvent):109:109 -> onSingleTapConfirmed
 com.edgeflow.gestures.overlay.FlowRecentsOverlay -> l.w:
 # {"id":"sourceFile","fileName":"FlowRecentsOverlay.kt"}
     android.content.Context context -> a
@@ -6851,9 +6871,11 @@ com.edgeflow.gestures.service.EdgeAccessibilityService -> com.edgeflow.gestures.
     53:57:kotlin.Pair kotlin.TuplesKt.to(java.lang.Object,java.lang.Object):43:43 -> a
     53:57:void activateCursorFromPie(com.edgeflow.gestures.model.EdgeSide,float,float):806 -> a
     58:68:void activateCursorFromPie(com.edgeflow.gestures.model.EdgeSide,float,float):806:806 -> a
-    69:70:void com.edgeflow.gestures.overlay.EdgeTriggerView.enterCursorMode():135:135 -> a
+    69:70:void <init>():138:138 -> a
+    69:70:void com.edgeflow.gestures.overlay.EdgeTriggerView.enterCursorMode():138 -> a
     69:70:void activateCursorFromPie(com.edgeflow.gestures.model.EdgeSide,float,float):806 -> a
-    71:72:void com.edgeflow.gestures.overlay.EdgeTriggerView.enterCursorMode():136:136 -> a
+    71:72:void <init>():139:139 -> a
+    71:72:void com.edgeflow.gestures.overlay.EdgeTriggerView.enterCursorMode():139 -> a
     71:72:void activateCursorFromPie(com.edgeflow.gestures.model.EdgeSide,float,float):806 -> a
     73:76:void activateCursorFromPie(com.edgeflow.gestures.model.EdgeSide,float,float):807:807 -> a
     77:78:void activateCursorFromPie(com.edgeflow.gestures.model.EdgeSide,float,float):812:812 -> a
@@ -8047,15 +8069,18 @@ com.edgeflow.gestures.service.EdgeAccessibilityService -> com.edgeflow.gestures.
     68:68:void syncOverlays(com.edgeflow.gestures.model.AppConfig):482:482 -> j
     69:70:void syncOverlays(com.edgeflow.gestures.model.AppConfig):484:485 -> j
     71:71:void syncOverlays(com.edgeflow.gestures.model.AppConfig):484:484 -> j
-    72:72:void <init>():145:145 -> j
-    72:72:void com.edgeflow.gestures.overlay.EdgeTriggerView.updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean):145 -> j
+    72:72:void com.edgeflow.gestures.overlay.EdgeTriggerView.updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean):148:148 -> j
     72:72:void syncOverlays(com.edgeflow.gestures.model.AppConfig):488 -> j
-    73:75:void com.edgeflow.gestures.overlay.EdgeTriggerView.updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean):146:148 -> j
-    73:75:void syncOverlays(com.edgeflow.gestures.model.AppConfig):488 -> j
-    76:76:void <init>():149:149 -> j
-    76:76:void com.edgeflow.gestures.overlay.EdgeTriggerView.updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean):149 -> j
+    73:73:void <init>():149:149 -> j
+    73:73:void com.edgeflow.gestures.overlay.EdgeTriggerView.updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean):149 -> j
+    73:73:void syncOverlays(com.edgeflow.gestures.model.AppConfig):488 -> j
+    74:75:void com.edgeflow.gestures.overlay.EdgeTriggerView.updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean):150:151 -> j
+    74:75:void syncOverlays(com.edgeflow.gestures.model.AppConfig):488 -> j
+    76:76:java.util.concurrent.ExecutorService rootKillExecutorLazy$lambda$13():152:152 -> j
+    76:76:void com.edgeflow.gestures.overlay.EdgeTriggerView.updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean):152 -> j
     76:76:void syncOverlays(com.edgeflow.gestures.model.AppConfig):488 -> j
-    77:77:void com.edgeflow.gestures.overlay.EdgeTriggerView.updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean):150:150 -> j
+    77:77:java.lang.Object getRootKillExecutor$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService):153:153 -> j
+    77:77:void com.edgeflow.gestures.overlay.EdgeTriggerView.updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean):153 -> j
     77:77:void syncOverlays(com.edgeflow.gestures.model.AppConfig):488 -> j
     78:79:void syncOverlays(com.edgeflow.gestures.model.AppConfig):489:490 -> j
     3:11:void updateImeBounds():278:278 -> k

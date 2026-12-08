@@ -53,6 +53,9 @@ class EdgeTriggerView(
     private var lastRawY = 0f
     private var maxDownDy = 0f
     private var maxUpDy = 0f
+    private var downTurnOriginInward = 0f
+    private var upTurnOriginInward = 0f
+    private var bottomTurnOriginX = 0f
     private var lastTapUpTimeMs = 0L
 
     private var hasLongPress = false
@@ -197,6 +200,9 @@ class EdgeTriggerView(
                 lastRawY = downRawY
                 maxDownDy = 0f
                 maxUpDy = 0f
+                downTurnOriginInward = 0f
+                upTurnOriginInward = 0f
+                bottomTurnOriginX = 0f
                 isLongPressFired = false
                 isSwipeHoldFired = false
                 isSwipeInstantFired = false
@@ -247,10 +253,35 @@ class EdgeTriggerView(
                 }
 
                 val inward = inwardDelta(dx, dy)
-                val lThresh = swipeThresholdPx * 0.55f
+                val stepInward = inwardDelta(stepDx, stepDy)
+                val isBottomEdge = zoneConfig.side == EdgeSide.BOTTOM
+                val lVertThresh = maxOf(swipeThresholdPx * 0.65f, 18f * density)
+                val lHorizThresh = maxOf(swipeThresholdPx * 0.75f, 22f * density)
 
-                // Check L-shaped swipes FIRST before slider mode can hijack vertical motion
-                if (hasSwipeDownIn && maxDownDy >= lThresh && inward >= lThresh) {
+                // Track the horizontal position at the end of the vertical segment so natural thumb arc
+                // during a straight down/up swipe never counts as a horizontal turn.
+                if (stepDy > 0f && stepDy >= abs(stepInward)) {
+                    downTurnOriginInward = inward
+                }
+                if (stepDy < 0f && -stepDy >= abs(stepInward)) {
+                    upTurnOriginInward = inward
+                    if (isBottomEdge) bottomTurnOriginX = dx
+                }
+
+                val downTurnHoriz = inward - downTurnOriginInward
+                val upTurnHoriz = inward - upTurnOriginInward
+                val bottomTurnHoriz = abs(dx - bottomTurnOriginX)
+
+                val downInCompleted = hasSwipeDownIn && !isBottomEdge &&
+                    maxDownDy >= lVertThresh && inward >= lHorizThresh * 0.75f && downTurnHoriz >= lHorizThresh
+                val upInCompleted = hasSwipeUpIn && maxUpDy >= lVertThresh && if (isBottomEdge) {
+                    bottomTurnHoriz >= lHorizThresh
+                } else {
+                    inward >= lHorizThresh * 0.75f && upTurnHoriz >= lHorizThresh
+                }
+
+                // Check L-shaped swipes FIRST before slider mode or SWIPE_IN can hijack vertical motion
+                if (downInCompleted) {
                     handler.removeCallbacks(swipeHoldRunnable)
                     isSwipeInstantFired = true
                     isSlidingEdge = false
@@ -260,7 +291,7 @@ class EdgeTriggerView(
                     onGestureDetected(zoneConfig.side, GestureType.SWIPE_DOWN_IN, rawX, rawY)
                     return true
                 }
-                if (hasSwipeUpIn && maxUpDy >= lThresh && inward >= lThresh) {
+                if (upInCompleted) {
                     handler.removeCallbacks(swipeHoldRunnable)
                     isSwipeInstantFired = true
                     isSlidingEdge = false
@@ -273,9 +304,11 @@ class EdgeTriggerView(
 
                 // Only enter Edge Slider mode if finger stays right along the edge (not turning inward)
                 val sliderMode = zoneConfig.sliderMode
-                if (sliderMode != SliderMode.NONE && inward < lThresh) {
+                val maxTurnHoriz = maxOf(downTurnHoriz, upTurnHoriz)
+                if (sliderMode != SliderMode.NONE && maxTurnHoriz < lHorizThresh) {
                     val alongEdgeDelta = if (zoneConfig.side == EdgeSide.BOTTOM) dx else -dy
-                    if (!isSlidingEdge && abs(alongEdgeDelta) > swipeThresholdPx * 0.75f &&
+                    val sliderEntryMult = if (hasSwipeDownIn || hasSwipeUpIn) 1.25f else 0.75f
+                    if (!isSlidingEdge && abs(alongEdgeDelta) > swipeThresholdPx * sliderEntryMult &&
                         abs(alongEdgeDelta) > abs(inward) * 2.0f
                     ) {
                         isSlidingEdge = true
@@ -285,7 +318,7 @@ class EdgeTriggerView(
                         onEdgeSlideDelta(zoneConfig.side, sliderMode, stepDelta)
                         return true
                     }
-                } else if (isSlidingEdge && inward >= lThresh) {
+                } else if (isSlidingEdge && maxTurnHoriz >= lHorizThresh) {
                     // User turned inward from vertical slide -> cancel slider so L-swipe or inward swipe works
                     isSlidingEdge = false
                 }
@@ -295,6 +328,11 @@ class EdgeTriggerView(
                     handler.removeCallbacks(swipeHoldRunnable)
                     pendingHoldGesture = null
                     activeSwipeDirection = null
+                    maxDownDy = 0f
+                    maxUpDy = 0f
+                    downTurnOriginInward = inward
+                    upTurnOriginInward = inward
+                    bottomTurnOriginX = dx
                 }
 
                 val detected = classifySwipe(dx, dy)
@@ -303,16 +341,14 @@ class EdgeTriggerView(
                     handler.removeCallbacks(swipeHoldRunnable)
 
                     val isPieAction = zoneConfig.gestures[detected]?.type == ActionType.OPEN_PIE_MENU
-                    val holdGesture = if (isPieAction) null else when (detected) {
+                    val waitForLTurn = (detected == GestureType.SWIPE_DOWN && hasSwipeDownIn && !isBottomEdge) ||
+                        (detected == GestureType.SWIPE_UP && hasSwipeUpIn)
+                    val holdGesture = if (isPieAction || waitForLTurn) null else when (detected) {
                         GestureType.SWIPE_IN -> if (hasSwipeHold) GestureType.SWIPE_HOLD else null
                         GestureType.SWIPE_UP -> if (hasSwipeUpHold) GestureType.SWIPE_UP_HOLD else null
                         GestureType.SWIPE_DOWN -> if (hasSwipeDownHold) GestureType.SWIPE_DOWN_HOLD else null
                         else -> null
                     }
-                    val waitForLTurn = !isPieAction && (
-                        (detected == GestureType.SWIPE_DOWN && hasSwipeDownIn) ||
-                            (detected == GestureType.SWIPE_UP && hasSwipeUpIn)
-                        )
 
                     if (holdGesture != null) {
                         pendingHoldGesture = holdGesture
@@ -360,13 +396,25 @@ class EdgeTriggerView(
                 val dx = rawX - downRawX
                 val dy = rawY - downRawY
                 val inward = inwardDelta(dx, dy)
-                val lThresh = swipeThresholdPx * 0.50f
+                val isBottomEdge = zoneConfig.side == EdgeSide.BOTTOM
+                val lVertThresh = maxOf(swipeThresholdPx * 0.60f, 18f * density)
+                val lHorizThresh = maxOf(swipeThresholdPx * 0.70f, 20f * density)
+                val downTurnHoriz = inward - downTurnOriginInward
+                val upTurnHoriz = inward - upTurnOriginInward
+                val bottomTurnHoriz = abs(dx - bottomTurnOriginX)
 
-                if (hasSwipeDownIn && maxDownDy >= lThresh && inward >= lThresh) {
+                if (hasSwipeDownIn && !isBottomEdge &&
+                    maxDownDy >= lVertThresh && inward >= lHorizThresh * 0.75f && downTurnHoriz >= lHorizThresh
+                ) {
                     onGestureDetected(zoneConfig.side, GestureType.SWIPE_DOWN_IN, rawX, rawY)
                     return true
                 }
-                if (hasSwipeUpIn && maxUpDy >= lThresh && inward >= lThresh) {
+                if (hasSwipeUpIn && maxUpDy >= lVertThresh && if (isBottomEdge) {
+                        bottomTurnHoriz >= lHorizThresh
+                    } else {
+                        inward >= lHorizThresh * 0.75f && upTurnHoriz >= lHorizThresh
+                    }
+                ) {
                     onGestureDetected(zoneConfig.side, GestureType.SWIPE_UP_IN, rawX, rawY)
                     return true
                 }
