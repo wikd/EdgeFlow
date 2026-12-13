@@ -23,6 +23,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
@@ -76,7 +77,7 @@ class EdgeAccessibilityService : AccessibilityService() {
     private val appSearchOverlay: AppSearchOverlay by appSearchOverlayLazy
     private val cursorOverlayLazy = lazy(LazyThreadSafetyMode.NONE) {
         CursorOverlay(this, windowManager) { tx, ty, isLong ->
-            handler.postDelayed({ dispatchCursorTap(tx, ty, isLong) }, 36L)
+            handler.postDelayed({ dispatchCursorTap(tx, ty, isLong) }, 65L)
         }
     }
     private val cursorOverlay: CursorOverlay by cursorOverlayLazy
@@ -97,16 +98,18 @@ class EdgeAccessibilityService : AccessibilityService() {
                     }
                     runCatching { startActivity(intent) }
                 } else {
+                    lastPointerTriggerDown = false
                     executeAction(activePieSide, action, rx, ry)
                 }
             },
             onPointerActivated = { rx, ry ->
-                activateCursorFromPie(activePieSide, rx, ry)
+                activateCursorFromPie(activePieSide, rx, ry, fingerStillDown = true)
             }
         )
     }
     private val pieMenuOverlay: PieMenuOverlay by pieMenuOverlayLazy
     private var cursorLongPressArmed = false
+    private var lastPointerTriggerDown = false
 
     private val hapticEffectObj: Any? by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -135,6 +138,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         }
     }
     private val edgeViews = mutableMapOf<Pair<EdgeSide, EdgeSlot>, EdgeTriggerView>()
+    private var activeOverridePkg: String? = null
     private var activePieSlot: EdgeSlot = EdgeSlot.MIDDLE
     private var currentConfig = AppConfig()
     private var torchCameraId: String? = null
@@ -213,6 +217,11 @@ class EdgeAccessibilityService : AccessibilityService() {
             val pkg = event.packageName?.toString()
             if (!pkg.isNullOrBlank() && pkg != packageName && pkg != "com.android.systemui" && forceStopStage == 0) {
                 lastForegroundPackage = pkg
+                if (currentConfig.perAppActionsEnabled && currentConfig.perAppOverrides.isNotEmpty()) {
+                    applyPerAppOverride(pkg)
+                } else if (activeOverridePkg != null) {
+                    applyPerAppOverride(null)
+                }
                 if (!pkg.contains("launcher", ignoreCase = true) && !pkg.contains("settings", ignoreCase = true)) {
                     recentPackages.remove(pkg)
                     recentPackages.addFirst(pkg)
@@ -302,7 +311,7 @@ class EdgeAccessibilityService : AccessibilityService() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_BACKGROUND) {
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
             if (pieMenuOverlayLazy.isInitialized()) pieMenuOverlay.trimMemory()
             if (appSearchOverlayLazy.isInitialized()) appSearchOverlay.trimMemory()
             if (flowRecentsOverlayLazy.isInitialized()) flowRecentsOverlay.trimMemory()
@@ -398,14 +407,20 @@ class EdgeAccessibilityService : AccessibilityService() {
         val minRemainingHeight = dpToPx(120).roundToInt()
         val isLandscape = screenW > screenH
 
+        if (!cfg.perAppActionsEnabled || cfg.perAppOverrides.isEmpty()) {
+            activeOverridePkg = null
+        } else if (activeOverridePkg != null && cfg.perAppOverrides[activeOverridePkg]?.enabled != true) {
+            activeOverridePkg = null
+        }
+
         val desiredZones = mutableListOf<Triple<EdgeSide, EdgeSlot, EdgeZoneConfig>>()
         listOf(cfg.leftZone, cfg.rightZone, cfg.bottomZone).forEach { rootZone ->
             if (rootZone.side != EdgeSide.BOTTOM && rootZone.multiZoneEnabled) {
                 EdgeSlot.entries.forEach { slot ->
-                    desiredZones.add(Triple(rootZone.side, slot, rootZone.effectiveZone(slot)))
+                    desiredZones.add(Triple(rootZone.side, slot, cfg.effectiveZoneForApp(rootZone.side, slot, activeOverridePkg)))
                 }
             } else {
-                desiredZones.add(Triple(rootZone.side, EdgeSlot.MIDDLE, rootZone))
+                desiredZones.add(Triple(rootZone.side, EdgeSlot.MIDDLE, cfg.effectiveZoneForApp(rootZone.side, EdgeSlot.MIDDLE, activeOverridePkg)))
             }
         }
 
@@ -537,8 +552,29 @@ class EdgeAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun applyPerAppOverride(pkg: String?) {
+        val cfg = currentConfig
+        val nextOverride = if (cfg.perAppActionsEnabled && pkg != null) {
+            cfg.perAppOverrides[pkg]?.takeIf { it.enabled }
+        } else null
+        val nextPkg = if (nextOverride != null) pkg else null
+        if (nextPkg == activeOverridePkg) return
+
+        activeOverridePkg = nextPkg
+        val swipeThresholdPx = dpToPx(cfg.swipeThresholdDp)
+        val longPressMs = cfg.longPressMs.toLong()
+        edgeViews.forEach { (key, view) ->
+            val effective = cfg.effectiveZoneForApp(key.first, key.second, activeOverridePkg)
+            view.updateConfig(effective, swipeThresholdPx, longPressMs, cfg.hideTriggerZones)
+            val targetVis = if (effective.enabled) View.VISIBLE else View.GONE
+            if (view.visibility != targetVis) {
+                view.visibility = targetVis
+            }
+        }
+    }
+
     private fun handleGesture(side: EdgeSide, slot: EdgeSlot, gesture: GestureType, rawX: Float, rawY: Float) {
-        val zone = currentConfig.zoneFor(side).effectiveZone(slot)
+        val zone = currentConfig.effectiveZoneForApp(side, slot, activeOverridePkg)
         val action = zone.gestures[gesture] ?: return
         if (action.type == ActionType.NONE) return
         if (action.type == ActionType.OPEN_PIE_MENU && !pieController.isEnabled()) return
@@ -549,6 +585,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         if (action.type == ActionType.OPEN_PIE_MENU || action.type == ActionType.POINTER) {
             activePieSlot = slot
         }
+        lastPointerTriggerDown = (gesture != GestureType.TAP && gesture != GestureType.DOUBLE_TAP)
         executeAction(side, action, rawX, rawY)
     }
 
@@ -647,12 +684,20 @@ class EdgeAccessibilityService : AccessibilityService() {
     private fun executeAction(side: EdgeSide, action: GestureAction, rawX: Float, rawY: Float) {
         when (action.type) {
             ActionType.NONE, ActionType.FOLDER -> Unit
-            ActionType.POINTER -> activateCursorFromPie(side, rawX, rawY)
+            ActionType.POINTER -> activateCursorFromPie(side, rawX, rawY, fingerStillDown = lastPointerTriggerDown)
             ActionType.DISABLE_PIE_5S -> {
                 pieMenuOverlay.dismiss()
                 pieController.disableTemporarily(PieController.DEFAULT_DISABLE_MS)
                 Toast.makeText(this, "Pie disabled for 5s", Toast.LENGTH_SHORT).show()
             }
+            ActionType.SCROLL_UP -> performScrollAction(forward = false, toEnd = false)
+            ActionType.SCROLL_DOWN -> performScrollAction(forward = true, toEnd = false)
+            ActionType.SCROLL_TOP -> performScrollAction(forward = false, toEnd = true)
+            ActionType.SCROLL_BOTTOM -> performScrollAction(forward = true, toEnd = true)
+            ActionType.CLIPBOARD_COPY -> performTextNodeAction(AccessibilityNodeInfo.ACTION_COPY)
+            ActionType.CLIPBOARD_PASTE -> performTextNodeAction(AccessibilityNodeInfo.ACTION_PASTE)
+            ActionType.CLIPBOARD_CUT -> performTextNodeAction(AccessibilityNodeInfo.ACTION_CUT)
+            ActionType.CLIPBOARD_SELECT_ALL -> performSelectAllAction()
             ActionType.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
             ActionType.HOME -> performGlobalAction(GLOBAL_ACTION_HOME)
             ActionType.RECENTS -> {
@@ -737,7 +782,7 @@ class EdgeAccessibilityService : AccessibilityService() {
             ActionType.OPEN_PIE_MENU -> {
                 if (!pieController.isEnabled()) return
                 activePieSide = side
-                val pieZone = currentConfig.zoneFor(side).effectiveZone(activePieSlot)
+                val pieZone = currentConfig.effectiveZoneForApp(side, activePieSlot, activeOverridePkg)
                 val (w, h) = getScreenSize()
                 val usableH = if (imeTopPx > 0) imeTopPx else h
                 val cx = if (rawX > 0f) rawX else w / 2f
@@ -746,13 +791,13 @@ class EdgeAccessibilityService : AccessibilityService() {
                     side = side,
                     slices = pieZone.pieSlices,
                     innerArcCount = pieZone.innerArcCount,
-                    pieScale = currentConfig.pieScale,
-                    iconSizeScale = currentConfig.pieIconSizeScale,
-                    arcSpread = currentConfig.pieArcSpread,
-                    ringGapScale = currentConfig.pieRingGapScale,
-                    touchPaddingDp = currentConfig.pieTouchPaddingDp,
-                    folderOpenDelayMs = currentConfig.folderOpenDelayMs,
-                    showLabels = currentConfig.pieShowLabels,
+                    pieScale = pieZone.pieScale,
+                    iconSizeScale = pieZone.pieIconSizeScale,
+                    arcSpread = pieZone.pieArcSpread,
+                    ringGapScale = pieZone.pieRingGapScale,
+                    touchPaddingDp = pieZone.pieTouchPaddingDp,
+                    folderOpenDelayMs = pieZone.folderOpenDelayMs,
+                    showLabels = pieZone.pieShowLabels,
                     use8BitIcons = currentConfig.pieUse8BitIcons,
                     pixelateAppIcons = currentConfig.piePixelateAppIcons,
                     anchorX = cx,
@@ -797,13 +842,16 @@ class EdgeAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun activateCursorFromPie(side: EdgeSide, rx: Float, ry: Float) {
+    private fun activateCursorFromPie(side: EdgeSide, rx: Float, ry: Float, fingerStillDown: Boolean = true) {
         cursorLongPressArmed = false
-        if (currentConfig.zoneFor(side).hapticEnabled) {
+        val effective = currentConfig.zoneFor(side).effectiveZone(activePieSlot)
+        if (effective.hapticEnabled) {
             vibrateHaptic()
         }
         val (w, h) = getScreenSize()
-        (edgeViews[side to activePieSlot] ?: edgeViews[side to EdgeSlot.MIDDLE])?.enterCursorMode()
+        if (fingerStillDown) {
+            (edgeViews[side to activePieSlot] ?: edgeViews[side to EdgeSlot.MIDDLE])?.enterCursorMode()
+        }
         cursorOverlay.show(
             startRawX = rx,
             startRawY = ry,
@@ -814,14 +862,122 @@ class EdgeAccessibilityService : AccessibilityService() {
             speed = currentConfig.cursorSpeed,
             mode = currentConfig.cursorMode,
             timeoutMs = currentConfig.cursorTimeoutMs,
-            offsetXdp = currentConfig.cursorOffsetXdp,
-            offsetYdp = currentConfig.cursorOffsetYdp
+            offsetXdp = effective.cursorOffsetXdp,
+            offsetYdp = effective.cursorOffsetYdp,
+            fingerStillDown = fingerStillDown
         )
     }
 
+    private fun performTextNodeAction(nodeAction: Int) {
+        val root = rootInActiveWindow ?: return
+        val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+        focus?.performAction(nodeAction)
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            focus?.recycle()
+            root.recycle()
+        }
+    }
+
+    private fun performSelectAllAction() {
+        val root = rootInActiveWindow ?: return
+        val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+        if (focus != null) {
+            val len = focus.text?.length ?: 0
+            val args = Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, len)
+            }
+            if (!focus.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, args)) {
+                focus.performAction(AccessibilityNodeInfo.ACTION_SELECT)
+            }
+        }
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            focus?.recycle()
+            root.recycle()
+        }
+    }
+
+    private fun performScrollAction(forward: Boolean, toEnd: Boolean) {
+        val root = rootInActiveWindow
+        val scrollable = root?.let { findScrollableNode(it) }
+        val nodeAction = if (forward) {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+        } else {
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        }
+        var handled = false
+        if (scrollable != null) {
+            if (toEnd) {
+                var steps = 0
+                while (steps < 14 && scrollable.performAction(nodeAction)) {
+                    handled = true
+                    steps++
+                }
+            } else {
+                handled = scrollable.performAction(nodeAction)
+            }
+        }
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            if (scrollable != null && scrollable !== root) scrollable.recycle()
+            root?.recycle()
+        }
+        if (!handled && !toEnd) {
+            val (w, h) = getScreenSize()
+            val x = w * 0.5f
+            val startY = if (forward) h * 0.72f else h * 0.28f
+            val endY = if (forward) h * 0.28f else h * 0.72f
+            val path = Path().apply {
+                moveTo(x, startY)
+                lineTo(x, endY)
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 180L))
+                .build()
+            dispatchGesture(gesture, null, null)
+        }
+    }
+
+    private fun findScrollableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        var visited = 0
+        var best: AccessibilityNodeInfo? = null
+        while (queue.isNotEmpty() && visited < 64) {
+            val node = queue.removeFirst()
+            visited++
+            if (node.isScrollable && node.isVisibleToUser) {
+                best = node
+                break
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && node !== root) {
+                node.recycle()
+            }
+        }
+        while (queue.isNotEmpty()) {
+            val rem = queue.removeFirst()
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && rem !== root) {
+                rem.recycle()
+            }
+        }
+        return best
+    }
+
     private fun dispatchCursorTap(x: Float, y: Float, isLongPress: Boolean) {
-        val path = Path().apply { moveTo(x, y) }
-        val duration = if (isLongPress) 600L else 40L
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo(x + 0.5f, y + 0.5f)
+        }
+        val duration = if (isLongPress) 650L else 75L
         val stroke = GestureDescription.StrokeDescription(path, 0L, duration)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
         val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
@@ -830,10 +986,12 @@ class EdgeAccessibilityService : AccessibilityService() {
             }
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
+                Toast.makeText(this@EdgeAccessibilityService, "Tap cancelled by system", Toast.LENGTH_SHORT).show()
                 cursorOverlay.resumeAfterTap()
             }
         }, handler)
         if (!dispatched) {
+            Toast.makeText(this, "Tap gesture rejected", Toast.LENGTH_SHORT).show()
             cursorOverlay.resumeAfterTap()
         }
     }

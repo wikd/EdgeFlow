@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.LruCache
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -37,9 +38,9 @@ class AppSearchOverlay(
 ) {
     private data class AppEntry(
         val label: String,
+        val labelLower: String,
         val packageName: String,
-        val launchIntent: Intent,
-        val icon: Drawable?
+        val launchIntent: Intent
     )
 
     private val bgExecutor = Executors.newSingleThreadExecutor()
@@ -48,6 +49,8 @@ class AppSearchOverlay(
 
     private var allApps: List<AppEntry> = emptyList()
     private var filteredApps: List<AppEntry> = emptyList()
+    private val iconCache = LruCache<String, Drawable>(48)
+    private val rowBgColor = Color.parseColor("#1A202C")
     private var useFuzzy: Boolean = true
     @Volatile private var isLoading = false
 
@@ -81,16 +84,16 @@ class AppSearchOverlay(
                 .mapNotNull { info ->
                     val pkg = info.activityInfo.packageName
                     val launch = pm.getLaunchIntentForPackage(pkg) ?: return@mapNotNull null
-                    val icon = runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
+                    val label = info.loadLabel(pm).toString()
                     AppEntry(
-                        label = info.loadLabel(pm).toString(),
+                        label = label,
+                        labelLower = label.lowercase(),
                         packageName = pkg,
-                        launchIntent = launch,
-                        icon = icon
+                        launchIntent = launch
                     )
                 }
                 .distinctBy { it.packageName }
-                .sortedBy { it.label.lowercase() }
+                .sortedBy { it.labelLower }
             mainHandler.post {
                 isLoading = false
                 allApps = list
@@ -140,10 +143,12 @@ class AppSearchOverlay(
         if (!isShowing) {
             allApps = emptyList()
             filteredApps = emptyList()
+            iconCache.evictAll()
         }
     }
 
     fun destroy() {
+        mainHandler.removeCallbacksAndMessages(null)
         val view = rootView
         if (isAdded && view != null) {
             runCatching { windowManager.removeViewImmediate(view) }
@@ -151,6 +156,7 @@ class AppSearchOverlay(
         isAdded = false
         isShowing = false
         rootView = null
+        iconCache.evictAll()
         bgExecutor.shutdownNow()
     }
 
@@ -241,10 +247,10 @@ class AppSearchOverlay(
         filteredApps = if (q.isEmpty()) {
             allApps
         } else if (!useFuzzy) {
-            allApps.filter { it.label.lowercase().contains(q) }
+            allApps.filter { it.labelLower.contains(q) }
         } else {
             allApps.mapNotNull { app ->
-                val score = fuzzyScore(app.label.lowercase(), q)
+                val score = fuzzyScore(app.labelLower, q)
                 if (score > 0) app to score else null
             }.sortedByDescending { it.second }.map { it.first }
         }
@@ -281,6 +287,12 @@ class AppSearchOverlay(
 
     private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).roundToInt()
 
+    private class RowHolder(
+        val iconView: ImageView,
+        val labelView: TextView,
+        var boundEntry: AppEntry? = null
+    )
+
     private inner class AppAdapter : BaseAdapter() {
         override fun getCount(): Int = filteredApps.size
         override fun getItem(position: Int): Any = filteredApps[position]
@@ -288,28 +300,48 @@ class AppSearchOverlay(
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val app = filteredApps[position]
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1A202C"))
-                    cornerRadius = dp(14).toFloat()
-                }
-                setPadding(dp(12), dp(9), dp(12), dp(9))
-                setOnClickListener { launchApp(app) }
-            }
-            if (app.icon != null) {
-                row.addView(ImageView(context).apply {
-                    setImageDrawable(app.icon)
+            val row: LinearLayout
+            val holder: RowHolder
+            if (convertView is LinearLayout && convertView.tag is RowHolder) {
+                row = convertView
+                holder = convertView.tag as RowHolder
+            } else {
+                val iconView = ImageView(context).apply {
                     layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(12) }
-                })
+                }
+                val labelView = TextView(context).apply {
+                    textSize = 14f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                }
+                holder = RowHolder(iconView, labelView)
+                row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = GradientDrawable().apply {
+                        setColor(rowBgColor)
+                        cornerRadius = dp(14).toFloat()
+                    }
+                    setPadding(dp(12), dp(9), dp(12), dp(9))
+                    addView(iconView)
+                    addView(labelView)
+                    tag = holder
+                    setOnClickListener { holder.boundEntry?.let { launchApp(it) } }
+                }
             }
-            row.addView(TextView(context).apply {
-                text = app.label
-                textSize = 14f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-            })
+            holder.boundEntry = app
+            holder.labelView.text = app.label
+            val cachedIcon = iconCache.get(app.packageName) ?: runCatching {
+                context.packageManager.getApplicationIcon(app.packageName).also {
+                    iconCache.put(app.packageName, it)
+                }
+            }.getOrNull()
+            if (cachedIcon != null) {
+                holder.iconView.visibility = View.VISIBLE
+                holder.iconView.setImageDrawable(cachedIcon)
+            } else {
+                holder.iconView.visibility = View.GONE
+            }
             return row
         }
     }

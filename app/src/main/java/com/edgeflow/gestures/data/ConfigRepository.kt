@@ -10,6 +10,7 @@ import com.edgeflow.gestures.model.EdgeSubZoneConfig
 import com.edgeflow.gestures.model.EdgeZoneConfig
 import com.edgeflow.gestures.model.GestureAction
 import com.edgeflow.gestures.model.GestureType
+import com.edgeflow.gestures.model.PerAppOverride
 import com.edgeflow.gestures.model.PieSliceItem
 import com.edgeflow.gestures.model.SliderMode
 import org.json.JSONArray
@@ -109,6 +110,38 @@ class ConfigRepository private constructor(context: Context) {
         put("swipeThresholdDp", cfg.swipeThresholdDp)
         put("longPressMs", cfg.longPressMs)
         put("sliderSensitivity", cfg.sliderSensitivity.toDouble())
+        put("perAppActionsEnabled", cfg.perAppActionsEnabled)
+        val ovObj = JSONObject()
+        cfg.perAppOverrides.forEach { (pkg, ov) ->
+            val gObj = JSONObject()
+            ov.gestures.forEach { (g, a) -> gObj.put(g.name, actionToJson(a)) }
+            ovObj.put(pkg, JSONObject().apply {
+                ov.appLabel?.let { put("appLabel", it) }
+                put("enabled", ov.enabled)
+                put("pauseEdgeFlow", ov.pauseEdgeFlow)
+                put("gestures", gObj)
+                ov.pieSlices?.let { slices ->
+                    val sArr = JSONArray()
+                    slices.forEach { slice ->
+                        sArr.put(JSONObject().apply {
+                            put("id", slice.id)
+                            put("action", actionToJson(slice.action))
+                            slice.customLabel?.let { put("customLabel", it) }
+                        })
+                    }
+                    put("pieSlices", sArr)
+                }
+                ov.innerArcCount?.let { put("innerArcCount", it) }
+                ov.pieScale?.let { put("pieScale", it.toDouble()) }
+                ov.pieIconSizeScale?.let { put("pieIconSizeScale", it.toDouble()) }
+                ov.pieArcSpread?.let { put("pieArcSpread", it.toDouble()) }
+                ov.pieRingGapScale?.let { put("pieRingGapScale", it.toDouble()) }
+                ov.pieTouchPaddingDp?.let { put("pieTouchPaddingDp", it) }
+                ov.folderOpenDelayMs?.let { put("folderOpenDelayMs", it) }
+                ov.pieShowLabels?.let { put("pieShowLabels", it) }
+            })
+        }
+        put("perAppOverrides", ovObj)
     }
 
     private fun saveConfig(cfg: AppConfig) {
@@ -124,15 +157,18 @@ class ConfigRepository private constructor(context: Context) {
         return try {
             val root = JSONObject(raw)
             val legacySlices = parseSlices(root.optJSONArray("pieSlices"))
-            val left = zoneFromJson(root.optJSONObject("leftZone"), EdgeSide.LEFT, legacySlices)
-            val right = zoneFromJson(root.optJSONObject("rightZone"), EdgeSide.RIGHT, legacySlices)
-            val bottom = zoneFromJson(root.optJSONObject("bottomZone"), EdgeSide.BOTTOM, legacySlices)
+            val legacyCursorOffsetXdp = root.optInt("cursorOffsetXdp", -80).coerceIn(-180, 180)
+            val legacyCursorOffsetYdp = root.optInt("cursorOffsetYdp", 0).coerceIn(-220, 120)
             val pieScale = root.optDouble("pieScale", 1.0).toFloat().coerceIn(0.75f, 1.35f)
             val pieIconSizeScale = root.optDouble("pieIconSizeScale", 1.0).toFloat().coerceIn(0.65f, 1.50f)
             val pieArcSpread = root.optDouble("pieArcSpread", 1.0).toFloat().coerceIn(0.45f, 1.25f)
             val pieRingGapScale = root.optDouble("pieRingGapScale", 1.0).toFloat().coerceIn(0.50f, 1.60f)
             val pieTouchPaddingDp = root.optInt("pieTouchPaddingDp", 8).coerceIn(0, 24)
             val folderOpenDelayMs = root.optInt("folderOpenDelayMs", 180).coerceIn(50, 600)
+            val pieShowLabels = root.optBoolean("pieShowLabels", true)
+            val left = zoneFromJson(root.optJSONObject("leftZone"), EdgeSide.LEFT, legacySlices, legacyCursorOffsetXdp, legacyCursorOffsetYdp, pieScale, pieIconSizeScale, pieArcSpread, pieRingGapScale, pieTouchPaddingDp, folderOpenDelayMs, pieShowLabels)
+            val right = zoneFromJson(root.optJSONObject("rightZone"), EdgeSide.RIGHT, legacySlices, legacyCursorOffsetXdp, legacyCursorOffsetYdp, pieScale, pieIconSizeScale, pieArcSpread, pieRingGapScale, pieTouchPaddingDp, folderOpenDelayMs, pieShowLabels)
+            val bottom = zoneFromJson(root.optJSONObject("bottomZone"), EdgeSide.BOTTOM, legacySlices, legacyCursorOffsetXdp, legacyCursorOffsetYdp, pieScale, pieIconSizeScale, pieArcSpread, pieRingGapScale, pieTouchPaddingDp, folderOpenDelayMs, pieShowLabels)
             val cursorSizeScale = root.optDouble("cursorSizeScale", 1.0).toFloat().coerceIn(0.65f, 1.80f)
             val cursorOpacity = root.optDouble("cursorOpacity", 0.95).toFloat().coerceIn(0.30f, 1.0f)
             val cursorSpeed = root.optDouble("cursorSpeed", 2.2).toFloat().coerceIn(1.0f, 4.5f)
@@ -141,7 +177,6 @@ class ConfigRepository private constructor(context: Context) {
             val cursorSecondFingerLongPress = root.optBoolean("cursorSecondFingerLongPress", true)
             val cursorOffsetXdp = root.optInt("cursorOffsetXdp", -80).coerceIn(-180, 180)
             val cursorOffsetYdp = root.optInt("cursorOffsetYdp", 0).coerceIn(-220, 120)
-            val pieShowLabels = root.optBoolean("pieShowLabels", true)
             val pieUse8BitIcons = root.optBoolean("pieUse8BitIcons", false)
             val piePixelateAppIcons = root.optBoolean("piePixelateAppIcons", true)
             val hideTriggerZones = root.optBoolean("hideTriggerZones", false)
@@ -152,6 +187,41 @@ class ConfigRepository private constructor(context: Context) {
             val swipeThresholdDp = root.optInt("swipeThresholdDp", 24)
             val longPressMs = root.optInt("longPressMs", 300)
             val sliderSensitivity = root.optDouble("sliderSensitivity", 1.0).toFloat()
+            val perAppActionsEnabled = root.optBoolean("perAppActionsEnabled", true)
+            val perAppOverrides = mutableMapOf<String, PerAppOverride>()
+            val ovObj = root.optJSONObject("perAppOverrides")
+            if (ovObj != null) {
+                val keys = ovObj.keys()
+                while (keys.hasNext()) {
+                    val pkg = keys.next()
+                    val item = ovObj.optJSONObject(pkg) ?: continue
+                    val gMap = mutableMapOf<GestureType, GestureAction>()
+                    val gObj = item.optJSONObject("gestures")
+                    if (gObj != null) {
+                        GestureType.entries.forEach { g ->
+                            gObj.optJSONObject(g.name)?.let { gMap[g] = actionFromJson(it) }
+                        }
+                    }
+                    val ovSlices = parseSlices(item.optJSONArray("pieSlices"))
+                    val ovInner = if (item.has("innerArcCount")) item.optInt("innerArcCount", 5).coerceIn(1, 10) else null
+                    perAppOverrides[pkg] = PerAppOverride(
+                        packageName = pkg,
+                        appLabel = item.optString("appLabel", "").takeIf { it.isNotBlank() },
+                        enabled = item.optBoolean("enabled", true),
+                        pauseEdgeFlow = item.optBoolean("pauseEdgeFlow", false),
+                        gestures = gMap,
+                        pieSlices = ovSlices,
+                        innerArcCount = ovInner,
+                        pieScale = if (item.has("pieScale")) item.optDouble("pieScale", 1.0).toFloat().coerceIn(0.75f, 1.35f) else null,
+                        pieIconSizeScale = if (item.has("pieIconSizeScale")) item.optDouble("pieIconSizeScale", 1.0).toFloat().coerceIn(0.65f, 1.50f) else null,
+                        pieArcSpread = if (item.has("pieArcSpread")) item.optDouble("pieArcSpread", 1.0).toFloat().coerceIn(0.45f, 1.25f) else null,
+                        pieRingGapScale = if (item.has("pieRingGapScale")) item.optDouble("pieRingGapScale", 1.0).toFloat().coerceIn(0.50f, 1.60f) else null,
+                        pieTouchPaddingDp = if (item.has("pieTouchPaddingDp")) item.optInt("pieTouchPaddingDp", 8).coerceIn(0, 24) else null,
+                        folderOpenDelayMs = if (item.has("folderOpenDelayMs")) item.optInt("folderOpenDelayMs", 180).coerceIn(50, 600) else null,
+                        pieShowLabels = if (item.has("pieShowLabels")) item.optBoolean("pieShowLabels", true) else null
+                    )
+                }
+            }
 
             AppConfig(
                 leftZone = left,
@@ -181,7 +251,9 @@ class ConfigRepository private constructor(context: Context) {
                 pieDoubleTapDisableEnabled = pieDoubleTapDisableEnabled,
                 swipeThresholdDp = swipeThresholdDp,
                 longPressMs = longPressMs,
-                sliderSensitivity = sliderSensitivity
+                sliderSensitivity = sliderSensitivity,
+                perAppActionsEnabled = perAppActionsEnabled,
+                perAppOverrides = perAppOverrides
             )
         } catch (_: Exception) {
             null
@@ -229,6 +301,15 @@ class ConfigRepository private constructor(context: Context) {
             put("pieSlices", slicesArr)
             put("innerArcCount", zone.innerArcCount)
             put("multiZoneEnabled", zone.multiZoneEnabled)
+            put("cursorOffsetXdp", zone.cursorOffsetXdp)
+            put("cursorOffsetYdp", zone.cursorOffsetYdp)
+            put("pieScale", zone.pieScale.toDouble())
+            put("pieIconSizeScale", zone.pieIconSizeScale.toDouble())
+            put("pieArcSpread", zone.pieArcSpread.toDouble())
+            put("pieRingGapScale", zone.pieRingGapScale.toDouble())
+            put("pieTouchPaddingDp", zone.pieTouchPaddingDp)
+            put("folderOpenDelayMs", zone.folderOpenDelayMs)
+            put("pieShowLabels", zone.pieShowLabels)
             zone.topSubZone?.let { put("topSubZone", subZoneToJson(it)) }
             zone.bottomSubZone?.let { put("bottomSubZone", subZoneToJson(it)) }
         }
@@ -254,9 +335,31 @@ class ConfigRepository private constructor(context: Context) {
         }
         put("pieSlices", sArr)
         put("innerArcCount", sub.innerArcCount)
+        put("cursorOffsetXdp", sub.cursorOffsetXdp)
+        put("cursorOffsetYdp", sub.cursorOffsetYdp)
+        put("pieScale", sub.pieScale.toDouble())
+        put("pieIconSizeScale", sub.pieIconSizeScale.toDouble())
+        put("pieArcSpread", sub.pieArcSpread.toDouble())
+        put("pieRingGapScale", sub.pieRingGapScale.toDouble())
+        put("pieTouchPaddingDp", sub.pieTouchPaddingDp)
+        put("folderOpenDelayMs", sub.folderOpenDelayMs)
+        put("pieShowLabels", sub.pieShowLabels)
     }
 
-    private fun subZoneFromJson(obj: JSONObject?, side: EdgeSide, defaultOffset: Int): EdgeSubZoneConfig? {
+    private fun subZoneFromJson(
+        obj: JSONObject?,
+        side: EdgeSide,
+        defaultOffset: Int,
+        fallbackCursorX: Int,
+        fallbackCursorY: Int,
+        fallbackPieScale: Float,
+        fallbackIconScale: Float,
+        fallbackArcSpread: Float,
+        fallbackRingGap: Float,
+        fallbackTouchPad: Int,
+        fallbackFolderDelay: Int,
+        fallbackShowLabels: Boolean
+    ): EdgeSubZoneConfig? {
         if (obj == null) return null
         val gMap = EdgeZoneConfig.defaultGesturesFor(side).toMutableMap()
         val gObj = obj.optJSONObject("gestures")
@@ -275,14 +378,32 @@ class ConfigRepository private constructor(context: Context) {
             hapticEnabled = obj.optBoolean("hapticEnabled", true),
             gestures = gMap,
             pieSlices = subSlices,
-            innerArcCount = obj.optInt("innerArcCount", if (subSlices.size <= 4) subSlices.size else 5).coerceIn(1, 10)
+            innerArcCount = obj.optInt("innerArcCount", if (subSlices.size <= 4) subSlices.size else 5).coerceIn(1, 10),
+            cursorOffsetXdp = obj.optInt("cursorOffsetXdp", fallbackCursorX).coerceIn(-180, 180),
+            cursorOffsetYdp = obj.optInt("cursorOffsetYdp", fallbackCursorY).coerceIn(-220, 120),
+            pieScale = obj.optDouble("pieScale", fallbackPieScale.toDouble()).toFloat().coerceIn(0.75f, 1.35f),
+            pieIconSizeScale = obj.optDouble("pieIconSizeScale", fallbackIconScale.toDouble()).toFloat().coerceIn(0.65f, 1.50f),
+            pieArcSpread = obj.optDouble("pieArcSpread", fallbackArcSpread.toDouble()).toFloat().coerceIn(0.45f, 1.25f),
+            pieRingGapScale = obj.optDouble("pieRingGapScale", fallbackRingGap.toDouble()).toFloat().coerceIn(0.50f, 1.60f),
+            pieTouchPaddingDp = obj.optInt("pieTouchPaddingDp", fallbackTouchPad).coerceIn(0, 24),
+            folderOpenDelayMs = obj.optInt("folderOpenDelayMs", fallbackFolderDelay).coerceIn(50, 600),
+            pieShowLabels = obj.optBoolean("pieShowLabels", fallbackShowLabels)
         )
     }
 
     private fun zoneFromJson(
         obj: JSONObject?,
         fallbackSide: EdgeSide,
-        legacySlices: List<PieSliceItem>?
+        legacySlices: List<PieSliceItem>?,
+        legacyCursorX: Int,
+        legacyCursorY: Int,
+        legacyPieScale: Float,
+        legacyIconScale: Float,
+        legacyArcSpread: Float,
+        legacyRingGap: Float,
+        legacyTouchPad: Int,
+        legacyFolderDelay: Int,
+        legacyShowLabels: Boolean
     ): EdgeZoneConfig {
         if (obj == null) return EdgeZoneConfig(fallbackSide)
         val side = runCatching { EdgeSide.valueOf(obj.optString("side")) }.getOrDefault(fallbackSide)
@@ -316,8 +437,31 @@ class ConfigRepository private constructor(context: Context) {
             pieSlices = zoneSlices,
             innerArcCount = obj.optInt("innerArcCount", if (zoneSlices.size <= 4) zoneSlices.size else 5).coerceIn(1, 10),
             multiZoneEnabled = obj.optBoolean("multiZoneEnabled", false) && side != EdgeSide.BOTTOM,
-            topSubZone = subZoneFromJson(obj.optJSONObject("topSubZone"), side, 0),
-            bottomSubZone = subZoneFromJson(obj.optJSONObject("bottomSubZone"), side, 100)
+            cursorOffsetXdp = (if (obj.has("cursorOffsetXdp")) obj.optInt("cursorOffsetXdp") else if (side == EdgeSide.RIGHT) legacyCursorX else EdgeZoneConfig.defaultCursorOffsetX(side)).coerceIn(-180, 180),
+            cursorOffsetYdp = (if (obj.has("cursorOffsetYdp")) obj.optInt("cursorOffsetYdp") else if (side == EdgeSide.RIGHT) legacyCursorY else EdgeZoneConfig.defaultCursorOffsetY(side)).coerceIn(-220, 120),
+            pieScale = obj.optDouble("pieScale", legacyPieScale.toDouble()).toFloat().coerceIn(0.75f, 1.35f),
+            pieIconSizeScale = obj.optDouble("pieIconSizeScale", legacyIconScale.toDouble()).toFloat().coerceIn(0.65f, 1.50f),
+            pieArcSpread = obj.optDouble("pieArcSpread", legacyArcSpread.toDouble()).toFloat().coerceIn(0.45f, 1.25f),
+            pieRingGapScale = obj.optDouble("pieRingGapScale", legacyRingGap.toDouble()).toFloat().coerceIn(0.50f, 1.60f),
+            pieTouchPaddingDp = obj.optInt("pieTouchPaddingDp", legacyTouchPad).coerceIn(0, 24),
+            folderOpenDelayMs = obj.optInt("folderOpenDelayMs", legacyFolderDelay).coerceIn(50, 600),
+            pieShowLabels = obj.optBoolean("pieShowLabels", legacyShowLabels),
+            topSubZone = subZoneFromJson(
+                obj.optJSONObject("topSubZone"),
+                side,
+                0,
+                if (side == EdgeSide.RIGHT) legacyCursorX else EdgeZoneConfig.defaultCursorOffsetX(side),
+                if (side == EdgeSide.RIGHT) legacyCursorY else EdgeZoneConfig.defaultCursorOffsetY(side),
+                legacyPieScale, legacyIconScale, legacyArcSpread, legacyRingGap, legacyTouchPad, legacyFolderDelay, legacyShowLabels
+            ),
+            bottomSubZone = subZoneFromJson(
+                obj.optJSONObject("bottomSubZone"),
+                side,
+                100,
+                if (side == EdgeSide.RIGHT) legacyCursorX else EdgeZoneConfig.defaultCursorOffsetX(side),
+                if (side == EdgeSide.RIGHT) legacyCursorY else EdgeZoneConfig.defaultCursorOffsetY(side),
+                legacyPieScale, legacyIconScale, legacyArcSpread, legacyRingGap, legacyTouchPad, legacyFolderDelay, legacyShowLabels
+            )
         )
     }
 

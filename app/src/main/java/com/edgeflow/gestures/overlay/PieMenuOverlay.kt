@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.LruCache
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -218,6 +219,8 @@ class PieMenuOverlay(
         }
 
         private var cachedBitmap: Bitmap? = null
+        private val appIconCache = LruCache<String, Bitmap>(32)
+        private val pixelBuffer = IntArray(16 * 16)
         private var cacheLeft = 0f
         private var cacheTop = 0f
         private var cacheKey = ""
@@ -457,6 +460,7 @@ class PieMenuOverlay(
             cachedBitmap?.recycle()
             cachedBitmap = null
             cacheKey = ""
+            appIconCache.evictAll()
         }
 
         fun lastPointerX(): Float = pointerX
@@ -1012,7 +1016,9 @@ class PieMenuOverlay(
         }
 
         private fun loadAppIconBitmap(pkg: String, sizePx: Int): Bitmap? {
-            return runCatching {
+            val cacheKey = "$pkg|$sizePx|${use8BitIcons && pixelateAppIcons}"
+            appIconCache.get(cacheKey)?.let { if (!it.isRecycled) return it }
+            val loaded = runCatching {
                 val rawDrawable: Drawable = context.packageManager.getApplicationIcon(pkg)
                 if (use8BitIcons && pixelateAppIcons) {
                     val targetDrawable: Drawable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && rawDrawable is AdaptiveIconDrawable) {
@@ -1032,7 +1038,7 @@ class PieMenuOverlay(
                     targetDrawable.setBounds(pad, pad, grid - pad, grid - pad)
                     targetDrawable.draw(tc)
 
-                    val pixels = IntArray(grid * grid)
+                    val pixels = pixelBuffer
                     tiny.getPixels(pixels, 0, grid, 0, 0, grid, grid)
                     var minL = 1f
                     var maxL = 0f
@@ -1074,6 +1080,10 @@ class PieMenuOverlay(
                     bmp
                 }
             }.getOrNull()
+            if (loaded != null) {
+                appIconCache.put(cacheKey, loaded)
+            }
+            return loaded
         }
 
         @SuppressLint("ClickableViewAccessibility")

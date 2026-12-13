@@ -60,7 +60,8 @@ class CursorOverlay(
         mode: CursorMode,
         timeoutMs: Int,
         offsetXdp: Int = -80,
-        offsetYdp: Int = 0
+        offsetYdp: Int = 0,
+        fingerStillDown: Boolean = true
     ) {
         val view = cursorView ?: PixelCursorView(
             context = context,
@@ -74,15 +75,21 @@ class CursorOverlay(
 
         view.bind(startRawX, startRawY, screenWidth, screenHeight, sizeScale, opacity, speed, mode, timeoutMs, offsetXdp, offsetYdp)
         view.visibility = View.VISIBLE
-        setTouchable(false)
+        val startTouchable = !fingerStillDown
 
         if (!isAdded) {
+            isTouchable = startTouchable
             runCatching {
-                windowManager.addView(view, buildLayoutParams(false))
+                windowManager.addView(view, buildLayoutParams(startTouchable))
                 isAdded = true
             }
+        } else {
+            setTouchable(startTouchable)
         }
         isShowing = true
+        if (startTouchable) {
+            view.startPadCountdown()
+        }
     }
 
     fun updateThumb(rawX: Float, rawY: Float) {
@@ -107,6 +114,7 @@ class CursorOverlay(
         cursorView?.stopCountdown()
         setTouchable(false)
         if (tx > 0f && ty > 0f) {
+            cursorView?.visibility = View.GONE
             onTapAt(tx, ty, isLong)
         } else {
             resumeAfterTap()
@@ -115,6 +123,7 @@ class CursorOverlay(
 
     fun resumeAfterTap() {
         if (!isShowing) return
+        cursorView?.visibility = View.VISIBLE
         setTouchable(true)
         cursorView?.startPadCountdown()
     }

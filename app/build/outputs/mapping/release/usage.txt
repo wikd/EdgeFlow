@@ -1754,21 +1754,30 @@ com.edgeflow.gestures.model.AppConfig:
     public final int component26()
     public final int component27()
     public final float component28()
+    public final boolean component29()
     public final com.edgeflow.gestures.model.EdgeZoneConfig component3()
+    public final java.util.Map component30()
     public final float component4()
     public final float component5()
     public final float component6()
     public final float component7()
     public final int component8()
     public final int component9()
-com.edgeflow.gestures.model.EdgeSide:
-    public static kotlin.enums.EnumEntries getEntries()
 com.edgeflow.gestures.model.EdgeSlot:
     public final java.lang.String getShortName()
 com.edgeflow.gestures.model.EdgeSubZoneConfig:
     public void <init>()
-    public synthetic void <init>(boolean,int,int,int,float,boolean,java.util.Map,java.util.List,int,int,kotlin.jvm.internal.DefaultConstructorMarker)
+    public synthetic void <init>(boolean,int,int,int,float,boolean,java.util.Map,java.util.List,int,int,int,float,float,float,float,int,int,boolean,int,kotlin.jvm.internal.DefaultConstructorMarker)
     public final boolean component1()
+    public final int component10()
+    public final int component11()
+    public final float component12()
+    public final float component13()
+    public final float component14()
+    public final float component15()
+    public final int component16()
+    public final int component17()
+    public final boolean component18()
     public final int component2()
     public final int component3()
     public final int component4()
@@ -1784,7 +1793,16 @@ com.edgeflow.gestures.model.EdgeZoneConfig:
     public final boolean component12()
     public final com.edgeflow.gestures.model.EdgeSubZoneConfig component13()
     public final com.edgeflow.gestures.model.EdgeSubZoneConfig component14()
+    public final int component15()
+    public final int component16()
+    public final float component17()
+    public final float component18()
+    public final float component19()
     public final boolean component2()
+    public final float component20()
+    public final int component21()
+    public final int component22()
+    public final boolean component23()
     public final int component3()
     public final int component4()
     public final int component5()
@@ -1805,6 +1823,21 @@ com.edgeflow.gestures.model.GestureAction:
     public static synthetic com.edgeflow.gestures.model.GestureAction copy$default(com.edgeflow.gestures.model.GestureAction,com.edgeflow.gestures.model.ActionType,java.lang.String,java.lang.String,java.lang.String,java.lang.String,java.lang.Integer,java.util.List,int,java.lang.Object)
 com.edgeflow.gestures.model.GestureType:
     public final java.lang.String getDescription()
+com.edgeflow.gestures.model.PerAppOverride:
+    public final java.lang.String component1()
+    public final java.lang.Float component10()
+    public final java.lang.Float component11()
+    public final java.lang.Integer component12()
+    public final java.lang.Integer component13()
+    public final java.lang.Boolean component14()
+    public final java.lang.String component2()
+    public final boolean component3()
+    public final boolean component4()
+    public final java.util.Map component5()
+    public final java.util.List component6()
+    public final java.lang.Integer component7()
+    public final java.lang.Float component8()
+    public final java.lang.Float component9()
 com.edgeflow.gestures.model.PieSliceItem:
     public final java.lang.String component1()
     public final com.edgeflow.gestures.model.GestureAction component2()
@@ -1812,12 +1845,12 @@ com.edgeflow.gestures.model.PieSliceItem:
 com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry:
     public final java.lang.String component1()
     public final java.lang.String component2()
-    public final android.content.Intent component3()
-    public final android.graphics.drawable.Drawable component4()
-    public final com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry copy(java.lang.String,java.lang.String,android.content.Intent,android.graphics.drawable.Drawable)
-    public static synthetic com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry copy$default(com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry,java.lang.String,java.lang.String,android.content.Intent,android.graphics.drawable.Drawable,int,java.lang.Object)
+    public final java.lang.String component3()
+    public final android.content.Intent component4()
+    public final com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry copy(java.lang.String,java.lang.String,java.lang.String,android.content.Intent)
+    public static synthetic com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry copy$default(com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry,java.lang.String,java.lang.String,java.lang.String,android.content.Intent,int,java.lang.Object)
 com.edgeflow.gestures.overlay.CursorOverlay:
-    public static synthetic void show$default(com.edgeflow.gestures.overlay.CursorOverlay,float,float,int,int,float,float,float,com.edgeflow.gestures.model.CursorMode,int,int,int,int,java.lang.Object)
+    public static synthetic void show$default(com.edgeflow.gestures.overlay.CursorOverlay,float,float,int,int,float,float,float,com.edgeflow.gestures.model.CursorMode,int,int,int,boolean,int,java.lang.Object)
 com.edgeflow.gestures.overlay.EdgeTriggerView:
     public synthetic void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,int,kotlin.jvm.internal.DefaultConstructorMarker)
     private static final boolean _init_$lambda$0()
@@ -1830,6 +1863,7 @@ com.edgeflow.gestures.overlay.PieMenuOverlay:
 com.edgeflow.gestures.overlay.SliderHudOverlay:
     public static synthetic void showNotice$default(com.edgeflow.gestures.overlay.SliderHudOverlay,java.lang.String,long,int,int,java.lang.Object)
 com.edgeflow.gestures.service.EdgeAccessibilityService:
+    static synthetic void activateCursorFromPie$default(com.edgeflow.gestures.service.EdgeAccessibilityService,com.edgeflow.gestures.model.EdgeSide,float,float,boolean,int,java.lang.Object)
     private static java.lang.Object getAppSearchOverlay$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService)
     private static java.lang.Object getCursorOverlay$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService)
     private static java.lang.Object getFlowRecentsOverlay$delegate(com.edgeflow.gestures.service.EdgeAccessibilityService)
@@ -2096,7 +2130,6 @@ kotlin.collections.ArraysKt:
 kotlin.collections.ArraysKt__ArraysJVMKt:
     public void <init>()
     public static final int contentDeepHashCode(java.lang.Object[])
-    public static final void copyOfRangeToIndexCheck(int,int)
     public static final synthetic java.lang.Object[] orEmpty(java.lang.Object[])
     private static final java.lang.String toString(byte[],java.nio.charset.Charset)
     public static final synthetic java.lang.Object[] toTypedArray(java.util.Collection)
@@ -2217,7 +2250,6 @@ kotlin.collections.ArraysKt___ArraysJvmKt:
     public static final float[] copyOfRange(float[],int,int)
     public static final int[] copyOfRange(int[],int,int)
     public static final long[] copyOfRange(long[],int,int)
-    public static final java.lang.Object[] copyOfRange(java.lang.Object[],int,int)
     public static final short[] copyOfRange(short[],int,int)
     public static final boolean[] copyOfRange(boolean[],int,int)
     private static final byte[] copyOfRangeInline(byte[],int,int)
@@ -3955,7 +3987,6 @@ kotlin.collections.ArraysKt___ArraysKt:
     public static final java.util.Collection toCollection(float[],java.util.Collection)
     public static final java.util.Collection toCollection(int[],java.util.Collection)
     public static final java.util.Collection toCollection(long[],java.util.Collection)
-    public static final java.util.Collection toCollection(java.lang.Object[],java.util.Collection)
     public static final java.util.Collection toCollection(short[],java.util.Collection)
     public static final java.util.Collection toCollection(boolean[],java.util.Collection)
     public static final double[] toDoubleArray(java.lang.Double[])
@@ -4004,7 +4035,6 @@ kotlin.collections.ArraysKt___ArraysKt:
     public static final java.util.Set toSet(float[])
     public static final java.util.Set toSet(int[])
     public static final java.util.Set toSet(long[])
-    public static final java.util.Set toSet(java.lang.Object[])
     public static final java.util.Set toSet(short[])
     public static final java.util.Set toSet(boolean[])
     public static final short[] toShortArray(java.lang.Short[])
@@ -4087,7 +4117,6 @@ kotlin.collections.CollectionsKt:
     private void <init>()
 kotlin.collections.CollectionsKt__CollectionsJVMKt:
     public void <init>()
-    public static final java.util.List build(java.util.List)
     private static final java.util.List buildListInternal(int,kotlin.jvm.functions.Function1)
     private static final java.util.List buildListInternal(kotlin.jvm.functions.Function1)
     private static final int checkCountOverflow(int)
@@ -4095,7 +4124,6 @@ kotlin.collections.CollectionsKt__CollectionsJVMKt:
     private static final java.lang.Object[] collectionToArray(java.util.Collection)
     private static final java.lang.Object[] collectionToArray(java.util.Collection,java.lang.Object[])
     public static final java.lang.Object[] copyToArrayOfAny(java.lang.Object[],boolean)
-    public static final java.util.List createListBuilder()
     public static final java.util.List createListBuilder(int)
     public static final java.util.List shuffled(java.lang.Iterable)
     public static final java.util.List shuffled(java.lang.Iterable,java.util.Random)
@@ -4507,11 +4535,9 @@ kotlin.collections.MapsKt__MapsJVMKt:
     public static final java.util.Map createMapBuilder()
     public static final java.util.Map createMapBuilder(int)
     public static final java.lang.Object getOrPut(java.util.concurrent.ConcurrentMap,java.lang.Object,kotlin.jvm.functions.Function0)
-    public static final java.util.Map mapOf(kotlin.Pair)
     public static final varargs java.util.SortedMap sortedMapOf(java.util.Comparator,kotlin.Pair[])
     public static final varargs java.util.SortedMap sortedMapOf(kotlin.Pair[])
     private static final java.util.Properties toProperties(java.util.Map)
-    public static final java.util.Map toSingletonMap(java.util.Map)
     private static final java.util.Map toSingletonMapOrSelf(java.util.Map)
     public static final java.util.SortedMap toSortedMap(java.util.Map)
     public static final java.util.SortedMap toSortedMap(java.util.Map,java.util.Comparator)
@@ -4549,7 +4575,6 @@ kotlin.collections.MapsKt__MapsKt:
     public static final java.util.Map mapValues(java.util.Map,kotlin.jvm.functions.Function1)
     public static final java.util.Map mapValuesTo(java.util.Map,java.util.Map,kotlin.jvm.functions.Function1)
     public static final java.util.Map minus(java.util.Map,java.lang.Iterable)
-    public static final java.util.Map minus(java.util.Map,java.lang.Object)
     public static final java.util.Map minus(java.util.Map,kotlin.sequences.Sequence)
     public static final java.util.Map minus(java.util.Map,java.lang.Object[])
     private static final void minusAssign(java.util.Map,java.lang.Iterable)
@@ -4559,11 +4584,8 @@ kotlin.collections.MapsKt__MapsKt:
     private static final java.util.Iterator mutableIterator(java.util.Map)
     private static final java.util.Map mutableMapOf()
     public static final varargs java.util.Map mutableMapOf(kotlin.Pair[])
-    public static final java.util.Map optimizeReadOnlyMap(java.util.Map)
     private static final java.util.Map orEmpty(java.util.Map)
     public static final java.util.Map plus(java.util.Map,java.lang.Iterable)
-    public static final java.util.Map plus(java.util.Map,java.util.Map)
-    public static final java.util.Map plus(java.util.Map,kotlin.Pair)
     public static final java.util.Map plus(java.util.Map,kotlin.sequences.Sequence)
     public static final java.util.Map plus(java.util.Map,kotlin.Pair[])
     private static final void plusAssign(java.util.Map,java.lang.Iterable)
@@ -4670,7 +4692,6 @@ kotlin.collections.SetsKt__SetsKt:
     public static final varargs java.util.Set mutableSetOf(java.lang.Object[])
     private static final java.util.Set orEmpty(java.util.Set)
     private static final java.util.Set setOf()
-    public static final varargs java.util.Set setOf(java.lang.Object[])
     public static final java.util.Set setOfNotNull(java.lang.Object)
     public static final varargs java.util.Set setOfNotNull(java.lang.Object[])
 kotlin.collections.SetsKt___SetsKt:
@@ -4695,12 +4716,11 @@ kotlin.collections.UArraySortingKt
 kotlin.collections.UCollectionsKt
 kotlin.collections.UCollectionsKt___UCollectionsKt
 kotlin.collections.builders.AbstractMapBuilderEntrySet
-kotlin.collections.builders.ListBuilder$BuilderSubList$Itr
-kotlin.collections.builders.ListBuilder$BuilderSubList
-kotlin.collections.builders.ListBuilder$Companion
-kotlin.collections.builders.ListBuilder$Itr
-kotlin.collections.builders.ListBuilder
-kotlin.collections.builders.ListBuilderKt
+kotlin.collections.builders.ListBuilder$BuilderSubList:
+    private final java.lang.Object writeReplace()
+kotlin.collections.builders.ListBuilder:
+    public void <init>()
+    private final java.lang.Object writeReplace()
 kotlin.collections.builders.MapBuilder$Companion
 kotlin.collections.builders.MapBuilder$EntriesItr
 kotlin.collections.builders.MapBuilder$EntryRef
@@ -5239,7 +5259,6 @@ kotlin.jvm.internal.PropertyReference
 kotlin.jvm.internal.Ref$ByteRef
 kotlin.jvm.internal.Ref$CharRef
 kotlin.jvm.internal.Ref$DoubleRef
-kotlin.jvm.internal.Ref$FloatRef
 kotlin.jvm.internal.Ref$LongRef
 kotlin.jvm.internal.Ref$ShortRef
 kotlin.jvm.internal.Ref
@@ -7935,6 +7954,8 @@ com.edgeflow.gestures.model.AppConfig:
     public static boolean getKeepAliveNotification()
     public static com.edgeflow.gestures.model.EdgeZoneConfig getLeftZone()
     public static int getLongPressMs()
+    public static boolean getPerAppActionsEnabled()
+    public static java.util.Map getPerAppOverrides()
     public static float getPieArcSpread()
     public static boolean getPieDoubleTapDisableEnabled()
     public static float getPieIconSizeScale()
@@ -7951,21 +7972,29 @@ com.edgeflow.gestures.model.CursorMode:
     public static final enum com.edgeflow.gestures.model.CursorMode PAD_TAP
     public static java.lang.String getDisplayName()
 com.edgeflow.gestures.model.EdgeSide:
-    public static final synthetic kotlin.enums.EnumEntries $ENTRIES
     public static java.lang.String getDisplayName()
 com.edgeflow.gestures.model.EdgeSlot:
     public final java.lang.String shortName
     public static java.lang.String getDisplayName()
 com.edgeflow.gestures.model.EdgeSubZoneConfig:
     public static com.edgeflow.gestures.model.EdgeSubZoneConfig copy()
+    public static int getCursorOffsetXdp()
+    public static int getCursorOffsetYdp()
     public static boolean getEnabled()
+    public static int getFolderOpenDelayMs()
     public static java.util.Map getGestures()
     public static boolean getHapticEnabled()
     public static float getIndicatorOpacity()
     public static int getInnerArcCount()
     public static int getLengthPercent()
     public static int getOffsetPercent()
+    public static float getPieArcSpread()
+    public static float getPieIconSizeScale()
+    public static float getPieRingGapScale()
+    public static float getPieScale()
+    public static boolean getPieShowLabels()
     public static java.util.List getPieSlices()
+    public static int getPieTouchPaddingDp()
     public static int getThicknessDp()
 com.edgeflow.gestures.model.EdgeZoneConfig$Companion$WhenMappings
 com.edgeflow.gestures.model.EdgeZoneConfig$WhenMappings
@@ -7974,7 +8003,10 @@ com.edgeflow.gestures.model.EdgeZoneConfig:
     static void <clinit>()
     public static com.edgeflow.gestures.model.EdgeZoneConfig copy()
     public static com.edgeflow.gestures.model.EdgeSubZoneConfig getBottomSubZone()
+    public static int getCursorOffsetXdp()
+    public static int getCursorOffsetYdp()
     public static boolean getEnabled()
+    public static int getFolderOpenDelayMs()
     public static java.util.Map getGestures()
     public static boolean getHapticEnabled()
     public static float getIndicatorOpacity()
@@ -7982,7 +8014,13 @@ com.edgeflow.gestures.model.EdgeZoneConfig:
     public static int getLengthPercent()
     public static boolean getMultiZoneEnabled()
     public static int getOffsetPercent()
+    public static float getPieArcSpread()
+    public static float getPieIconSizeScale()
+    public static float getPieRingGapScale()
+    public static float getPieScale()
+    public static boolean getPieShowLabels()
     public static java.util.List getPieSlices()
+    public static int getPieTouchPaddingDp()
     public static com.edgeflow.gestures.model.EdgeSide getSide()
     public static com.edgeflow.gestures.model.SliderMode getSliderMode()
     public static int getThicknessDp()
@@ -7996,10 +8034,25 @@ com.edgeflow.gestures.model.GestureAction:
     public static java.lang.String getPackageName()
     public static java.lang.String getShortcutUri()
     public static com.edgeflow.gestures.model.ActionType getType()
-    public static java.lang.String summary()
 com.edgeflow.gestures.model.GestureType:
     public final java.lang.String description
     public static java.lang.String getDisplayName()
+com.edgeflow.gestures.model.PerAppOverride:
+    public static com.edgeflow.gestures.model.PerAppOverride copy()
+    public static java.lang.String getAppLabel()
+    public static boolean getEnabled()
+    public static java.lang.Integer getFolderOpenDelayMs()
+    public static java.util.Map getGestures()
+    public static java.lang.Integer getInnerArcCount()
+    public static java.lang.String getPackageName()
+    public static boolean getPauseEdgeFlow()
+    public static java.lang.Float getPieArcSpread()
+    public static java.lang.Float getPieIconSizeScale()
+    public static java.lang.Float getPieRingGapScale()
+    public static java.lang.Float getPieScale()
+    public static java.lang.Boolean getPieShowLabels()
+    public static java.util.List getPieSlices()
+    public static java.lang.Integer getPieTouchPaddingDp()
 com.edgeflow.gestures.model.PieSliceItem$WhenMappings
 com.edgeflow.gestures.model.PieSliceItem:
     public synthetic void <init>(java.lang.String,com.edgeflow.gestures.model.GestureAction)
@@ -8010,10 +8063,15 @@ com.edgeflow.gestures.model.PieSliceItem:
 com.edgeflow.gestures.model.SliderMode:
     public static java.lang.String getDisplayName()
 com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry:
-    public static android.graphics.drawable.Drawable getIcon()
     public static java.lang.String getLabel()
+    public static java.lang.String getLabelLower()
     public static android.content.Intent getLaunchIntent()
     public static java.lang.String getPackageName()
+com.edgeflow.gestures.overlay.AppSearchOverlay$RowHolder:
+    public static com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry getBoundEntry()
+    public static android.widget.ImageView getIconView()
+    public static android.widget.TextView getLabelView()
+    public static void setBoundEntry()
 com.edgeflow.gestures.overlay.AppSearchOverlay:
     public static android.widget.FrameLayout buildView()
     public static void destroy()
@@ -8036,7 +8094,7 @@ com.edgeflow.gestures.overlay.CursorOverlay:
 com.edgeflow.gestures.overlay.EdgeTriggerView$WhenMappings
 com.edgeflow.gestures.overlay.EdgeTriggerView:
     public static void enterCursorMode()
-    public static void updateConfig()
+    public final void updateConfig(com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean)
 com.edgeflow.gestures.overlay.FlowRecentsOverlay:
     public static synthetic boolean $r8$lambda$fTyhJIaSK04SvVMWI_UGwh0i_Ao()
     public static void destroy()
@@ -8056,7 +8114,6 @@ com.edgeflow.gestures.overlay.PieMenuOverlay$FloatingArcIconView:
     public static float lastPointerY()
     public static void openFolder()
     public static void rebuildBitmapCache()
-    public final void recycleCache()
 com.edgeflow.gestures.overlay.PieMenuOverlay:
     public static final com.edgeflow.gestures.overlay.PieMenuOverlay$Companion Companion
     public static final synthetic java.lang.String[] access$getSPRITE_BACK$cp()
@@ -8109,6 +8166,7 @@ com.edgeflow.gestures.service.EdgeAccessibilityService:
     public static synthetic kotlin.Unit $r8$lambda$qVGV5K6v-w800P39zQmbPRgs1OE()
     public static android.view.WindowManager$LayoutParams buildLayoutParams()
     public static void dispatchCursorTap()
+    public static android.view.accessibility.AccessibilityNodeInfo findScrollableNode()
     public final com.edgeflow.gestures.overlay.AppSearchOverlay getAppSearchOverlay()
     public final com.edgeflow.gestures.overlay.FlowRecentsOverlay getFlowRecentsOverlay()
     public static java.lang.Object getHapticEffectObj()
@@ -8117,6 +8175,7 @@ com.edgeflow.gestures.service.EdgeAccessibilityService:
     public static void handleForceStopAutomation()
     public static void handleGesture()
     public static void launchForceStopSettingsFlow()
+    public static void performSelectAllAction()
     public static final kotlin.Unit syncOverlays$lambda$56$lambda$49()
     public static boolean tryRootKill()
 com.edgeflow.gestures.service.MainHandlerScheduler:
@@ -8141,11 +8200,11 @@ com.edgeflow.gestures.ui.AppSearchActivity:
     public static int fuzzyScore()
     public final void launchApp(com.edgeflow.gestures.ui.AppSearchActivity$AppEntry)
     public static void loadAppsAsync()
-com.edgeflow.gestures.ui.MainActivity$$InternalSyntheticLambda$3$16b421e35434557fd159abc0323b6150852fcd596933756e1ca18b43b5a0832f$0
+com.edgeflow.gestures.ui.MainActivity$$InternalSyntheticLambda$3$07f2585a2d6c3ad1c11bd9341275c573189b819a27f5754bed4859d4be531f51$0
+com.edgeflow.gestures.ui.MainActivity$CursorOffsetPreviewView$WhenMappings
 com.edgeflow.gestures.ui.MainActivity$CursorOffsetPreviewView:
     public static float previewScale()
     public static void setOffsetDp()
-    public final kotlin.Pair thumbCenter()
 com.edgeflow.gestures.ui.MainActivity$InstalledApp:
     public static java.lang.String getLabel()
     public static java.lang.String getPackageName()
@@ -8181,23 +8240,26 @@ com.edgeflow.gestures.ui.MainActivity$showShortcutPickerDialog$1:
     public static android.content.pm.ResolveInfo getItem()
 com.edgeflow.gestures.ui.MainActivity:
     public static void addSeekRow()
-    public static void addSwitchRow()
-    public static void buildEdgesTab()
+    public static void buildPerAppActionsPage()
     public static void buildPieTab()
-    public static void buildPointerTab()
     public static void buildRootLayout()
-    public static void buildSettingsTab()
-    public static java.lang.String getAppVersionName()
+    public final void buildSettingsTab(android.widget.LinearLayout)
+    public final java.lang.String getAppVersionName()
     public static void populateCursorOffsetContent()
-    public static synthetic void populateCursorOffsetContent$applyOffset$default(kotlin.jvm.internal.Ref$IntRef,kotlin.jvm.internal.Ref$IntRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,com.edgeflow.gestures.ui.MainActivity,java.util.ArrayList,int,int,boolean)
+    public static synthetic void populateCursorOffsetContent$applyOffset$default(kotlin.jvm.internal.Ref$IntRef,kotlin.jvm.internal.Ref$IntRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,java.util.ArrayList,com.edgeflow.gestures.ui.MainActivity,int,int,boolean)
     public final void preloadAppsAsync()
     public static synthetic android.graphics.drawable.GradientDrawable roundedBg$default(com.edgeflow.gestures.ui.MainActivity,int,int)
+    public static void showActionsSubPickerDialog()
+    public static void showAddPerAppDialog()
     public static void showConfirmRemovePieSliceDialog()
     public static void showConfirmResetDialog()
     public static void showExportedActivitiesDialog()
+    public static void showPickGestureForOverrideDialog()
     public static void showRenameDialog()
     public static void showSettingsSearchDialog()
     public static void showVolumePickerDialog()
+    public static void updateActivePieAppearance()
+    public static synthetic void updateActivePieSlices$default(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.EdgeSlot,kotlin.jvm.functions.Function2)
 com.google.common.util.concurrent.ListenableFuture
 kotlin.ExceptionsKt
 kotlin.ExceptionsKt__ExceptionsKt
@@ -8219,7 +8281,8 @@ kotlin.Pair:
     public static java.lang.Object getSecond()
 kotlin.Result$Companion
 kotlin.Result
-kotlin.ResultKt
+kotlin.ResultKt:
+    public static final kotlin.Result$Failure createFailure(java.lang.Throwable)
 kotlin.SafePublicationLazyImpl$$InternalSyntheticBackportWithForwarding$2$c8bcab98836025e86a32ae434ea49a122413c117ff16708b4fda560764723aa2$0
 kotlin.SafePublicationLazyImpl$Companion
 kotlin.SafePublicationLazyImpl
@@ -8230,7 +8293,10 @@ kotlin.Triple:
     public static java.lang.Object getFirst()
     public static java.lang.Object getSecond()
 kotlin.TuplesKt
-kotlin.collections.AbstractCollection$toString$1
+kotlin.collections.AbstractCollection$toString$1:
+    public final int arity
+    public final int getArity()
+    public static java.lang.CharSequence invoke()
 kotlin.collections.AbstractIterator
 kotlin.collections.AbstractList$Companion:
     public static void checkElementIndex$kotlin_stdlib()
@@ -8244,16 +8310,11 @@ kotlin.collections.AbstractList$IteratorImpl:
 kotlin.collections.AbstractList:
     public static final kotlin.collections.AbstractList$Companion Companion
     static void <clinit>()
-kotlin.collections.AbstractMutableList:
-    public abstract int getSize()
-    public abstract java.lang.Object removeAt()
 kotlin.collections.ArrayDeque$Companion
 kotlin.collections.ArrayDeque:
     public static final kotlin.collections.ArrayDeque$Companion Companion
     public static void copyElements()
     public final int decremented(int)
-    public final int getSize()
-    public final java.lang.Object removeAt()
     public static void removeRangeShiftPreceding()
     public static void removeRangeShiftSucceeding()
 kotlin.collections.ArraysKt:
@@ -8270,7 +8331,6 @@ kotlin.collections.CollectionsKt:
     public static final java.util.List toMutableList(java.lang.Iterable)
 kotlin.collections.CollectionsKt__CollectionsJVMKt:
     public static java.util.List listOf(java.lang.Object)
-    public static final void terminateCollectionToArray(int,java.lang.Object[])
 kotlin.collections.CollectionsKt__CollectionsKt:
     public static java.util.List emptyList()
 kotlin.collections.CollectionsKt___CollectionsKt
@@ -8297,43 +8357,79 @@ kotlin.collections.EmptySet:
 kotlin.collections.IntIterator
 kotlin.collections.MapsKt
 kotlin.collections.MapsKt__MapsKt:
-    public static final java.util.Map emptyMap()
-    public static java.util.LinkedHashMap toMutableMap(java.util.Map)
+    public static java.util.Map emptyMap()
+    public static java.util.Map plus(java.util.Map,kotlin.Pair)
 kotlin.collections.MapsKt___MapsJvmKt
 kotlin.collections.MapsKt___MapsKt
-kotlin.collections.RingBuffer$iterator$1
-kotlin.collections.RingBuffer
+kotlin.collections.RingBuffer$iterator$1:
+    public static void computeNext()
+    public static void done()
+    public static void setNext()
+kotlin.collections.RingBuffer:
+    public static void add()
+    public static kotlin.collections.RingBuffer expanded()
+    public final boolean isFull()
 kotlin.collections.SetsKt
 kotlin.collections.SetsKt__SetsJVMKt
 kotlin.collections.SetsKt__SetsKt
 kotlin.collections.SetsKt___SetsKt
-kotlin.collections.SlidingWindowKt$windowedIterator$1
+kotlin.collections.SlidingWindowKt$windowedIterator$1:
+    public final synthetic boolean $partialWindows
+    public final synthetic boolean $reuseBuffer
+    public final synthetic int $size
+    public final synthetic int $step
+    public final int arity
+    public final kotlin.coroutines.Continuation create(kotlin.sequences.SequenceBuilderIterator,kotlin.coroutines.Continuation)
+    public final int getArity()
+    public static java.lang.Object invoke$1()
 kotlin.collections.SlidingWindowKt
+kotlin.collections.builders.ListBuilder$BuilderSubList:
+    public static boolean contentEquals()
+    public static boolean isReadOnly()
+    public final void registerModification$1()
+kotlin.collections.builders.ListBuilder$Companion
+kotlin.collections.builders.ListBuilder:
+    public static final kotlin.collections.builders.ListBuilder$Companion Companion
+    public static java.util.List build()
+    public static boolean contentEquals$1()
+    public static void ensureCapacityInternal()
+    public static void ensureExtraCapacity()
+    public final void registerModification$2()
+kotlin.collections.builders.ListBuilderKt:
+    public static final int access$subarrayContentHashCode(java.lang.Object[],int,int)
+    public static final void resetRange(java.lang.Object[],int,int)
 kotlin.comparisons.ComparisonsKt
 kotlin.comparisons.ComparisonsKt___ComparisonsJvmKt
 kotlin.comparisons.ComparisonsKt___ComparisonsKt
-kotlin.coroutines.Continuation
 kotlin.coroutines.ContinuationInterceptor$Key
 kotlin.coroutines.ContinuationInterceptor
 kotlin.coroutines.CoroutineContext$Element
 kotlin.coroutines.CoroutineContext$Key
-kotlin.coroutines.CoroutineContext
-kotlin.coroutines.EmptyCoroutineContext
-kotlin.coroutines.intrinsics.CoroutineSingletons
+kotlin.coroutines.CoroutineContext:
+    public abstract void get()
+kotlin.coroutines.EmptyCoroutineContext:
+    public final void get()
+kotlin.coroutines.intrinsics.CoroutineSingletons:
+    public static final synthetic kotlin.enums.EnumEntries $ENTRIES
+    public static final enum kotlin.coroutines.intrinsics.CoroutineSingletons RESUMED
+    public static final enum kotlin.coroutines.intrinsics.CoroutineSingletons UNDECIDED
 kotlin.coroutines.intrinsics.IntrinsicsKt
 kotlin.coroutines.intrinsics.IntrinsicsKt__IntrinsicsJvmKt$createCoroutineUnintercepted$$inlined$createCoroutineFromSuspendFunction$IntrinsicsKt__IntrinsicsJvmKt$3
 kotlin.coroutines.intrinsics.IntrinsicsKt__IntrinsicsJvmKt$createCoroutineUnintercepted$$inlined$createCoroutineFromSuspendFunction$IntrinsicsKt__IntrinsicsJvmKt$4
 kotlin.coroutines.intrinsics.IntrinsicsKt__IntrinsicsJvmKt
 kotlin.coroutines.intrinsics.IntrinsicsKt__IntrinsicsKt
-kotlin.coroutines.jvm.internal.BaseContinuationImpl
+kotlin.coroutines.jvm.internal.BaseContinuationImpl:
+    public kotlin.coroutines.Continuation create(kotlin.sequences.SequenceBuilderIterator,kotlin.coroutines.Continuation)
+    public abstract kotlin.coroutines.Continuation getCompletion()
+    public abstract java.lang.StackTraceElement getStackTraceElement()
 kotlin.coroutines.jvm.internal.CompletedContinuation
 kotlin.coroutines.jvm.internal.ContinuationImpl
-kotlin.coroutines.jvm.internal.DebugMetadata
 kotlin.coroutines.jvm.internal.DebugMetadataKt
 kotlin.coroutines.jvm.internal.DebugProbesKt
-kotlin.coroutines.jvm.internal.ModuleNameRetriever$Cache
-kotlin.coroutines.jvm.internal.ModuleNameRetriever
-kotlin.coroutines.jvm.internal.RestrictedContinuationImpl
+kotlin.coroutines.jvm.internal.ModuleNameRetriever:
+    public static final kotlin.coroutines.jvm.internal.ModuleNameRetriever INSTANCE
+    public static kotlin.coroutines.jvm.internal.ModuleNameRetriever$Cache buildCache()
+    public static java.lang.String getModuleName()
 kotlin.coroutines.jvm.internal.RestrictedSuspendLambda
 kotlin.enums.EnumEntries
 kotlin.enums.EnumEntriesKt
@@ -8366,7 +8462,6 @@ kotlin.jvm.functions.Function19
 kotlin.jvm.functions.Function20
 kotlin.jvm.functions.Function21
 kotlin.jvm.functions.Function22
-kotlin.jvm.functions.Function2
 kotlin.jvm.functions.Function3
 kotlin.jvm.functions.Function4
 kotlin.jvm.functions.Function5
@@ -8377,8 +8472,11 @@ kotlin.jvm.functions.Function9
 kotlin.jvm.internal.DefaultConstructorMarker
 kotlin.jvm.internal.FunctionBase
 kotlin.jvm.internal.Lambda
-kotlin.jvm.internal.Reflection
-kotlin.jvm.internal.ReflectionFactory
+kotlin.jvm.internal.Reflection:
+    public static final kotlin.reflect.KClass[] EMPTY_K_CLASS_ARRAY
+kotlin.jvm.internal.ReflectionFactory:
+    public static java.lang.String renderLambdaToString()
+    public static java.lang.String renderLambdaToString(kotlin.jvm.internal.FunctionBase)
 kotlin.jvm.internal.TypeIntrinsics
 kotlin.math.MathKt__MathJVMKt
 kotlin.ranges.IntProgression$Companion
@@ -8403,7 +8501,10 @@ kotlin.ranges.RangesKt:
     public static float coerceAtMost(float,float)
 kotlin.ranges.RangesKt___RangesKt
 kotlin.reflect.KClass
-kotlin.sequences.SequenceBuilderIterator
+kotlin.sequences.SequenceBuilderIterator:
+    public java.util.Iterator nextIterator
+    public static java.lang.Object nextNotReady()
+    public static void setNextStep()
 kotlin.sequences.SequenceScope
 kotlin.sequences.SequencesKt
 kotlin.sequences.SequencesKt__SequenceBuilderKt

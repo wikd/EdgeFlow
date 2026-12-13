@@ -50,6 +50,14 @@ enum class ActionType(val displayName: String) {
     FOLDER("Folder"),
     POINTER("One-Handed Pointer"),
     DISABLE_PIE_5S("Disable Pie (5s)"),
+    SCROLL_UP("Scroll Up"),
+    SCROLL_DOWN("Scroll Down"),
+    SCROLL_TOP("Scroll Top"),
+    SCROLL_BOTTOM("Scroll Bottom"),
+    CLIPBOARD_COPY("Copy"),
+    CLIPBOARD_PASTE("Paste"),
+    CLIPBOARD_CUT("Cut"),
+    CLIPBOARD_SELECT_ALL("Select All"),
     LAUNCH_APP("Launch App"),
     LAUNCH_ACTIVITY("Launch Activity"),
     LAUNCH_SHORTCUT("App Shortcut")
@@ -130,7 +138,16 @@ data class EdgeSubZoneConfig(
     val hapticEnabled: Boolean = true,
     val gestures: Map<GestureType, GestureAction> = emptyMap(),
     val pieSlices: List<PieSliceItem> = emptyList(),
-    val innerArcCount: Int = 5
+    val innerArcCount: Int = 5,
+    val cursorOffsetXdp: Int = -80,
+    val cursorOffsetYdp: Int = 0,
+    val pieScale: Float = 1.0f,
+    val pieIconSizeScale: Float = 1.0f,
+    val pieArcSpread: Float = 1.0f,
+    val pieRingGapScale: Float = 1.0f,
+    val pieTouchPaddingDp: Int = 8,
+    val folderOpenDelayMs: Int = 180,
+    val pieShowLabels: Boolean = true
 )
 
 data class EdgeZoneConfig(
@@ -147,7 +164,16 @@ data class EdgeZoneConfig(
     val innerArcCount: Int = 5,
     val multiZoneEnabled: Boolean = false,
     val topSubZone: EdgeSubZoneConfig? = null,
-    val bottomSubZone: EdgeSubZoneConfig? = null
+    val bottomSubZone: EdgeSubZoneConfig? = null,
+    val cursorOffsetXdp: Int = defaultCursorOffsetX(side),
+    val cursorOffsetYdp: Int = defaultCursorOffsetY(side),
+    val pieScale: Float = 1.0f,
+    val pieIconSizeScale: Float = 1.0f,
+    val pieArcSpread: Float = 1.0f,
+    val pieRingGapScale: Float = 1.0f,
+    val pieTouchPaddingDp: Int = 8,
+    val folderOpenDelayMs: Int = 180,
+    val pieShowLabels: Boolean = true
 ) {
     fun defaultSubZone(slot: EdgeSlot): EdgeSubZoneConfig = when (slot) {
         EdgeSlot.TOP -> EdgeSubZoneConfig(
@@ -159,7 +185,16 @@ data class EdgeZoneConfig(
             hapticEnabled = hapticEnabled,
             gestures = defaultGesturesFor(side),
             pieSlices = defaultPieSlices(),
-            innerArcCount = 5
+            innerArcCount = 5,
+            cursorOffsetXdp = defaultCursorOffsetX(side),
+            cursorOffsetYdp = defaultCursorOffsetY(side),
+            pieScale = pieScale,
+            pieIconSizeScale = pieIconSizeScale,
+            pieArcSpread = pieArcSpread,
+            pieRingGapScale = pieRingGapScale,
+            pieTouchPaddingDp = pieTouchPaddingDp,
+            folderOpenDelayMs = folderOpenDelayMs,
+            pieShowLabels = pieShowLabels
         )
         EdgeSlot.MIDDLE -> EdgeSubZoneConfig(
             enabled = enabled,
@@ -170,7 +205,16 @@ data class EdgeZoneConfig(
             hapticEnabled = hapticEnabled,
             gestures = gestures,
             pieSlices = pieSlices,
-            innerArcCount = innerArcCount
+            innerArcCount = innerArcCount,
+            cursorOffsetXdp = cursorOffsetXdp,
+            cursorOffsetYdp = cursorOffsetYdp,
+            pieScale = pieScale,
+            pieIconSizeScale = pieIconSizeScale,
+            pieArcSpread = pieArcSpread,
+            pieRingGapScale = pieRingGapScale,
+            pieTouchPaddingDp = pieTouchPaddingDp,
+            folderOpenDelayMs = folderOpenDelayMs,
+            pieShowLabels = pieShowLabels
         )
         EdgeSlot.BOTTOM -> EdgeSubZoneConfig(
             enabled = true,
@@ -181,7 +225,16 @@ data class EdgeZoneConfig(
             hapticEnabled = hapticEnabled,
             gestures = defaultGesturesFor(side),
             pieSlices = defaultPieSlices(),
-            innerArcCount = 5
+            innerArcCount = 5,
+            cursorOffsetXdp = defaultCursorOffsetX(side),
+            cursorOffsetYdp = defaultCursorOffsetY(side),
+            pieScale = pieScale,
+            pieIconSizeScale = pieIconSizeScale,
+            pieArcSpread = pieArcSpread,
+            pieRingGapScale = pieRingGapScale,
+            pieTouchPaddingDp = pieTouchPaddingDp,
+            folderOpenDelayMs = folderOpenDelayMs,
+            pieShowLabels = pieShowLabels
         )
     }
 
@@ -206,7 +259,16 @@ data class EdgeZoneConfig(
             hapticEnabled = sub.hapticEnabled,
             gestures = sub.gestures,
             pieSlices = sub.pieSlices.ifEmpty { pieSlices },
-            innerArcCount = sub.innerArcCount.coerceIn(1, 10)
+            innerArcCount = sub.innerArcCount.coerceIn(1, 10),
+            cursorOffsetXdp = sub.cursorOffsetXdp.coerceIn(-180, 180),
+            cursorOffsetYdp = sub.cursorOffsetYdp.coerceIn(-220, 120),
+            pieScale = sub.pieScale.coerceIn(0.75f, 1.35f),
+            pieIconSizeScale = sub.pieIconSizeScale.coerceIn(0.65f, 1.50f),
+            pieArcSpread = sub.pieArcSpread.coerceIn(0.45f, 1.25f),
+            pieRingGapScale = sub.pieRingGapScale.coerceIn(0.50f, 1.60f),
+            pieTouchPaddingDp = sub.pieTouchPaddingDp.coerceIn(0, 24),
+            folderOpenDelayMs = sub.folderOpenDelayMs.coerceIn(50, 600),
+            pieShowLabels = sub.pieShowLabels
         )
         EdgeSlot.BOTTOM -> copy(bottomSubZone = sub)
     }
@@ -223,7 +285,16 @@ data class EdgeZoneConfig(
             hapticEnabled = sub.hapticEnabled,
             gestures = sub.gestures,
             pieSlices = sub.pieSlices.ifEmpty { defaultPieSlices() },
-            innerArcCount = sub.innerArcCount.coerceIn(1, 10)
+            innerArcCount = sub.innerArcCount.coerceIn(1, 10),
+            cursorOffsetXdp = sub.cursorOffsetXdp.coerceIn(-180, 180),
+            cursorOffsetYdp = sub.cursorOffsetYdp.coerceIn(-220, 120),
+            pieScale = sub.pieScale.coerceIn(0.75f, 1.35f),
+            pieIconSizeScale = sub.pieIconSizeScale.coerceIn(0.65f, 1.50f),
+            pieArcSpread = sub.pieArcSpread.coerceIn(0.45f, 1.25f),
+            pieRingGapScale = sub.pieRingGapScale.coerceIn(0.50f, 1.60f),
+            pieTouchPaddingDp = sub.pieTouchPaddingDp.coerceIn(0, 24),
+            folderOpenDelayMs = sub.folderOpenDelayMs.coerceIn(50, 600),
+            pieShowLabels = sub.pieShowLabels
         )
     }
 
@@ -240,6 +311,18 @@ data class EdgeZoneConfig(
         )
     }
     companion object {
+        fun defaultCursorOffsetX(side: EdgeSide): Int = when (side) {
+            EdgeSide.RIGHT -> -80
+            EdgeSide.LEFT -> 80
+            EdgeSide.BOTTOM -> 0
+        }
+
+        fun defaultCursorOffsetY(side: EdgeSide): Int = when (side) {
+            EdgeSide.RIGHT -> 0
+            EdgeSide.LEFT -> 0
+            EdgeSide.BOTTOM -> -110
+        }
+
         fun defaultPieSlices(): List<PieSliceItem> = listOf(
             PieSliceItem("1", GestureAction(ActionType.BACK)),
             PieSliceItem("2", GestureAction(ActionType.HOME)),
@@ -299,6 +382,23 @@ data class EdgeZoneConfig(
     }
 }
 
+data class PerAppOverride(
+    val packageName: String,
+    val appLabel: String? = null,
+    val enabled: Boolean = true,
+    val pauseEdgeFlow: Boolean = false,
+    val gestures: Map<GestureType, GestureAction> = emptyMap(),
+    val pieSlices: List<PieSliceItem>? = null,
+    val innerArcCount: Int? = null,
+    val pieScale: Float? = null,
+    val pieIconSizeScale: Float? = null,
+    val pieArcSpread: Float? = null,
+    val pieRingGapScale: Float? = null,
+    val pieTouchPaddingDp: Int? = null,
+    val folderOpenDelayMs: Int? = null,
+    val pieShowLabels: Boolean? = null
+)
+
 data class AppConfig(
     val leftZone: EdgeZoneConfig = EdgeZoneConfig(EdgeSide.LEFT, sliderMode = SliderMode.BRIGHTNESS),
     val rightZone: EdgeZoneConfig = EdgeZoneConfig(EdgeSide.RIGHT, sliderMode = SliderMode.MEDIA_VOLUME),
@@ -333,7 +433,9 @@ data class AppConfig(
     val pieDoubleTapDisableEnabled: Boolean = true,
     val swipeThresholdDp: Int = 24,
     val longPressMs: Int = 300,
-    val sliderSensitivity: Float = 1.0f
+    val sliderSensitivity: Float = 1.0f,
+    val perAppActionsEnabled: Boolean = true,
+    val perAppOverrides: Map<String, PerAppOverride> = emptyMap()
 ) {
     fun zoneFor(side: EdgeSide): EdgeZoneConfig = when (side) {
         EdgeSide.LEFT -> leftZone
@@ -345,5 +447,26 @@ data class AppConfig(
         EdgeSide.LEFT -> copy(leftZone = zone)
         EdgeSide.RIGHT -> copy(rightZone = zone)
         EdgeSide.BOTTOM -> copy(bottomZone = zone)
+    }
+
+    fun effectiveZoneForApp(side: EdgeSide, slot: EdgeSlot, foregroundPkg: String?): EdgeZoneConfig {
+        val base = zoneFor(side).effectiveZone(slot)
+        if (!perAppActionsEnabled || foregroundPkg.isNullOrBlank()) return base
+        val ov = perAppOverrides[foregroundPkg]?.takeIf { it.enabled } ?: return base
+        if (ov.pauseEdgeFlow) return base.copy(enabled = false)
+        val mergedGestures = if (ov.gestures.isEmpty()) base.gestures else base.gestures + ov.gestures
+        val customSlices = ov.pieSlices?.takeIf { it.isNotEmpty() }
+        return base.copy(
+            gestures = mergedGestures,
+            pieSlices = customSlices ?: base.pieSlices,
+            innerArcCount = if (customSlices != null) (ov.innerArcCount ?: base.innerArcCount).coerceIn(1, 10) else base.innerArcCount,
+            pieScale = (ov.pieScale ?: base.pieScale).coerceIn(0.75f, 1.35f),
+            pieIconSizeScale = (ov.pieIconSizeScale ?: base.pieIconSizeScale).coerceIn(0.65f, 1.50f),
+            pieArcSpread = (ov.pieArcSpread ?: base.pieArcSpread).coerceIn(0.45f, 1.25f),
+            pieRingGapScale = (ov.pieRingGapScale ?: base.pieRingGapScale).coerceIn(0.50f, 1.60f),
+            pieTouchPaddingDp = (ov.pieTouchPaddingDp ?: base.pieTouchPaddingDp).coerceIn(0, 24),
+            folderOpenDelayMs = (ov.folderOpenDelayMs ?: base.folderOpenDelayMs).coerceIn(50, 600),
+            pieShowLabels = ov.pieShowLabels ?: base.pieShowLabels
+        )
     }
 }
