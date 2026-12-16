@@ -191,9 +191,14 @@ class EdgeAccessibilityService : AccessibilityService() {
         configRepository = ConfigRepository.getInstance(this)
         pieController = PieController(MainHandlerScheduler(handler)) { enabled, remainingSec ->
             if (!enabled && remainingSec > 0) {
-                sliderHudOverlay.showNotice("Pie disabled • ${remainingSec}s", 1100L, ((remainingSec / 5f) * 100).roundToInt())
+                sliderHudOverlay.showNotice("Edge disabled • ${remainingSec}s", 1100L, ((remainingSec / 5f) * 100).roundToInt())
             } else if (enabled && sliderHudOverlayLazy.isInitialized()) {
                 sliderHudOverlay.hide()
+            }
+            if (!enabled) {
+                edgeViews.values.forEach { it.visibility = View.GONE }
+            } else {
+                syncOverlays(currentConfig)
             }
         }
 
@@ -446,6 +451,7 @@ class EdgeAccessibilityService : AccessibilityService() {
                         safeTopLimit < minRemainingHeight ||
                         safeTopLimit < (screenH * 0.45f).roundToInt()
                     )
+                val hideView = hideForKeyboard || !pieController.isEnabled()
                 val effectiveScreenH = if (imeActive && safeTopLimit > 0) safeTopLimit else screenH
                 val layoutParams = buildLayoutParams(zone, screenW, effectiveScreenH)
                 val existing = edgeViews[key]
@@ -486,22 +492,16 @@ class EdgeAccessibilityService : AccessibilityService() {
                             cursorOverlay.dismiss()
                         },
                         canOpenPie = { pieController.isEnabled() },
-                        onPieDoubleTapDisable = {
-                            if (currentConfig.pieDoubleTapDisableEnabled) {
-                                pieMenuOverlay.dismiss()
-                                pieController.disableTemporarily(PieController.DEFAULT_DISABLE_MS)
-                                Toast.makeText(this, "Pie disabled for 5s", Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                        onPieDoubleTapDisable = {}
                     )
-                    triggerView.visibility = if (hideForKeyboard) View.GONE else View.VISIBLE
+                    triggerView.visibility = if (hideView) View.GONE else View.VISIBLE
                     runCatching {
                         windowManager.addView(triggerView, layoutParams)
                         edgeViews[key] = triggerView
                     }
                 } else {
                     existing.updateConfig(zone, swipeThresholdPx, longPressMs, cfg.hideTriggerZones)
-                    existing.visibility = if (hideForKeyboard) View.GONE else View.VISIBLE
+                    existing.visibility = if (hideView) View.GONE else View.VISIBLE
                     runCatching { windowManager.updateViewLayout(existing, layoutParams) }
                 }
             }
@@ -566,7 +566,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         edgeViews.forEach { (key, view) ->
             val effective = cfg.effectiveZoneForApp(key.first, key.second, activeOverridePkg)
             view.updateConfig(effective, swipeThresholdPx, longPressMs, cfg.hideTriggerZones)
-            val targetVis = if (effective.enabled) View.VISIBLE else View.GONE
+            val targetVis = if (effective.enabled && pieController.isEnabled()) View.VISIBLE else View.GONE
             if (view.visibility != targetVis) {
                 view.visibility = targetVis
             }
@@ -577,7 +577,7 @@ class EdgeAccessibilityService : AccessibilityService() {
         val zone = currentConfig.effectiveZoneForApp(side, slot, activeOverridePkg)
         val action = zone.gestures[gesture] ?: return
         if (action.type == ActionType.NONE) return
-        if (action.type == ActionType.OPEN_PIE_MENU && !pieController.isEnabled()) return
+        if (!pieController.isEnabled()) return
 
         if (zone.hapticEnabled) {
             vibrateHaptic()
@@ -688,7 +688,7 @@ class EdgeAccessibilityService : AccessibilityService() {
             ActionType.DISABLE_PIE_5S -> {
                 pieMenuOverlay.dismiss()
                 pieController.disableTemporarily(PieController.DEFAULT_DISABLE_MS)
-                Toast.makeText(this, "Pie disabled for 5s", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Edge disabled for 5s", Toast.LENGTH_SHORT).show()
             }
             ActionType.SCROLL_UP -> performScrollAction(forward = false, toEnd = false)
             ActionType.SCROLL_DOWN -> performScrollAction(forward = true, toEnd = false)
@@ -864,7 +864,8 @@ class EdgeAccessibilityService : AccessibilityService() {
             timeoutMs = currentConfig.cursorTimeoutMs,
             offsetXdp = effective.cursorOffsetXdp,
             offsetYdp = effective.cursorOffsetYdp,
-            fingerStillDown = fingerStillDown
+            fingerStillDown = fingerStillDown,
+            side = side
         )
     }
 

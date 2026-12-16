@@ -1849,8 +1849,10 @@ com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry:
     public final android.content.Intent component4()
     public final com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry copy(java.lang.String,java.lang.String,java.lang.String,android.content.Intent)
     public static synthetic com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry copy$default(com.edgeflow.gestures.overlay.AppSearchOverlay$AppEntry,java.lang.String,java.lang.String,java.lang.String,android.content.Intent,int,java.lang.Object)
+com.edgeflow.gestures.overlay.CursorOverlay$PixelCursorView:
+    public static synthetic void bind$default(com.edgeflow.gestures.overlay.CursorOverlay$PixelCursorView,float,float,int,int,float,float,float,com.edgeflow.gestures.model.CursorMode,int,int,int,com.edgeflow.gestures.model.EdgeSide,int,java.lang.Object)
 com.edgeflow.gestures.overlay.CursorOverlay:
-    public static synthetic void show$default(com.edgeflow.gestures.overlay.CursorOverlay,float,float,int,int,float,float,float,com.edgeflow.gestures.model.CursorMode,int,int,int,boolean,int,java.lang.Object)
+    public static synthetic void show$default(com.edgeflow.gestures.overlay.CursorOverlay,float,float,int,int,float,float,float,com.edgeflow.gestures.model.CursorMode,int,int,int,boolean,com.edgeflow.gestures.model.EdgeSide,int,java.lang.Object)
 com.edgeflow.gestures.overlay.EdgeTriggerView:
     public synthetic void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,float,long,boolean,kotlin.jvm.functions.Function4,kotlin.jvm.functions.Function3,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,int,kotlin.jvm.internal.DefaultConstructorMarker)
     private static final boolean _init_$lambda$0()
@@ -1884,6 +1886,26 @@ com.edgeflow.gestures.ui.AppSearchActivity$AppEntry:
     public final android.content.Intent component3()
     public final com.edgeflow.gestures.ui.AppSearchActivity$AppEntry copy(java.lang.String,java.lang.String,android.content.Intent)
     public static synthetic com.edgeflow.gestures.ui.AppSearchActivity$AppEntry copy$default(com.edgeflow.gestures.ui.AppSearchActivity$AppEntry,java.lang.String,java.lang.String,android.content.Intent,int,java.lang.Object)
+com.edgeflow.gestures.ui.MainActivity$DirectPieEditorView$Geo:
+    public final float component1()
+    public final float component10()
+    public final float component11()
+    public final float component12()
+    public final float component13()
+    public final float component14()
+    public final float component15()
+    public final float component16()
+    public final float component17()
+    public final float component2()
+    public final float component3()
+    public final float component4()
+    public final float component5()
+    public final float[] component6()
+    public final float[] component7()
+    public final float component8()
+    public final float component9()
+    public final com.edgeflow.gestures.ui.MainActivity$DirectPieEditorView$Geo copy(float,float,float,float,float,float[],float[],float,float,float,float,float,float,float,float,float,float)
+    public static synthetic com.edgeflow.gestures.ui.MainActivity$DirectPieEditorView$Geo copy$default(com.edgeflow.gestures.ui.MainActivity$DirectPieEditorView$Geo,float,float,float,float,float,float[],float[],float,float,float,float,float,float,float,float,float,float,int,java.lang.Object)
 com.edgeflow.gestures.ui.MainActivity$HorizontalEdgeTrackView:
     public synthetic void <init>(android.content.Context,com.edgeflow.gestures.model.EdgeZoneConfig,com.edgeflow.gestures.model.EdgeSlot,int,kotlin.jvm.internal.DefaultConstructorMarker)
     public static synthetic void updateZone$default(com.edgeflow.gestures.ui.MainActivity$HorizontalEdgeTrackView,com.edgeflow.gestures.model.EdgeZoneConfig,com.edgeflow.gestures.model.EdgeSlot,int,java.lang.Object)
@@ -1893,6 +1915,7 @@ com.edgeflow.gestures.ui.MainActivity$InstalledApp:
     public final com.edgeflow.gestures.ui.MainActivity$InstalledApp copy(java.lang.String,java.lang.String)
     public static synthetic com.edgeflow.gestures.ui.MainActivity$InstalledApp copy$default(com.edgeflow.gestures.ui.MainActivity$InstalledApp,java.lang.String,java.lang.String,int,java.lang.Object)
 com.edgeflow.gestures.ui.MainActivity$InteractivePiePreviewView:
+    public final void updateSlices(java.util.List,int)
     public static synthetic void updateSlices$default(com.edgeflow.gestures.ui.MainActivity$InteractivePiePreviewView,java.util.List,int,int,java.lang.Object)
 com.edgeflow.gestures.ui.MainActivity$PickerRowItem$ActionPair:
     public final com.edgeflow.gestures.model.ActionType component1()
@@ -1916,7 +1939,19 @@ com.edgeflow.gestures.ui.MainActivity$showSettingsSearchDialog$SearchItem:
     public final com.edgeflow.gestures.ui.MainActivity$showSettingsSearchDialog$SearchItem copy(java.lang.String,java.lang.String,int,java.lang.String,java.lang.String)
     public static synthetic com.edgeflow.gestures.ui.MainActivity$showSettingsSearchDialog$SearchItem copy$default(com.edgeflow.gestures.ui.MainActivity$showSettingsSearchDialog$SearchItem,java.lang.String,java.lang.String,int,java.lang.String,java.lang.String,int,java.lang.Object)
 com.edgeflow.gestures.ui.MainActivity:
+    static synthetic void buildDirectPieTab$default(com.edgeflow.gestures.ui.MainActivity,android.widget.LinearLayout,android.widget.LinearLayout,android.widget.FrameLayout,int,java.lang.Object)
+    private final android.view.View buildPiePillRow(com.edgeflow.gestures.model.PieSliceItem,int,int,com.edgeflow.gestures.model.EdgeSlot)
     static synthetic android.view.View buildPiePillRow$default(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.PieSliceItem,int,int,com.edgeflow.gestures.model.EdgeSlot,int,java.lang.Object)
+    private static final void buildPiePillRow$lambda$422$lambda$421(com.edgeflow.gestures.model.PieSliceItem,com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.EdgeSlot,android.view.View)
+    private static final kotlin.Unit buildPiePillRow$lambda$422$lambda$421$lambda$420(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.EdgeSlot,com.edgeflow.gestures.model.PieSliceItem,com.edgeflow.gestures.model.GestureAction)
+    private static final kotlin.Pair buildPiePillRow$lambda$422$lambda$421$lambda$420$lambda$419(com.edgeflow.gestures.model.PieSliceItem,com.edgeflow.gestures.model.GestureAction,java.util.List,int)
+    private static final void buildPiePillRow$lambda$425$lambda$424(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.EdgeSlot,int,android.view.View)
+    private static final kotlin.Pair buildPiePillRow$lambda$425$lambda$424$lambda$423(int,java.util.List,int)
+    private static final void buildPiePillRow$lambda$430$lambda$429(com.edgeflow.gestures.ui.MainActivity,int,com.edgeflow.gestures.model.EdgeSlot,com.edgeflow.gestures.model.PieSliceItem,android.view.View)
+    private static final kotlin.Unit buildPiePillRow$lambda$430$lambda$429$lambda$428(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.EdgeSlot,com.edgeflow.gestures.model.PieSliceItem,com.edgeflow.gestures.model.GestureAction)
+    private static final kotlin.Pair buildPiePillRow$lambda$430$lambda$429$lambda$428$lambda$427(com.edgeflow.gestures.model.PieSliceItem,com.edgeflow.gestures.model.GestureAction,java.util.List,int)
+    private static final void buildPiePillRow$lambda$432$lambda$431(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.PieSliceItem,com.edgeflow.gestures.model.EdgeSlot,android.view.View)
+    static synthetic void buildPieTab$default(com.edgeflow.gestures.ui.MainActivity,android.widget.LinearLayout,android.widget.LinearLayout,android.widget.FrameLayout,int,java.lang.Object)
     static synthetic void showConfirmRemovePieSliceDialog$default(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.PieSliceItem,com.edgeflow.gestures.model.EdgeSlot,int,java.lang.Object)
     static synthetic void showRenameDialog$default(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.PieSliceItem,com.edgeflow.gestures.model.EdgeSlot,int,java.lang.Object)
 com.google.common.util.concurrent.ListenableFuture:
@@ -4286,7 +4321,6 @@ kotlin.collections.CollectionsKt___CollectionsKt:
     private static final int count(java.util.Collection)
     public static final java.util.List distinct(java.lang.Iterable)
     public static final java.util.List distinctBy(java.lang.Iterable,kotlin.jvm.functions.Function1)
-    public static final java.util.List dropLast(java.util.List,int)
     public static final java.util.List dropLastWhile(java.util.List,kotlin.jvm.functions.Function1)
     public static final java.util.List dropWhile(java.lang.Iterable,kotlin.jvm.functions.Function1)
     public static final java.lang.Object elementAt(java.lang.Iterable,int)
@@ -7926,6 +7960,7 @@ com.edgeflow.gestures.data.ConfigRepository:
     public static void persistConfig()
     public static void removeListener()
     public static void resetToDefaults()
+    public final void saveConfig(com.edgeflow.gestures.model.AppConfig)
 com.edgeflow.gestures.model.ActionType:
     public static final enum com.edgeflow.gestures.model.ActionType DISABLE_PIE_5S
     public static final enum com.edgeflow.gestures.model.ActionType LOCK_SCREEN
@@ -8080,14 +8115,19 @@ com.edgeflow.gestures.overlay.AppSearchOverlay:
     public static void preloadAppsAsync()
     public static void show()
     public static void trimMemory()
+com.edgeflow.gestures.overlay.CursorOverlay$PixelCursorView$WhenMappings
 com.edgeflow.gestures.overlay.CursorOverlay$PixelCursorView:
     public static void bind()
+    public static void clearDismissHover()
+    public final float dismissCenterY()
+    public static float dismissHitRadius()
+    public final float dismissVisualRadius()
     public static float getCursorX()
     public static float getCursorY()
     public static com.edgeflow.gestures.model.CursorMode getMode()
+    public static boolean isHoveringDismiss()
 com.edgeflow.gestures.overlay.CursorOverlay:
     public static void destroy()
-    public final void dismiss()
     public static void onInitialFingerReleased()
     public static void show()
     public static void updateThumb()
@@ -8163,7 +8203,8 @@ com.edgeflow.gestures.service.EdgeAccessibilityService:
     public android.app.ActivityManager activityManager
     public boolean cursorLongPressArmed
     public java.lang.String pendingForceStopPkg
-    public static synthetic kotlin.Unit $r8$lambda$qVGV5K6v-w800P39zQmbPRgs1OE()
+    public static synthetic kotlin.Unit $r8$lambda$-RGwMwOEbQJFy_-41m40A4gqzBA()
+    public static synthetic kotlin.Unit $r8$lambda$TnPcFQ4GVsZJHrprM_iB99Uyl4U()
     public static android.view.WindowManager$LayoutParams buildLayoutParams()
     public static void dispatchCursorTap()
     public static android.view.accessibility.AccessibilityNodeInfo findScrollableNode()
@@ -8176,17 +8217,18 @@ com.edgeflow.gestures.service.EdgeAccessibilityService:
     public static void handleGesture()
     public static void launchForceStopSettingsFlow()
     public static void performSelectAllAction()
-    public static final kotlin.Unit syncOverlays$lambda$56$lambda$49()
+    public static final kotlin.Unit syncOverlays$lambda$57$lambda$50()
+    public static final kotlin.Unit syncOverlays$lambda$57$lambda$54()
     public static boolean tryRootKill()
 com.edgeflow.gestures.service.MainHandlerScheduler:
     public static long nowMs()
     public final void postDelayed(long,java.lang.Runnable)
-    public final void removeCallbacks(java.lang.Runnable)
 com.edgeflow.gestures.service.PieController$Companion
 com.edgeflow.gestures.service.PieController:
     public static final com.edgeflow.gestures.service.PieController$Companion Companion
     static void <clinit>()
     public static void destroy()
+    public static void disableTemporarily()
     public final int remainingSeconds()
 com.edgeflow.gestures.service.PieTimerScheduler
 com.edgeflow.gestures.ui.AppSearchActivity$AppEntry:
@@ -8200,11 +8242,30 @@ com.edgeflow.gestures.ui.AppSearchActivity:
     public static int fuzzyScore()
     public final void launchApp(com.edgeflow.gestures.ui.AppSearchActivity$AppEntry)
     public static void loadAppsAsync()
-com.edgeflow.gestures.ui.MainActivity$$InternalSyntheticLambda$3$07f2585a2d6c3ad1c11bd9341275c573189b819a27f5754bed4859d4be531f51$0
 com.edgeflow.gestures.ui.MainActivity$CursorOffsetPreviewView$WhenMappings
 com.edgeflow.gestures.ui.MainActivity$CursorOffsetPreviewView:
     public static float previewScale()
     public static void setOffsetDp()
+com.edgeflow.gestures.ui.MainActivity$DirectPieEditorView$Geo:
+    public static float getBadgeR()
+    public static float getCx()
+    public static float getCy()
+    public static float getHInX()
+    public static float getHInY()
+    public static float getHOutX()
+    public static float getHOutY()
+    public static float getInnerR()
+    public static float getOuterR()
+    public static float getPlusInX()
+    public static float getPlusInY()
+    public static float getPlusOutX()
+    public static float getPlusOutY()
+    public static float getTrashX()
+    public static float getTrashY()
+    public static float[] getXs()
+    public static float[] getYs()
+com.edgeflow.gestures.ui.MainActivity$DirectPieEditorView:
+    public final void updateAppearance(float,float,float,float)
 com.edgeflow.gestures.ui.MainActivity$InstalledApp:
     public static java.lang.String getLabel()
     public static java.lang.String getPackageName()
@@ -8212,7 +8273,6 @@ com.edgeflow.gestures.ui.MainActivity$InteractivePiePreviewView:
     public final android.graphics.Paint hubPaint
     public final android.graphics.Paint outerPaint
     public final void updateAppearance(float,float,float,float)
-    public final void updateSlices(java.util.List,int)
 com.edgeflow.gestures.ui.MainActivity$PickerAdapter$WhenMappings
 com.edgeflow.gestures.ui.MainActivity$PickerAdapter:
     public static void updateApps()
@@ -8240,10 +8300,12 @@ com.edgeflow.gestures.ui.MainActivity$showShortcutPickerDialog$1:
     public static android.content.pm.ResolveInfo getItem()
 com.edgeflow.gestures.ui.MainActivity:
     public static void addSeekRow()
+    public static void buildDirectPieTab()
+    public static synthetic void buildDirectPieTab$miniAction$default(android.widget.LinearLayout,com.edgeflow.gestures.ui.MainActivity,java.lang.String,kotlin.jvm.functions.Function0)
+    public static android.widget.LinearLayout buildEdgeSegmentedSwitcher()
     public static void buildPerAppActionsPage()
-    public static void buildPieTab()
     public static void buildRootLayout()
-    public final void buildSettingsTab(android.widget.LinearLayout)
+    public static void buildSettingsTab()
     public final java.lang.String getAppVersionName()
     public static void populateCursorOffsetContent()
     public static synthetic void populateCursorOffsetContent$applyOffset$default(kotlin.jvm.internal.Ref$IntRef,kotlin.jvm.internal.Ref$IntRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,kotlin.jvm.internal.Ref$ObjectRef,java.util.ArrayList,com.edgeflow.gestures.ui.MainActivity,int,int,boolean)
@@ -8251,15 +8313,13 @@ com.edgeflow.gestures.ui.MainActivity:
     public static synthetic android.graphics.drawable.GradientDrawable roundedBg$default(com.edgeflow.gestures.ui.MainActivity,int,int)
     public static void showActionsSubPickerDialog()
     public static void showAddPerAppDialog()
-    public static void showConfirmRemovePieSliceDialog()
     public static void showConfirmResetDialog()
     public static void showExportedActivitiesDialog()
     public static void showPickGestureForOverrideDialog()
-    public static void showRenameDialog()
     public static void showSettingsSearchDialog()
     public static void showVolumePickerDialog()
     public static void updateActivePieAppearance()
-    public static synthetic void updateActivePieSlices$default(com.edgeflow.gestures.ui.MainActivity,com.edgeflow.gestures.model.EdgeSlot,kotlin.jvm.functions.Function2)
+    public static void updateActivePieSlices()
 com.google.common.util.concurrent.ListenableFuture
 kotlin.ExceptionsKt
 kotlin.ExceptionsKt__ExceptionsKt
@@ -8326,8 +8386,8 @@ kotlin.collections.ArraysKt___ArraysKt
 kotlin.collections.ArraysUtilJVM
 kotlin.collections.CollectionsKt:
     public static java.lang.Object firstOrNull(java.util.List)
+    public static java.util.ArrayList plus(java.util.List,com.edgeflow.gestures.model.PieSliceItem)
     public static final void toCollection(java.lang.Iterable,java.util.AbstractCollection)
-    public static java.util.ArrayList toMutableList(java.util.Collection)
     public static final java.util.List toMutableList(java.lang.Iterable)
 kotlin.collections.CollectionsKt__CollectionsJVMKt:
     public static java.util.List listOf(java.lang.Object)

@@ -16,6 +16,7 @@ import com.edgeflow.gestures.model.SliderMode
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 class ConfigRepository private constructor(context: Context) {
 
@@ -26,6 +27,7 @@ class ConfigRepository private constructor(context: Context) {
     private var currentConfig: AppConfig = loadConfig()
 
     private val listeners = CopyOnWriteArrayList<(AppConfig) -> Unit>()
+    private val saveExecutor = Executors.newSingleThreadExecutor()
 
     fun getConfig(): AppConfig = currentConfig
 
@@ -41,10 +43,10 @@ class ConfigRepository private constructor(context: Context) {
     fun updateConfig(transform: (AppConfig) -> AppConfig) {
         val updated = transform(currentConfig)
         currentConfig = updated
-        saveConfig(updated)
         for (listener in listeners) {
             listener(updated)
         }
+        saveConfig(updated)
     }
 
     fun updateConfigInMemory(transform: (AppConfig) -> AppConfig) {
@@ -145,7 +147,9 @@ class ConfigRepository private constructor(context: Context) {
     }
 
     private fun saveConfig(cfg: AppConfig) {
-        prefs.edit().putString(KEY_CONFIG_JSON, toJsonObject(cfg).toString()).apply()
+        saveExecutor.execute {
+            prefs.edit().putString(KEY_CONFIG_JSON, toJsonObject(cfg).toString()).commit()
+        }
     }
 
     private fun loadConfig(): AppConfig {

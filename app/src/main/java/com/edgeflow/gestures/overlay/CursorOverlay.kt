@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import com.edgeflow.gestures.model.CursorMode
+import com.edgeflow.gestures.model.EdgeSide
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -61,7 +62,8 @@ class CursorOverlay(
         timeoutMs: Int,
         offsetXdp: Int = -80,
         offsetYdp: Int = 0,
-        fingerStillDown: Boolean = true
+        fingerStillDown: Boolean = true,
+        side: EdgeSide = EdgeSide.BOTTOM
     ) {
         val view = cursorView ?: PixelCursorView(
             context = context,
@@ -73,7 +75,7 @@ class CursorOverlay(
             }
         ).also { cursorView = it }
 
-        view.bind(startRawX, startRawY, screenWidth, screenHeight, sizeScale, opacity, speed, mode, timeoutMs, offsetXdp, offsetYdp)
+        view.bind(startRawX, startRawY, screenWidth, screenHeight, sizeScale, opacity, speed, mode, timeoutMs, offsetXdp, offsetYdp, side)
         view.visibility = View.VISIBLE
         val startTouchable = !fingerStillDown
 
@@ -101,6 +103,10 @@ class CursorOverlay(
     fun onInitialFingerReleased(secondFingerLongPress: Boolean) {
         if (!isShowing) return
         val view = cursorView ?: return
+        if (view.isHoveringDismiss) {
+            dismiss()
+            return
+        }
         if (view.mode == CursorMode.RELEASE_TAP) {
             triggerTapKeepAlive(view.cursorX, view.cursorY, secondFingerLongPress)
         } else {
@@ -145,6 +151,7 @@ class CursorOverlay(
     fun dismiss() {
         if (isShowing) {
             cursorView?.stopCountdown()
+            cursorView?.clearDismissHover()
             cursorView?.visibility = View.GONE
             isShowing = false
             setTouchable(false)
@@ -183,6 +190,9 @@ class CursorOverlay(
             private set
         var mode = CursorMode.RELEASE_TAP
             private set
+        var isHoveringDismiss = false
+            private set
+        private var spawnSide = EdgeSide.BOTTOM
 
         private var lastThumbX = 0f
         private var lastThumbY = 0f
@@ -248,6 +258,30 @@ class CursorOverlay(
             strokeCap = Paint.Cap.ROUND
         }
         private val timerRect = RectF()
+        private val dismissFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(175, 22, 26, 35)
+            style = Paint.Style.FILL
+        }
+        private val dismissRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(200, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 2f * density
+        }
+        private val dismissActiveFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(220, 220, 53, 69)
+            style = Paint.Style.FILL
+        }
+        private val dismissActiveRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 130, 140)
+            style = Paint.Style.STROKE
+            strokeWidth = 2.6f * density
+        }
+        private val dismissCrossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f * density
+            strokeCap = Paint.Cap.ROUND
+        }
 
         private val sprite = arrayOf(
             intArrayOf(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
@@ -279,9 +313,13 @@ class CursorOverlay(
             newMode: CursorMode,
             newTimeoutMs: Int,
             offsetXdp: Int,
-            offsetYdp: Int
+            offsetYdp: Int,
+            side: EdgeSide = EdgeSide.BOTTOM
         ) {
             stopCountdown()
+            isHoveringDismiss = false
+            padDismissed = false
+            spawnSide = side
             screenW = w
             screenH = h
             sizeScale = newSizeScale.coerceIn(0.65f, 1.80f)
@@ -324,11 +362,32 @@ class CursorOverlay(
             timerProgress = 1f
         }
 
+        fun clearDismissHover() {
+            isHoveringDismiss = false
+        }
+
+        private fun dismissCenterX(): Float = when (spawnSide) {
+            EdgeSide.LEFT -> 56f * density
+            EdgeSide.RIGHT -> (screenW - 56f * density).coerceAtLeast(56f * density)
+            EdgeSide.BOTTOM -> screenW * 0.5f
+        }
+
+        private fun dismissCenterY(): Float = (screenH - 72f * density).coerceAtLeast(80f * density)
+
+        private fun dismissVisualRadius(): Float = 26f * density
+
+        private fun dismissHitRadius(): Float = 42f * density
+
+        private fun isInsideDismissTarget(rawX: Float, rawY: Float): Boolean {
+            return hypot(rawX - dismissCenterX(), rawY - dismissCenterY()) <= dismissHitRadius()
+        }
+
         fun updateThumb(rawX: Float, rawY: Float) {
             val dx = (rawX - lastThumbX) * effectiveGain
             val dy = (rawY - lastThumbY) * effectiveGain
             lastThumbX = rawX
             lastThumbY = rawY
+            isHoveringDismiss = isInsideDismissTarget(rawX, rawY)
 
             cursorX = (cursorX + dx).coerceIn(2f, (screenW - 2f).coerceAtLeast(2f))
             cursorY = (cursorY + dy).coerceIn(2f, (screenH - 2f).coerceAtLeast(2f))
@@ -342,13 +401,21 @@ class CursorOverlay(
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (isInsideDismissTarget(event.rawX, event.rawY)) {
+                        padDismissed = true
+                        isHoveringDismiss = false
+                        onDismissRequested()
+                        return true
+                    }
                     val padHitRadius = 34f * density
                     if (hypot(event.rawX - lastThumbX, event.rawY - lastThumbY) > padHitRadius) {
                         padDismissed = true
+                        isHoveringDismiss = false
                         onDismissRequested()
                         return true
                     }
                     padDismissed = false
+                    isHoveringDismiss = false
                     stopCountdown()
                     padDownX = event.rawX
                     padDownY = event.rawY
@@ -369,7 +436,7 @@ class CursorOverlay(
                     if (padDismissed) return true
                     val rx = event.rawX
                     val ry = event.rawY
-                    if (!padMoved && hypot(rx - padDownX, ry - padDownY) > 4f * density) {
+                    if (!padMoved && hypot(rx - padDownX, ry - padDownY) > 2f * density) {
                         padMoved = true
                     }
                     if (padMoved) {
@@ -380,11 +447,17 @@ class CursorOverlay(
                 MotionEvent.ACTION_UP -> {
                     if (padDismissed) {
                         padDismissed = false
+                        isHoveringDismiss = false
+                        return true
+                    }
+                    if (isHoveringDismiss) {
+                        isHoveringDismiss = false
+                        onDismissRequested()
                         return true
                     }
                     val elapsed = SystemClock.uptimeMillis() - padDownTime
                     val isLong = padMaxPointers >= 2
-                    if (!padMoved && elapsed < 500L) {
+                    if (!padMoved && elapsed < 300L) {
                         onTriggerTap(cursorX, cursorY, isLong)
                     } else if (padMoved && mode == CursorMode.RELEASE_TAP) {
                         onTriggerTap(cursorX, cursorY, isLong)
@@ -394,6 +467,7 @@ class CursorOverlay(
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    isHoveringDismiss = false
                     if (padDismissed) {
                         padDismissed = false
                         return true
@@ -415,6 +489,15 @@ class CursorOverlay(
                 timerRect.set(lastThumbX - r, lastThumbY - r, lastThumbX + r, lastThumbY + r)
                 canvas.drawArc(timerRect, -90f, 360f * timerProgress, false, timerArcPaint)
             }
+
+            val dcx = dismissCenterX()
+            val dcy = dismissCenterY()
+            val dr = if (isHoveringDismiss) dismissVisualRadius() * 1.18f else dismissVisualRadius()
+            canvas.drawCircle(dcx, dcy, dr, if (isHoveringDismiss) dismissActiveFillPaint else dismissFillPaint)
+            canvas.drawCircle(dcx, dcy, dr, if (isHoveringDismiss) dismissActiveRingPaint else dismissRingPaint)
+            val crossHalf = dr * 0.36f
+            canvas.drawLine(dcx - crossHalf, dcy - crossHalf, dcx + crossHalf, dcy + crossHalf, dismissCrossPaint)
+            canvas.drawLine(dcx + crossHalf, dcy - crossHalf, dcx - crossHalf, dcy + crossHalf, dismissCrossPaint)
 
             val pxSize = (2.6f * density * sizeScale).coerceAtLeast(3f)
             for (row in sprite.indices) {

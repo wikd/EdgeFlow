@@ -11,8 +11,8 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 173,
-      "versionName": "1.73",
+      "versionCode": 185,
+      "versionName": "1.85",
       "outputFile": "shrunk-resources-binary-format-release.ap_"
     }
   ],

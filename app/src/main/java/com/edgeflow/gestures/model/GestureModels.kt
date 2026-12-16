@@ -49,7 +49,7 @@ enum class ActionType(val displayName: String) {
     OPEN_PIE_MENU("Open Pie Menu"),
     FOLDER("Folder"),
     POINTER("One-Handed Pointer"),
-    DISABLE_PIE_5S("Disable Pie (5s)"),
+    DISABLE_PIE_5S("Disable Edge (5s)"),
     SCROLL_UP("Scroll Up"),
     SCROLL_DOWN("Scroll Down"),
     SCROLL_TOP("Scroll Top"),
@@ -114,7 +114,7 @@ data class PieSliceItem(
             ActionType.OPEN_EDGEFLOW -> "EdgeFlow"
             ActionType.FOLDER -> action.appLabel?.takeIf { it.isNotBlank() } ?: "Folder"
             ActionType.POINTER -> "Pointer"
-            ActionType.DISABLE_PIE_5S -> "Pie Off 5s"
+            ActionType.DISABLE_PIE_5S -> "Edge Off 5s"
             ActionType.QUICK_SETTINGS -> "Settings"
             ActionType.TOGGLE_FLASHLIGHT -> "Flashlight"
             ActionType.TAKE_SCREENSHOT -> "Screenshot"
